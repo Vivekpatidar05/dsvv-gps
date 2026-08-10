@@ -1,0 +1,84 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------------------
+   DSVV GPS design system — single source of truth for colour and type.
+   Tailwind v4 reads this @theme block and generates utilities from it, so
+   --color-saffron becomes bg-saffron / text-saffron / border-saffron, and
+   --font-heading becomes font-heading. Keep these values identical to the
+   design system table in PROJECT-SPEC.md so the mobile app matches.
+--------------------------------------------------------------------------- */
+@theme {
+  /* Tailwind ships its own indigo/teal/sky palettes whose names collide with
+     ours. We delete the defaults so that a stray `bg-indigo-600` fails loudly
+     instead of quietly rendering the wrong (non-DSVV) blue. */
+  --color-indigo-*: initial;
+  --color-teal-*: initial;
+  --color-sky-*: initial;
+
+  /* Brand */
+  --color-indigo: #241e5c; /* primary — buttons, headers, active states */
+  --color-indigo-2: #3a2fa0; /* gradient partner */
+  --color-saffron: #e8760c; /* accent — highlights, QR badges, CTAs */
+  --color-saffron-lt: #fff2e4;
+
+  /* Semantic + map marker colours */
+  --color-teal: #0f7a5f; /* success, "open now", academic markers */
+  --color-clay: #b23b2e; /* temple markers */
+  --color-sky: #1a5fa8; /* administrative markers */
+  --color-leaf: #3e8e4e; /* sports markers */
+  --color-hostel: #c97c12; /* hostel markers */
+
+  /* Surfaces and text */
+  --color-paper: #f4f3ef; /* page background */
+  --color-line: #e4e2dc; /* borders */
+  --color-ink: #171432; /* primary text */
+  --color-muted: #78748c; /* secondary text */
+
+  /* Typography — Outfit for headings and numbers, Inter for body */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+
+  /* Generous radii and soft shadows, per the style rules */
+  --radius-card: 1rem; /* 16px — rounded-card */
+  --radius-panel: 1.25rem; /* 20px — rounded-panel */
+
+  --shadow-soft: 0 1px 2px rgb(23 20 50 / 0.04), 0 8px 24px rgb(23 20 50 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(23 20 50 / 0.06), 0 16px 40px rgb(23 20 50 / 0.1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  /* Tabular numerals keep the dashboard stat cards from jittering as
+     counts update. */
+  .tabular {
+    font-family: var(--font-heading);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-saffron);
+    outline-offset: 2px;
+  }
+}

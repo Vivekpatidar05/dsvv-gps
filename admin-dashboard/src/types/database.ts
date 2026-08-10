@@ -1,0 +1,221 @@
+/**
+ * TypeScript mirror of supabase/schema.sql.
+ *
+ * This is handed to `createClient<Database>()` in src/lib/supabase.ts, which
+ * makes every query type-checked end to end: `supabase.from('buildings')`
+ * knows its own columns, and a typo in a column name is a compile error.
+ *
+ * If you change schema.sql, change this file in the same commit.
+ */
+
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+/**
+ * What an INSERT needs: the NOT NULL columns that have no database default are
+ * required, everything else (nullable columns, columns with defaults, and
+ * database-generated columns like id/created_at) is optional.
+ */
+type Insertable<Row, RequiredKeys extends keyof Row> = Pick<Row, RequiredKeys> &
+  Partial<Omit<Row, RequiredKeys>>
+
+/** An UPDATE may touch any subset of columns. */
+type Updatable<Row> = Partial<Row>
+
+/**
+ * Postgres `timestamptz` and `time` both arrive over the wire as strings.
+ *   Timestamp -> '2026-08-10T14:23:05.123456+00:00'
+ *   TimeOfDay -> '09:30:00'
+ */
+type Timestamp = string
+type TimeOfDay = string
+
+// -----------------------------------------------------------------------------
+// Category unions
+//
+// These columns are plain `text` in Postgres — the union is enforced by the
+// admin dashboard, not by the database, so a category can be added later
+// without a migration.
+// -----------------------------------------------------------------------------
+
+export const BUILDING_CATEGORIES = [
+  'academic',
+  'hostel',
+  'temple',
+  'admin',
+  'sports',
+  'facility',
+] as const
+export type BuildingCategory = (typeof BUILDING_CATEGORIES)[number]
+
+export const TOURIST_CATEGORIES = ['temple', 'heritage', 'garden', 'research'] as const
+export type TouristCategory = (typeof TOURIST_CATEGORIES)[number]
+
+// -----------------------------------------------------------------------------
+// Row shapes — one per table, columns in schema order
+// -----------------------------------------------------------------------------
+
+export interface BuildingRow {
+  id: string
+  /** Used in the QR deep link: dsvvgps://building/{slug} */
+  slug: string
+  name: string
+  category: BuildingCategory
+  /** One line shown on the map card. */
+  short_desc: string | null
+  /** Full text, spoken by the audio guide. */
+  description: string | null
+  description_hi: string | null
+  description_sa: string | null
+  latitude: number
+  longitude: number
+  floor_count: number | null
+  capacity: string | null
+  opens_at: TimeOfDay | null
+  closes_at: TimeOfDay | null
+  contact: string | null
+  /** Supabase Storage public URLs. */
+  photos: string[]
+  cover_photo: string | null
+  video_url: string | null
+  /** 360 image for the virtual tour. */
+  panorama_url: string | null
+  /** A wheelchair accessible route exists. */
+  is_accessible: boolean
+  is_active: boolean
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface TouristSpotRow {
+  id: string
+  /** Used in the QR deep link: dsvvgps://spot/{slug} */
+  slug: string
+  name: string
+  category: TouristCategory
+  short_desc: string | null
+  description: string | null
+  description_hi: string | null
+  description_sa: string | null
+  spiritual_significance: string | null
+  historical_period: string | null
+  best_visit_time: string | null
+  dress_code: string | null
+  photography_allowed: boolean
+  latitude: number
+  longitude: number
+  photos: string[]
+  cover_photo: string | null
+  panorama_url: string | null
+  is_active: boolean
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface PhotoSpotRow {
+  id: string
+  name: string
+  description: string | null
+  /** e.g. 'Golden hour', 'Sunrise'. */
+  best_time: string | null
+  latitude: number
+  longitude: number
+  sample_photos: string[]
+  is_active: boolean
+  created_at: Timestamp
+}
+
+export interface VisitorCheckinRow {
+  id: string
+  gate: string
+  checked_in_at: Timestamp
+}
+
+export interface BuildingViewRow {
+  id: string
+  building_id: string | null
+  viewed_at: Timestamp
+}
+
+// -----------------------------------------------------------------------------
+// The Database type consumed by @supabase/supabase-js
+// -----------------------------------------------------------------------------
+
+export interface Database {
+  public: {
+    Tables: {
+      buildings: {
+        Row: BuildingRow
+        Insert: Insertable<
+          BuildingRow,
+          'slug' | 'name' | 'category' | 'latitude' | 'longitude'
+        >
+        Update: Updatable<BuildingRow>
+        Relationships: []
+      }
+      tourist_spots: {
+        Row: TouristSpotRow
+        Insert: Insertable<
+          TouristSpotRow,
+          'slug' | 'name' | 'category' | 'latitude' | 'longitude'
+        >
+        Update: Updatable<TouristSpotRow>
+        Relationships: []
+      }
+      photo_spots: {
+        Row: PhotoSpotRow
+        Insert: Insertable<PhotoSpotRow, 'name' | 'latitude' | 'longitude'>
+        Update: Updatable<PhotoSpotRow>
+        Relationships: []
+      }
+      visitor_checkins: {
+        Row: VisitorCheckinRow
+        Insert: Insertable<VisitorCheckinRow, never>
+        Update: Updatable<VisitorCheckinRow>
+        Relationships: []
+      }
+      building_views: {
+        Row: BuildingViewRow
+        Insert: Insertable<BuildingViewRow, never>
+        Update: Updatable<BuildingViewRow>
+        Relationships: [
+          {
+            foreignKeyName: 'building_views_building_id_fkey'
+            columns: ['building_id']
+            referencedRelation: 'buildings'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+    }
+    Views: Record<never, never>
+    Functions: Record<never, never>
+    Enums: Record<never, never>
+    CompositeTypes: Record<never, never>
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Short aliases for use around the app
+// -----------------------------------------------------------------------------
+
+type Tables = Database['public']['Tables']
+
+export type Building = Tables['buildings']['Row']
+export type BuildingInsert = Tables['buildings']['Insert']
+export type BuildingUpdate = Tables['buildings']['Update']
+
+export type TouristSpot = Tables['tourist_spots']['Row']
+export type TouristSpotInsert = Tables['tourist_spots']['Insert']
+export type TouristSpotUpdate = Tables['tourist_spots']['Update']
+
+export type PhotoSpot = Tables['photo_spots']['Row']
+export type PhotoSpotInsert = Tables['photo_spots']['Insert']
+export type PhotoSpotUpdate = Tables['photo_spots']['Update']
+
+export type VisitorCheckin = Tables['visitor_checkins']['Row']
+export type VisitorCheckinInsert = Tables['visitor_checkins']['Insert']
+
+export type BuildingView = Tables['building_views']['Row']
+export type BuildingViewInsert = Tables['building_views']['Insert']

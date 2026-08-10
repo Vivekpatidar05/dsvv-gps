@@ -1,0 +1,269 @@
+# DSVV GPS — Smart Campus Navigation & Information System
+
+## What this project is
+
+A campus navigation and information system for **Dev Sanskriti Vishwavidyalaya (DSVV), Haridwar** — a 93-acre campus where visitors regularly get lost. This is my MCA (Data Science) final-year Major Project, approved by my HOD.
+
+The system has **two separate applications sharing one backend**:
+
+1. **Admin Dashboard** (React web app) — staff manage all building data, photos, QR codes, and see visitor analytics
+2. **Mobile App** (React Native + Expo) — visitors navigate the campus, scan QR codes, hear audio guides
+
+**Build the admin dashboard FIRST.** The mobile app cannot be meaningfully built or tested until real DSVV building data exists in the database.
+
+---
+
+## Hard constraints
+
+- **Everything must run on free tiers.** No paid services, no credit card required. The department tests this before any budget is approved.
+- Target platform for testing: **Android** (iOS later)
+- The admin dashboard must be usable by **non-technical university staff** — no SQL, no coordinates typed by hand, no jargon
+- All secrets go in `.env` files, never committed. Add `.env` to `.gitignore` immediately.
+
+---
+
+## Tech stack (already decided — do not substitute)
+
+| Layer | Technology | Free tier |
+|---|---|---|
+| Mobile app | React Native + Expo (TypeScript) | Free |
+| Admin dashboard | React + Vite + TypeScript + Tailwind CSS | Free |
+| Database | Supabase (PostgreSQL) | 500 MB free |
+| Media storage | Supabase Storage | 1 GB free, 5 GB egress/month |
+| Maps | Mapbox GL JS (web) + `@rnmapbox/maps` (mobile) | 50k loads/month free |
+| Navigation (MVP) | Deep link to Google Maps | Always free |
+| Audio guide | `expo-speech` (on-device TTS) | Free, unlimited |
+| Push notifications | Firebase Cloud Messaging | Free (Spark plan) — Phase 2 only |
+| Admin hosting | Vercel | Free |
+| Mobile builds | EAS Build | 30 builds/month free |
+
+### Amendment: media storage moved from Firebase to Supabase (10 Aug 2026)
+
+Firebase Storage would not provision on the Spark plan without a billing
+account, which breaks the no-credit-card constraint. Media therefore lives in
+Supabase Storage. Two consequences worth knowing:
+
+- **It is more secure, not less.** A Supabase Auth session does not authenticate
+  to Firebase, so Firebase Storage rules could not have told a signed-in DSVV
+  admin apart from an anonymous stranger without a custom-token exchange. In
+  Supabase, the admin's existing login *is* the credential, and storage uses the
+  same RLS mechanism as every other table.
+- **1 GB instead of 5 GB**, so images are compressed to WebP in the browser
+  before upload (~200 KB each, plus a 400px thumbnail). Estimated need is
+  ~120 MB. Videos are **never** uploaded — `video_url` holds a YouTube link.
+
+Firebase remains in the stack for Cloud Messaging in Phase 2, which is free on
+the Spark plan and needs no card.
+
+---
+
+## Repository structure
+
+```
+dsvv-gps/
+├── PROJECT-SPEC.md                 ← this file
+├── .gitignore
+├── admin-dashboard/          ← BUILD THIS FIRST
+│   ├── src/
+│   │   ├── pages/
+│   │   ├── components/
+│   │   ├── lib/supabase.ts
+│   │   ├── lib/storage.ts
+│   │   └── types/
+│   ├── .env.example
+│   └── package.json
+├── mobile-app/               ← BUILD SECOND
+│   ├── app/
+│   ├── components/
+│   ├── lib/
+│   └── package.json
+└── supabase/
+    └── schema.sql            ← single source of truth for the DB
+```
+
+---
+
+## Database schema
+
+Write this to `supabase/schema.sql`. I will run it in the Supabase SQL editor myself.
+
+```sql
+-- Buildings: hostels, academic blocks, admin offices, sports facilities
+create table buildings (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,              -- 'chaitanya-bhawan' — used in QR deep links
+  name text not null,
+  category text not null,                 -- academic | hostel | temple | admin | sports | facility
+  short_desc text,                        -- one line shown on the map card
+  description text,                       -- full text, spoken by the audio guide
+  description_hi text,                    -- Hindi narration script
+  description_sa text,                    -- Sanskrit narration script
+  latitude double precision not null,
+  longitude double precision not null,
+  floor_count int,
+  capacity text,
+  opens_at time,
+  closes_at time,
+  contact text,
+  photos text[] default '{}',             -- Supabase Storage public URLs
+  cover_photo text,
+  video_url text,
+  panorama_url text,                      -- 360 image for virtual tour
+  is_accessible boolean default false,    -- wheelchair accessible route exists
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- Tourist / heritage sites: temples, research centres, gardens
+create table tourist_spots (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,
+  name text not null,
+  category text not null,                 -- temple | heritage | garden | research
+  short_desc text,
+  description text,
+  description_hi text,
+  description_sa text,
+  spiritual_significance text,
+  historical_period text,
+  best_visit_time text,
+  dress_code text,
+  photography_allowed boolean default true,
+  latitude double precision not null,
+  longitude double precision not null,
+  photos text[] default '{}',
+  cover_photo text,
+  panorama_url text,
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- Photography spots feature
+create table photo_spots (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  description text,
+  best_time text,                         -- 'Golden hour', 'Sunrise'
+  latitude double precision not null,
+  longitude double precision not null,
+  sample_photos text[] default '{}',
+  is_active boolean default true,
+  created_at timestamptz default now()
+);
+
+-- Anonymous visitor check-ins (main gate QR)
+create table visitor_checkins (
+  id uuid primary key default gen_random_uuid(),
+  gate text default 'main',
+  checked_in_at timestamptz default now()
+);
+
+-- Anonymous building view events → powers the crowd heat map
+create table building_views (
+  id uuid primary key default gen_random_uuid(),
+  building_id uuid references buildings(id) on delete cascade,
+  viewed_at timestamptz default now()
+);
+```
+
+**Row Level Security:** public anonymous role gets `SELECT` only on `buildings`, `tourist_spots`, `photo_spots`. Public role gets `INSERT` only on `visitor_checkins` and `building_views`. All writes to content tables require an authenticated admin session. Include these policies in `schema.sql`.
+
+---
+
+## Design system
+
+Both applications use the same visual identity. Colours reflect DSVV — deep indigo for trust and technology, saffron for its spiritual character.
+
+```
+--indigo:      #241E5C   (primary — buttons, headers, active states)
+--indigo-2:    #3A2FA0   (gradient partner)
+--saffron:     #E8760C   (accent — highlights, QR badges, CTAs)
+--saffron-lt:  #FFF2E4
+--teal:        #0F7A5F   (success, "open now", academic markers)
+--clay:        #B23B2E   (temple markers)
+--sky:         #1A5FA8   (administrative markers)
+--leaf:        #3E8E4E   (sports markers)
+--paper:       #F4F3EF   (page background)
+--line:        #E4E2DC   (borders)
+--ink:         #171432   (primary text)
+--muted:       #78748C   (secondary text)
+```
+
+Category → marker colour:
+`academic` → teal · `hostel` → #C97C12 · `temple` → clay · `admin` → sky · `sports` → leaf · tourist spots → saffron
+
+**Typography:** `Outfit` for headings and numbers, `Inter` for body text. Load from Google Fonts.
+
+**Style rules:** generous border radius (12–20px), soft shadows not hard borders, no emoji as primary UI icons (use `lucide-react` on web, `lucide-react-native` on mobile). Category tags are pill-shaped with tinted backgrounds.
+
+---
+
+## PHASE 1 — Admin Dashboard (build this now)
+
+### Setup
+- Vite + React + TypeScript + Tailwind CSS
+- `@supabase/supabase-js`, `react-router-dom`, `lucide-react`, `recharts`, `mapbox-gl`, `qrcode.react`
+- `.env.example` listing every required variable with a comment explaining where to get it
+
+### Pages
+
+**`/login`** — Supabase Auth email + password. Redirect to `/` when authenticated. Protect all other routes.
+
+**`/` — Dashboard**
+Stat cards: total buildings, total tourist spots, visitors on campus today, total check-ins this week. Bar chart of the 10 most-viewed buildings (from `building_views`). Recent check-ins list.
+
+**`/buildings` — Buildings list**
+Searchable, filterable table: name, category tag, active status, last updated, Edit button. "Add building" button top right.
+
+**`/buildings/new` and `/buildings/:id/edit`**
+Full form covering every column. Critically:
+- Coordinates are set by **clicking a Mapbox map to drop a pin** — never by typing numbers
+- Photos upload by **drag and drop** to Supabase Storage, compressed to WebP in the browser first; show thumbnails; allow reorder and setting a cover photo
+- Three description fields (English, Hindi, Sanskrit) in tabs, with a "Preview audio" button using the browser's `speechSynthesis` so the admin can hear how the narration sounds before saving
+- Category picker shows the actual marker colour next to each option
+
+**`/tourist-spots`** — same pattern, plus the tourist-specific fields
+
+**`/photo-spots`** — same pattern, simpler form
+
+**`/qr-codes` — QR Centre**
+Lists every building and tourist spot. Per row: a rendered QR encoding `dsvvgps://building/{slug}` (or `dsvvgps://spot/{slug}`), a "Download PNG" button, and a "Print sheet" view that lays out 6 QR codes per A4 page with the building name printed above each — matching the gate board design (indigo header bar, building name, QR, "Scan for information & audio guide", saffron DSVV GPS footer).
+
+**`/analytics`** — visitor trends over time, peak hours, building popularity, all from `visitor_checkins` and `building_views`.
+
+### Rules for Phase 1
+- Every page is fully responsive
+- Loading skeletons, not spinners
+- Empty states that tell the admin what to do next
+- Confirm dialogs before any delete
+- Toast notifications on save
+- All database types in `src/types/database.ts`, derived from the schema
+
+---
+
+## PHASE 2 — Mobile App (after Phase 1 is working and real data is entered)
+
+Screens: campus map with markers and search, building detail with auto-playing audio guide and language switcher, QR scanner, Tourist Mode list and detail with 360° panorama, gate check-in screen, offline caching, AR navigation view.
+
+Deep link scheme: `dsvvgps://` configured in `app.json` with Android intent filters.
+
+Do not start Phase 2 until I say so.
+
+---
+
+## How I want you to work
+
+1. **Ask me before assuming.** If a decision affects architecture or the database, ask first.
+2. **Build in small, verifiable steps.** Finish one page, tell me how to test it, wait for me to confirm before moving on.
+3. **Never invent DSVV data.** Use obvious placeholders like `[BUILDING NAME]` — I will supply the real building names, coordinates, and descriptions.
+4. **Tell me exactly what I need to do externally** — creating the Supabase project, running the schema, getting a Mapbox token — with the precise steps and where to paste the resulting keys.
+5. **Explain as you go.** I am learning this stack, and I have to defend every technical choice to my department. When you pick an approach, say why in one or two lines.
+6. Commit-worthy checkpoints: after setup, after auth, after each page.
+
+---
+
+## Current status
+
+Nothing built yet. Starting from an empty folder.

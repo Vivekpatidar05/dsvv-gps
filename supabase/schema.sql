@@ -1,0 +1,400 @@
+-- =============================================================================
+-- DSVV GPS — database schema
+-- Single source of truth for the Supabase (PostgreSQL) database.
+--
+-- HOW TO RUN
+--   Supabase dashboard -> SQL Editor -> New query -> paste this whole file
+--   -> Run. It is safe to run more than once: every statement is guarded with
+--   IF NOT EXISTS or DROP ... IF EXISTS, so re-running will not destroy data.
+--
+-- AFTER RUNNING
+--   Authentication -> Sign In / Providers -> turn OFF "Allow new users to sign
+--   up". Admin accounts are created by hand under Authentication -> Users.
+--   This matters: the policies below give every signed-in user full write
+--   access, so public sign-up would hand the campus database to strangers.
+-- =============================================================================
+
+
+-- gen_random_uuid() is built into PostgreSQL 13+, but enabling pgcrypto keeps
+-- this file portable to older instances. Harmless if already enabled.
+create extension if not exists pgcrypto;
+
+
+-- =============================================================================
+-- 1. TABLES
+-- =============================================================================
+
+-- Buildings: hostels, academic blocks, admin offices, sports facilities
+create table if not exists buildings (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,              -- 'chaitanya-bhawan' — used in QR deep links
+  name text not null,
+  category text not null,                 -- academic | hostel | temple | admin | sports | facility
+  short_desc text,                        -- one line shown on the map card
+  description text,                       -- full text, spoken by the audio guide
+  description_hi text,                    -- Hindi narration script
+  description_sa text,                    -- Sanskrit narration script
+  latitude double precision not null,
+  longitude double precision not null,
+  floor_count int,
+  capacity text,
+  opens_at time,
+  closes_at time,
+  contact text,
+  photos text[] default '{}',             -- Supabase Storage public URLs
+  cover_photo text,
+  video_url text,
+  panorama_url text,                      -- 360 image for virtual tour
+  is_accessible boolean default false,    -- wheelchair accessible route exists
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- Tourist / heritage sites: temples, research centres, gardens
+create table if not exists tourist_spots (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,
+  name text not null,
+  category text not null,                 -- temple | heritage | garden | research
+  short_desc text,
+  description text,
+  description_hi text,
+  description_sa text,
+  spiritual_significance text,
+  historical_period text,
+  best_visit_time text,
+  dress_code text,
+  photography_allowed boolean default true,
+  latitude double precision not null,
+  longitude double precision not null,
+  photos text[] default '{}',
+  cover_photo text,
+  panorama_url text,
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- Photography spots feature
+create table if not exists photo_spots (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  description text,
+  best_time text,                         -- 'Golden hour', 'Sunrise'
+  latitude double precision not null,
+  longitude double precision not null,
+  sample_photos text[] default '{}',
+  is_active boolean default true,
+  created_at timestamptz default now()
+);
+
+-- Anonymous visitor check-ins (main gate QR)
+create table if not exists visitor_checkins (
+  id uuid primary key default gen_random_uuid(),
+  gate text default 'main',
+  checked_in_at timestamptz default now()
+);
+
+-- Anonymous building view events -> powers the crowd heat map
+create table if not exists building_views (
+  id uuid primary key default gen_random_uuid(),
+  building_id uuid references buildings(id) on delete cascade,
+  viewed_at timestamptz default now()
+);
+
+
+-- =============================================================================
+-- 2. INDEXES
+--
+-- buildings.slug and tourist_spots.slug are already indexed by their UNIQUE
+-- constraint. These cover the queries the dashboard actually runs: filtering
+-- the list pages, and the analytics roll-ups over the two event tables, which
+-- are the only tables that grow without bound.
+-- =============================================================================
+
+create index if not exists buildings_category_idx on buildings (category);
+create index if not exists buildings_is_active_idx on buildings (is_active);
+create index if not exists tourist_spots_category_idx on tourist_spots (category);
+create index if not exists tourist_spots_is_active_idx on tourist_spots (is_active);
+create index if not exists photo_spots_is_active_idx on photo_spots (is_active);
+
+create index if not exists building_views_building_id_idx on building_views (building_id);
+create index if not exists building_views_viewed_at_idx on building_views (viewed_at desc);
+create index if not exists visitor_checkins_checked_in_at_idx
+  on visitor_checkins (checked_in_at desc);
+
+
+-- =============================================================================
+-- 3. KEEP updated_at HONEST
+--
+-- `default now()` only fires on INSERT. Without this trigger the "Last updated"
+-- column on the buildings list would show the creation date forever.
+-- =============================================================================
+
+create or replace function set_updated_at()
+returns trigger
+language plpgsql
+-- Empty search_path so the function cannot be hijacked by a shadowed name.
+-- pg_catalog (where now() lives) is always searched implicitly.
+set search_path = ''
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists buildings_set_updated_at on buildings;
+create trigger buildings_set_updated_at
+  before update on buildings
+  for each row execute function set_updated_at();
+
+drop trigger if exists tourist_spots_set_updated_at on tourist_spots;
+create trigger tourist_spots_set_updated_at
+  before update on tourist_spots
+  for each row execute function set_updated_at();
+
+
+-- =============================================================================
+-- 4. ROW LEVEL SECURITY
+--
+-- Once RLS is enabled a table denies everything by default; each policy below
+-- adds back one narrow permission. Two roles matter:
+--
+--   anon           the mobile app and any unauthenticated visitor
+--   authenticated  a signed-in admin (accounts created by hand — see the note
+--                  at the top of this file)
+--
+-- Content tables: anon may READ ONLY rows marked is_active, so unfinished
+-- entries never reach visitors. Admins see everything, including the inactive
+-- rows they need in order to re-publish them.
+--
+-- Event tables: anon may INSERT and nothing else — it cannot read back, edit
+-- or delete analytics. Only admins can read them.
+-- =============================================================================
+
+alter table buildings        enable row level security;
+alter table tourist_spots    enable row level security;
+alter table photo_spots      enable row level security;
+alter table visitor_checkins enable row level security;
+alter table building_views   enable row level security;
+
+
+-- ---------------------------------------------------------------- buildings
+drop policy if exists "Public reads active buildings" on buildings;
+create policy "Public reads active buildings"
+  on buildings for select
+  to anon
+  using (is_active = true);
+
+drop policy if exists "Admins read all buildings" on buildings;
+create policy "Admins read all buildings"
+  on buildings for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Admins insert buildings" on buildings;
+create policy "Admins insert buildings"
+  on buildings for insert
+  to authenticated
+  with check (true);
+
+drop policy if exists "Admins update buildings" on buildings;
+create policy "Admins update buildings"
+  on buildings for update
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "Admins delete buildings" on buildings;
+create policy "Admins delete buildings"
+  on buildings for delete
+  to authenticated
+  using (true);
+
+
+-- ------------------------------------------------------------ tourist_spots
+drop policy if exists "Public reads active tourist spots" on tourist_spots;
+create policy "Public reads active tourist spots"
+  on tourist_spots for select
+  to anon
+  using (is_active = true);
+
+drop policy if exists "Admins read all tourist spots" on tourist_spots;
+create policy "Admins read all tourist spots"
+  on tourist_spots for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Admins insert tourist spots" on tourist_spots;
+create policy "Admins insert tourist spots"
+  on tourist_spots for insert
+  to authenticated
+  with check (true);
+
+drop policy if exists "Admins update tourist spots" on tourist_spots;
+create policy "Admins update tourist spots"
+  on tourist_spots for update
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "Admins delete tourist spots" on tourist_spots;
+create policy "Admins delete tourist spots"
+  on tourist_spots for delete
+  to authenticated
+  using (true);
+
+
+-- -------------------------------------------------------------- photo_spots
+drop policy if exists "Public reads active photo spots" on photo_spots;
+create policy "Public reads active photo spots"
+  on photo_spots for select
+  to anon
+  using (is_active = true);
+
+drop policy if exists "Admins read all photo spots" on photo_spots;
+create policy "Admins read all photo spots"
+  on photo_spots for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Admins insert photo spots" on photo_spots;
+create policy "Admins insert photo spots"
+  on photo_spots for insert
+  to authenticated
+  with check (true);
+
+drop policy if exists "Admins update photo spots" on photo_spots;
+create policy "Admins update photo spots"
+  on photo_spots for update
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "Admins delete photo spots" on photo_spots;
+create policy "Admins delete photo spots"
+  on photo_spots for delete
+  to authenticated
+  using (true);
+
+
+-- --------------------------------------------------------- visitor_checkins
+-- Write-only for the public: a visitor scans the gate QR and a row appears.
+-- No read policy for anon, so nobody can count or scrape campus footfall.
+drop policy if exists "Public records a check-in" on visitor_checkins;
+create policy "Public records a check-in"
+  on visitor_checkins for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "Admins read check-ins" on visitor_checkins;
+create policy "Admins read check-ins"
+  on visitor_checkins for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Admins delete check-ins" on visitor_checkins;
+create policy "Admins delete check-ins"
+  on visitor_checkins for delete
+  to authenticated
+  using (true);
+
+
+-- ----------------------------------------------------------- building_views
+drop policy if exists "Public records a building view" on building_views;
+create policy "Public records a building view"
+  on building_views for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "Admins read building views" on building_views;
+create policy "Admins read building views"
+  on building_views for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Admins delete building views" on building_views;
+create policy "Admins delete building views"
+  on building_views for delete
+  to authenticated
+  using (true);
+
+
+-- =============================================================================
+-- 5. MEDIA STORAGE
+--
+-- Building photos, panoramas and photo-spot samples live in one Supabase
+-- Storage bucket. The `photos` / `cover_photo` / `panorama_url` columns above
+-- store the public CDN URLs of objects in this bucket.
+--
+-- public = true means anyone can READ a file by its URL, which the mobile app
+-- needs with no login. Writing is a different matter — the policies below
+-- restrict every upload, overwrite and delete to a signed-in admin.
+--
+-- The dashboard compresses images to WebP in the browser before uploading, so
+-- the 10 MB ceiling here is a backstop against a stray file, not the norm
+-- (a compressed building photo is around 200 KB).
+-- =============================================================================
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'media',
+  'media',
+  true,
+  10485760,                              -- 10 MB
+  array['image/webp', 'image/jpeg', 'image/png', 'image/avif']
+)
+on conflict (id) do update
+  set public             = excluded.public,
+      file_size_limit    = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+-- Row level security is already enabled on storage.objects by Supabase.
+
+drop policy if exists "Public reads media" on storage.objects;
+create policy "Public reads media"
+  on storage.objects for select
+  to anon, authenticated
+  using (bucket_id = 'media');
+
+drop policy if exists "Admins upload media" on storage.objects;
+create policy "Admins upload media"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'media');
+
+drop policy if exists "Admins update media" on storage.objects;
+create policy "Admins update media"
+  on storage.objects for update
+  to authenticated
+  using (bucket_id = 'media')
+  with check (bucket_id = 'media');
+
+drop policy if exists "Admins delete media" on storage.objects;
+create policy "Admins delete media"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'media');
+
+
+-- =============================================================================
+-- 6. VERIFY
+--
+-- Run these after the script to confirm the security is actually on. Every row
+-- of the first query must show rowsecurity = true.
+-- =============================================================================
+
+-- select tablename, rowsecurity
+--   from pg_tables
+--  where schemaname = 'public'
+--  order by tablename;
+
+-- select tablename, policyname, roles, cmd
+--   from pg_policies
+--  where schemaname = 'public'
+--  order by tablename, policyname;
+
+-- The media bucket exists and is public:
+-- select id, public, file_size_limit from storage.buckets where id = 'media';

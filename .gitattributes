@@ -1,0 +1,20 @@
+# Normalise line endings so the repo stays consistent between Windows and the
+# Linux machines that Vercel and EAS Build run on. Without this, Git prints a
+# "LF will be replaced by CRLF" warning on every add.
+* text=auto eol=lf
+
+# Binary — never touch these
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.mp4 binary
+*.woff binary
+*.woff2 binary
+*.jks binary
+*.keystore binary
+
+# Collapse lockfile noise in diffs and pull requests
+package-lock.json linguist-generated=true -diff
