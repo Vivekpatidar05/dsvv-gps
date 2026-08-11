@@ -10,6 +10,7 @@ import { BUILDING_CATEGORY_META } from '@/lib/categories'
 import { isValidSlug, slugify } from '@/lib/slug'
 import { deleteByUrl, MEDIA_FOLDERS, uploadPanorama } from '@/lib/storage'
 import { useToast } from '@/lib/toast-context'
+import { BUILDING_CATEGORIES } from '@/types/database'
 import type { BuildingCategory, BuildingInsert } from '@/types/database'
 import { Field, FormSection, INPUT_CLASSES } from '@/components/form/Field'
 import { CategoryPicker } from '@/components/form/CategoryPicker'
@@ -384,6 +385,8 @@ export default function BuildingFormPage() {
             {() => (
               <CategoryPicker
                 value={form.category}
+                categories={BUILDING_CATEGORIES}
+                meta={BUILDING_CATEGORY_META}
                 onChange={(category) => update('category', category)}
               />
             )}

@@ -18,6 +18,8 @@ import LoginPage from '@/pages/LoginPage'
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
 const BuildingsPage = lazy(() => import('@/pages/BuildingsPage'))
 const BuildingFormPage = lazy(() => import('@/pages/BuildingFormPage'))
+const TouristSpotsPage = lazy(() => import('@/pages/TouristSpotsPage'))
+const TouristSpotFormPage = lazy(() => import('@/pages/TouristSpotFormPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 /**
@@ -42,6 +44,9 @@ export default function App() {
                 <Route path="buildings" element={<BuildingsPage />} />
                 <Route path="buildings/new" element={<BuildingFormPage />} />
                 <Route path="buildings/:id/edit" element={<BuildingFormPage />} />
+                <Route path="tourist-spots" element={<TouristSpotsPage />} />
+                <Route path="tourist-spots/new" element={<TouristSpotFormPage />} />
+                <Route path="tourist-spots/:id/edit" element={<TouristSpotFormPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

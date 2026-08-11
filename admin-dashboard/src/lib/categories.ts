@@ -89,14 +89,27 @@ export const TOURIST_CATEGORY_META: Record<TouristCategory, CategoryMeta> = {
   },
 }
 
-/** Falls back gracefully if the database holds a category the app predates. */
+/** Used when the database holds a category this build of the app predates. */
+const UNKNOWN_CATEGORY: Omit<CategoryMeta, 'label'> = {
+  color: 'var(--color-muted)',
+  pill: 'bg-muted/10 text-muted',
+  dot: 'bg-muted',
+}
+
 export function buildingCategoryMeta(category: string): CategoryMeta {
   return (
     BUILDING_CATEGORY_META[category as BuildingCategory] ?? {
       label: category,
-      color: 'var(--color-muted)',
-      pill: 'bg-muted/10 text-muted',
-      dot: 'bg-muted',
+      ...UNKNOWN_CATEGORY,
+    }
+  )
+}
+
+export function touristCategoryMeta(category: string): CategoryMeta {
+  return (
+    TOURIST_CATEGORY_META[category as TouristCategory] ?? {
+      label: category,
+      ...UNKNOWN_CATEGORY,
     }
   )
 }

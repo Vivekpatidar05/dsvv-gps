@@ -1,8 +1,19 @@
-import { buildingCategoryMeta } from '@/lib/categories'
+import { buildingCategoryMeta, touristCategoryMeta } from '@/lib/categories'
 
-/** Pill-shaped tag with a tinted background, per the design system. */
-export function CategoryPill({ category }: { category: string }) {
-  const meta = buildingCategoryMeta(category)
+/**
+ * Pill-shaped tag with a tinted background, per the design system.
+ *
+ * `kind` picks which colour map to read: building categories each have their
+ * own marker colour, while every tourist spot is saffron.
+ */
+export function CategoryPill({
+  category,
+  kind = 'building',
+}: {
+  category: string
+  kind?: 'building' | 'tourist'
+}) {
+  const meta = kind === 'tourist' ? touristCategoryMeta(category) : buildingCategoryMeta(category)
 
   return (
     <span
@@ -15,7 +26,7 @@ export function CategoryPill({ category }: { category: string }) {
 }
 
 /**
- * Inactive buildings still exist for the admin but are hidden from visitors by
+ * Inactive records still exist for the admin but are hidden from visitors by
  * the row level security policy, so "Hidden" describes it better than
  * "Inactive".
  */
