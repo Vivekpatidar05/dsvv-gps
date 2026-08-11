@@ -406,6 +406,82 @@ left join building_views v on v.building_id = b.id
 group by b.id, b.name, b.category, b.is_active;
 
 
+-- -----------------------------------------------------------------------------
+-- Analytics functions, for the /analytics page.
+--
+-- These aggregate in Postgres and return a handful of rows. Doing the same in
+-- the browser would mean downloading every event row: at a few thousand
+-- visitors a month, building_views alone is tens of thousands of rows, which
+-- would spend a large share of the 5 GB monthly egress on a single page load.
+--
+-- TIMEZONE. Postgres stores timestamptz in UTC and would bucket by UTC days
+-- and hours. Haridwar is UTC+5:30, so a 5 am aarti check-in would be counted
+-- at 23:30 the *previous* day, making "peak hours" meaningless. Every bucket
+-- below converts to Asia/Kolkata first.
+--
+-- security invoker keeps row level security applied — an anonymous caller
+-- has no SELECT policy on the event tables and gets nothing back.
+-- -----------------------------------------------------------------------------
+
+drop function if exists checkins_by_day(timestamptz, timestamptz);
+create or replace function checkins_by_day(from_ts timestamptz, to_ts timestamptz)
+returns table (day date, checkins bigint)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select
+    (c.checked_in_at at time zone 'Asia/Kolkata')::date,
+    count(*)
+  from public.visitor_checkins c
+  where c.checked_in_at >= from_ts
+    and c.checked_in_at < to_ts
+  group by 1
+  order by 1
+$$;
+
+drop function if exists checkins_by_hour(timestamptz, timestamptz);
+create or replace function checkins_by_hour(from_ts timestamptz, to_ts timestamptz)
+returns table (hour int, checkins bigint)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select
+    extract(hour from c.checked_in_at at time zone 'Asia/Kolkata')::int,
+    count(*)
+  from public.visitor_checkins c
+  where c.checked_in_at >= from_ts
+    and c.checked_in_at < to_ts
+  group by 1
+  order by 1
+$$;
+
+drop function if exists building_views_between(timestamptz, timestamptz);
+create or replace function building_views_between(from_ts timestamptz, to_ts timestamptz)
+returns table (building_id uuid, name text, category text, view_count bigint)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select
+    b.id,
+    b.name,
+    b.category,
+    count(v.id)
+  from public.buildings b
+  join public.building_views v on v.building_id = b.id
+  where v.viewed_at >= from_ts
+    and v.viewed_at < to_ts
+  group by b.id, b.name, b.category
+  order by count(v.id) desc
+  limit 10
+$$;
+
+
 -- =============================================================================
 -- 7. VERIFY
 --

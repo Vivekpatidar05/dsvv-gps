@@ -10,7 +10,7 @@ import {
 } from 'recharts'
 import { buildingCategoryMeta } from '@/lib/categories'
 import { formatNumber, truncate } from '@/lib/format'
-import type { BuildingViewCount } from '@/types/database'
+import type { BuildingViewTotal } from '@/lib/analytics'
 
 /**
  * Horizontal bars, not vertical: building names here are long ("Chaitanya
@@ -18,7 +18,7 @@ import type { BuildingViewCount } from '@/types/database'
  * vertical axis. Each bar takes its category colour, so the chart reads the
  * same way as the map markers.
  */
-export function TopBuildingsChart({ data }: { data: BuildingViewCount[] }) {
+export function TopBuildingsChart({ data }: { data: BuildingViewTotal[] }) {
   return (
     <ResponsiveContainer width="100%" height={Math.max(220, data.length * 38 + 40)}>
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 0 }}>
@@ -51,7 +51,7 @@ export function TopBuildingsChart({ data }: { data: BuildingViewCount[] }) {
 }
 
 interface TooltipPayload {
-  payload: BuildingViewCount
+  payload: BuildingViewTotal
 }
 
 /** Recharts' default tooltip ignores the design system, so we supply our own. */

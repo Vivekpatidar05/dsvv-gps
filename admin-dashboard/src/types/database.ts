@@ -211,7 +211,31 @@ export type Database = {
         Relationships: []
       }
     }
-    Functions: Record<never, never>
+    /**
+     * Aggregation happens in Postgres — see section 6 of schema.sql. Both
+     * bounds are ISO timestamps; the ranges are half-open, [from, to).
+     */
+    Functions: {
+      checkins_by_day: {
+        Args: { from_ts: string; to_ts: string }
+        /** `day` is an IST calendar date, 'YYYY-MM-DD'. */
+        Returns: { day: string; checkins: number }[]
+      }
+      checkins_by_hour: {
+        Args: { from_ts: string; to_ts: string }
+        /** `hour` is 0-23 in IST. */
+        Returns: { hour: number; checkins: number }[]
+      }
+      building_views_between: {
+        Args: { from_ts: string; to_ts: string }
+        Returns: {
+          building_id: string
+          name: string
+          category: string
+          view_count: number
+        }[]
+      }
+    }
     Enums: Record<never, never>
     CompositeTypes: Record<never, never>
   }
