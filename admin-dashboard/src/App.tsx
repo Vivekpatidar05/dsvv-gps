@@ -1,6 +1,7 @@
 import { lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '@/components/AuthProvider'
+import { ToastProvider } from '@/components/ToastProvider'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AppLayout } from '@/components/AppLayout'
 import LoginPage from '@/pages/LoginPage'
@@ -15,6 +16,7 @@ import LoginPage from '@/pages/LoginPage'
  * splitting it would only add a round trip.
  */
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
+const BuildingsPage = lazy(() => import('@/pages/BuildingsPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 /**
@@ -29,16 +31,19 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
+        <ToastProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
 
-          <Route element={<ProtectedRoute />}>
-            <Route element={<AppLayout />}>
-              <Route index element={<DashboardPage />} />
-              <Route path="*" element={<NotFoundPage />} />
+            <Route element={<ProtectedRoute />}>
+              <Route element={<AppLayout />}>
+                <Route index element={<DashboardPage />} />
+                <Route path="buildings" element={<BuildingsPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
             </Route>
-          </Route>
-        </Routes>
+          </Routes>
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   )
