@@ -82,3 +82,44 @@
     outline-offset: 2px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   QR sign sheets — six cards to an A4 page.
+
+   Sized in millimetres so the on-screen preview matches the paper. A4 is
+   210x297mm; with 8mm printer margins that leaves 194x281mm, which fits two
+   columns of 95mm and three rows of 90mm with room for the gaps.
+--------------------------------------------------------------------------- */
+.qr-sheet {
+  width: 194mm;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4mm;
+}
+
+.qr-card {
+  height: 90mm;
+  /* Browsers drop background colours when printing unless asked not to, which
+     would print the indigo and saffron bars as blank white. */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .qr-sheet {
+    break-after: page;
+  }
+
+  .qr-sheet:last-child {
+    break-after: auto;
+  }
+}

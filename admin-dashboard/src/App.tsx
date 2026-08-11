@@ -1,9 +1,10 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '@/components/AuthProvider'
 import { ToastProvider } from '@/components/ToastProvider'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AppLayout } from '@/components/AppLayout'
+import { Splash } from '@/components/Splash'
 import LoginPage from '@/pages/LoginPage'
 
 /**
@@ -22,6 +23,8 @@ const TouristSpotsPage = lazy(() => import('@/pages/TouristSpotsPage'))
 const TouristSpotFormPage = lazy(() => import('@/pages/TouristSpotFormPage'))
 const PhotoSpotsPage = lazy(() => import('@/pages/PhotoSpotsPage'))
 const PhotoSpotFormPage = lazy(() => import('@/pages/PhotoSpotFormPage'))
+const QrCodesPage = lazy(() => import('@/pages/QrCodesPage'))
+const QrPrintPage = lazy(() => import('@/pages/QrPrintPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 /**
@@ -41,6 +44,17 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
 
             <Route element={<ProtectedRoute />}>
+              {/* Outside AppLayout on purpose: the print sheet must be paper
+                  and nothing else, with no sidebar or header to strip out. */}
+              <Route
+                path="qr-codes/print"
+                element={
+                  <Suspense fallback={<Splash label="Preparing print sheet" />}>
+                    <QrPrintPage />
+                  </Suspense>
+                }
+              />
+
               <Route element={<AppLayout />}>
                 <Route index element={<DashboardPage />} />
                 <Route path="buildings" element={<BuildingsPage />} />
@@ -52,6 +66,7 @@ export default function App() {
                 <Route path="photo-spots" element={<PhotoSpotsPage />} />
                 <Route path="photo-spots/new" element={<PhotoSpotFormPage />} />
                 <Route path="photo-spots/:id/edit" element={<PhotoSpotFormPage />} />
+                <Route path="qr-codes" element={<QrCodesPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

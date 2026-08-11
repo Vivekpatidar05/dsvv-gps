@@ -25,7 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/buildings', label: 'Buildings', icon: Building2, ready: true },
   { to: '/tourist-spots', label: 'Tourist spots', icon: Landmark, ready: true },
   { to: '/photo-spots', label: 'Photo spots', icon: Camera, ready: true },
-  { to: '/qr-codes', label: 'QR Centre', icon: QrCode, ready: false },
+  { to: '/qr-codes', label: 'QR Centre', icon: QrCode, ready: true },
   { to: '/analytics', label: 'Analytics', icon: ChartColumn, ready: false },
 ]
 
