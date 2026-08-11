@@ -138,6 +138,15 @@ export interface BuildingViewRow {
   viewed_at: Timestamp
 }
 
+/** One row per building, with how many times it has been viewed. */
+export interface BuildingViewCountRow {
+  building_id: string
+  name: string
+  category: BuildingCategory
+  is_active: boolean
+  view_count: number
+}
+
 // -----------------------------------------------------------------------------
 // The Database type consumed by @supabase/supabase-js
 // -----------------------------------------------------------------------------
@@ -189,7 +198,12 @@ export interface Database {
         ]
       }
     }
-    Views: Record<never, never>
+    Views: {
+      /** Aggregated in Postgres — see section 6 of schema.sql. */
+      building_view_counts: {
+        Row: BuildingViewCountRow
+      }
+    }
     Functions: Record<never, never>
     Enums: Record<never, never>
     CompositeTypes: Record<never, never>
@@ -219,3 +233,5 @@ export type VisitorCheckinInsert = Tables['visitor_checkins']['Insert']
 
 export type BuildingView = Tables['building_views']['Row']
 export type BuildingViewInsert = Tables['building_views']['Insert']
+
+export type BuildingViewCount = Database['public']['Views']['building_view_counts']['Row']

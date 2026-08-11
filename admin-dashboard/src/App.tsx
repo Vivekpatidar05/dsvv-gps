@@ -1,14 +1,23 @@
+import { lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '@/components/AuthProvider'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AppLayout } from '@/components/AppLayout'
 import LoginPage from '@/pages/LoginPage'
-import DashboardPage from '@/pages/DashboardPage'
-import NotFoundPage from '@/pages/NotFoundPage'
 
 /**
- * Routing.
+ * Pages behind the login are loaded on demand, so each one's heavy library
+ * ships only with the page that needs it: Recharts with the dashboard,
+ * Mapbox GL with the building form, qrcode.react with the QR Centre. Bundling
+ * them together would make every visit to /login download a map engine.
  *
+ * LoginPage stays eager — it is the first thing a signed-out visitor sees, and
+ * splitting it would only add a round trip.
+ */
+const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
+
+/**
  * /login is the only public route. Everything else is nested inside
  * <ProtectedRoute>, so protection is structural: a page added in the wrong
  * place would be obvious here, and there is no per-page check to forget.

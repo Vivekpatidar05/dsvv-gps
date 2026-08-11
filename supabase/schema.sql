@@ -380,7 +380,34 @@ create policy "Admins delete media"
 
 
 -- =============================================================================
--- 6. VERIFY
+-- 6. ANALYTICS
+--
+-- The dashboard's "most viewed buildings" chart needs a count per building.
+-- Doing that in the browser would mean downloading every row of
+-- building_views, which grows without bound — one row per scan, forever. So
+-- Postgres aggregates it and sends back ten rows.
+--
+-- security_invoker = on makes the view run with the permissions of whoever
+-- queries it, rather than its owner. Without it a view is a hole straight
+-- through row level security: anon has no SELECT policy on building_views, but
+-- would be able to read the counts anyway.
+-- =============================================================================
+
+create or replace view building_view_counts
+with (security_invoker = on) as
+select
+  b.id       as building_id,
+  b.name,
+  b.category,
+  b.is_active,
+  count(v.id) as view_count
+from buildings b
+left join building_views v on v.building_id = b.id
+group by b.id, b.name, b.category, b.is_active;
+
+
+-- =============================================================================
+-- 7. VERIFY
 --
 -- Run these after the script to confirm the security is actually on. Every row
 -- of the first query must show rowsecurity = true.
@@ -398,3 +425,6 @@ create policy "Admins delete media"
 
 -- The media bucket exists and is public:
 -- select id, public, file_size_limit from storage.buckets where id = 'media';
+
+-- The analytics view answers (zero rows until buildings exist — that is fine):
+-- select * from building_view_counts order by view_count desc limit 10;
