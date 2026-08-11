@@ -1,0 +1,73 @@
+# DSVV GPS — Mobile App
+
+Visitor-facing campus navigation app. React Native + Expo, reading the same
+Supabase database the admin dashboard writes to. See `../PROJECT-SPEC.md` for
+the full specification.
+
+## ⚠️ Expo Go will not work
+
+This app uses **`@rnmapbox/maps`**, which contains native code that is not
+bundled into Expo Go. Running `npx expo start` and scanning with Expo Go will
+crash the moment a map renders.
+
+You need a **development build** — a custom version of the app containing the
+native modules, installed once on the device. After that, `npx expo start`
+connects to it exactly like Expo Go and JavaScript changes still hot-reload.
+
+### Making a development build
+
+```bash
+npm install -g eas-cli
+eas login                 # free Expo account
+eas build:configure
+eas build --profile development --platform android
+```
+
+EAS builds in the cloud (30 builds/month free), then gives a QR code to install
+the APK on an Android phone. Repeat this **only** when native dependencies
+change — day-to-day JavaScript work needs no rebuild.
+
+The Mapbox **download token is no longer required** — that requirement was
+removed by Mapbox, and the `@rnmapbox/maps` config plugin marks the option
+deprecated.
+
+## Running it
+
+```bash
+npm install
+cp .env.example .env      # then fill in every value — see the comments in that file
+npx expo start            # then open the development build on your phone
+```
+
+## Layout
+
+```
+src/
+├── app/              Expo Router — each file is a screen, the filename is the route
+│   ├── _layout.tsx   fonts, splash, shared header styling
+│   └── index.tsx     campus map (currently a scaffold check)
+├── components/       shared UI
+├── lib/
+│   ├── env.ts        reads and validates .env at startup
+│   ├── supabase.ts   the typed Supabase client, configured for anonymous use
+│   └── theme.ts      DSVV design tokens — colours, spacing, fonts
+└── types/
+    └── database.ts   COPY of admin-dashboard/src/types/database.ts
+```
+
+## Notes
+
+- **`src/types/database.ts` is duplicated, not shared.** The two apps are
+  separate npm projects. If you change the schema, update `schema.sql`, the
+  dashboard's copy, and this one in the same commit.
+- **Visitors are never signed in.** Row level security gives the anonymous role
+  exactly two powers: read published content, and insert a check-in or a
+  building view. `supabase.ts` therefore disables session persistence and token
+  refresh — there is no session, and a background refresh timer would cost
+  battery for nothing.
+- **Use an unrestricted Mapbox token here.** URL restrictions work by checking
+  the HTTP `Referer` header, which a native app does not send, so a restricted
+  token returns 403. The restricted one belongs to the web dashboard only.
+- **Deep links** are `dsvvgps://building/{slug}`, `dsvvgps://spot/{slug}` and
+  `dsvvgps://checkin`. These are printed on physical signs — the scheme and
+  slugs cannot change without reprinting every board on campus.
