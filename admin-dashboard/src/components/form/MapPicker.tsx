@@ -52,7 +52,11 @@ export function MapPicker({ latitude, longitude, markerColor, onChange }: MapPic
 
     mapboxgl.accessToken = env.mapbox.token
 
-    const hasCampusCentre = env.campus.lat !== 0 || env.campus.lng !== 0
+    // Both, not either: half-configured coordinates are worse than none. With
+    // only a latitude set, the map would open at longitude 0 — the Atlantic,
+    // off West Africa — which looks like a broken map rather than a missing
+    // setting. Falling back to Haridwar is at least recognisable.
+    const hasCampusCentre = env.campus.lat !== 0 && env.campus.lng !== 0
     const centre =
       latitude !== null && longitude !== null
         ? { lat: latitude, lng: longitude }
