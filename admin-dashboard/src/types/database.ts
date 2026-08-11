@@ -56,7 +56,7 @@ export type TouristCategory = (typeof TOURIST_CATEGORIES)[number]
 // Row shapes — one per table, columns in schema order
 // -----------------------------------------------------------------------------
 
-export interface BuildingRow {
+export type BuildingRow = {
   id: string
   /** Used in the QR deep link: dsvvgps://building/{slug} */
   slug: string
@@ -88,7 +88,7 @@ export interface BuildingRow {
   updated_at: Timestamp
 }
 
-export interface TouristSpotRow {
+export type TouristSpotRow = {
   id: string
   /** Used in the QR deep link: dsvvgps://spot/{slug} */
   slug: string
@@ -113,7 +113,7 @@ export interface TouristSpotRow {
   updated_at: Timestamp
 }
 
-export interface PhotoSpotRow {
+export type PhotoSpotRow = {
   id: string
   name: string
   description: string | null
@@ -126,20 +126,20 @@ export interface PhotoSpotRow {
   created_at: Timestamp
 }
 
-export interface VisitorCheckinRow {
+export type VisitorCheckinRow = {
   id: string
   gate: string
   checked_in_at: Timestamp
 }
 
-export interface BuildingViewRow {
+export type BuildingViewRow = {
   id: string
   building_id: string | null
   viewed_at: Timestamp
 }
 
 /** One row per building, with how many times it has been viewed. */
-export interface BuildingViewCountRow {
+export type BuildingViewCountRow = {
   building_id: string
   name: string
   category: BuildingCategory
@@ -151,7 +151,7 @@ export interface BuildingViewCountRow {
 // The Database type consumed by @supabase/supabase-js
 // -----------------------------------------------------------------------------
 
-export interface Database {
+export type Database = {
   public: {
     Tables: {
       buildings: {
@@ -199,9 +199,16 @@ export interface Database {
       }
     }
     Views: {
-      /** Aggregated in Postgres — see section 6 of schema.sql. */
+      /**
+       * Aggregated in Postgres — see section 6 of schema.sql.
+       *
+       * `Relationships` is required even on a read-only view: supabase-js
+       * matches the whole schema against GenericSchema, and one view missing
+       * it makes every table's Insert type collapse to `never`.
+       */
       building_view_counts: {
         Row: BuildingViewCountRow
+        Relationships: []
       }
     }
     Functions: Record<never, never>

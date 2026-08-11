@@ -17,6 +17,7 @@ import LoginPage from '@/pages/LoginPage'
  */
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
 const BuildingsPage = lazy(() => import('@/pages/BuildingsPage'))
+const BuildingFormPage = lazy(() => import('@/pages/BuildingFormPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 /**
@@ -39,6 +40,8 @@ export default function App() {
               <Route element={<AppLayout />}>
                 <Route index element={<DashboardPage />} />
                 <Route path="buildings" element={<BuildingsPage />} />
+                <Route path="buildings/new" element={<BuildingFormPage />} />
+                <Route path="buildings/:id/edit" element={<BuildingFormPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

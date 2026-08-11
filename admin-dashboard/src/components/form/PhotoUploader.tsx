@@ -1,0 +1,267 @@
+import { useId, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ImagePlus,
+  Loader2,
+  Star,
+  Trash2,
+  UploadCloud,
+} from 'lucide-react'
+import {
+  ACCEPTED_IMAGE_TYPES,
+  toThumbnailUrl,
+  uploadImage,
+  type MediaFolder,
+} from '@/lib/storage'
+import { useToast } from '@/lib/toast-context'
+
+interface PhotoUploaderProps {
+  photos: string[]
+  coverPhoto: string | null
+  folder: MediaFolder
+  /** Where in the bucket these belong. For a new record, generated up front. */
+  recordId: string
+  onPhotosChange: (photos: string[]) => void
+  onCoverChange: (cover: string | null) => void
+}
+
+/**
+ * Drag photos in; they are compressed to WebP in the browser and uploaded to
+ * Supabase Storage before the form is saved.
+ *
+ * Reordering uses arrow buttons rather than HTML5 drag-and-drop: dragging is
+ * unusable on a touchscreen and invisible to a keyboard, and staff will do
+ * this on whatever device is to hand.
+ */
+export function PhotoUploader({
+  photos,
+  coverPhoto,
+  folder,
+  recordId,
+  onPhotosChange,
+  onCoverChange,
+}: PhotoUploaderProps) {
+  const inputId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const { show } = useToast()
+
+  const [dragging, setDragging] = useState(false)
+  const [uploading, setUploading] = useState(0)
+
+  async function handleFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return
+
+    const files = Array.from(fileList)
+    setUploading((count) => count + files.length)
+
+    // Sequential, not parallel: a staff member dropping twenty photos on
+    // campus wifi would otherwise open twenty simultaneous uploads and stall
+    // them all.
+    const uploaded: string[] = []
+    for (const file of files) {
+      try {
+        const result = await uploadImage(file, folder, recordId)
+        uploaded.push(result.url)
+      } catch (caught) {
+        show(caught instanceof Error ? caught.message : `Could not upload ${file.name}.`, 'error')
+      } finally {
+        setUploading((count) => count - 1)
+      }
+    }
+
+    if (uploaded.length === 0) return
+
+    const next = [...photos, ...uploaded]
+    onPhotosChange(next)
+
+    // First photo in becomes the cover unless one is already chosen.
+    if (!coverPhoto) onCoverChange(next[0])
+
+    show(`${uploaded.length} ${uploaded.length === 1 ? 'photo' : 'photos'} uploaded.`)
+  }
+
+  function move(index: number, direction: -1 | 1) {
+    const target = index + direction
+    if (target < 0 || target >= photos.length) return
+
+    const next = [...photos]
+    ;[next[index], next[target]] = [next[target], next[index]]
+    onPhotosChange(next)
+  }
+
+  function remove(url: string) {
+    const next = photos.filter((photo) => photo !== url)
+    onPhotosChange(next)
+    // The removed photo cannot stay as the cover; fall back to the first left.
+    if (coverPhoto === url) onCoverChange(next[0] ?? null)
+  }
+
+  return (
+    <div>
+      <div
+        onDragOver={(event) => {
+          event.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault()
+          setDragging(false)
+          void handleFiles(event.dataTransfer.files)
+        }}
+        className={`rounded-card border-2 border-dashed p-6 text-center transition ${
+          dragging ? 'border-saffron bg-saffron-lt' : 'border-line bg-paper/50'
+        }`}
+      >
+        <span className="mx-auto grid size-11 place-items-center rounded-xl bg-saffron-lt">
+          <UploadCloud className="size-5 text-saffron" aria-hidden />
+        </span>
+        <p className="mt-3 text-sm font-medium">Drag photos here</p>
+        <p className="mt-1 text-xs text-muted">
+          JPG, PNG, WebP or AVIF. Resized and compressed automatically — drop the originals
+          straight off the camera.
+        </p>
+
+        <label
+          htmlFor={inputId}
+          className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo"
+        >
+          <ImagePlus className="size-4" aria-hidden />
+          Choose files
+        </label>
+        <input
+          id={inputId}
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={ACCEPTED_IMAGE_TYPES.join(',')}
+          className="sr-only"
+          onChange={(event) => {
+            void handleFiles(event.target.files)
+            // Reset so re-picking the same file fires change again.
+            event.target.value = ''
+          }}
+        />
+
+        {uploading > 0 && (
+          <p className="mt-3 flex items-center justify-center gap-2 text-sm text-muted">
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+            Uploading {uploading} {uploading === 1 ? 'photo' : 'photos'}…
+          </p>
+        )}
+      </div>
+
+      {photos.length > 0 && (
+        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {photos.map((url, index) => {
+            const isCover = url === coverPhoto
+            return (
+              <li
+                key={url}
+                className={`group relative overflow-hidden rounded-card border-2 bg-white ${
+                  isCover ? 'border-saffron' : 'border-line'
+                }`}
+              >
+                <img
+                  src={toThumbnailUrl(url)}
+                  alt=""
+                  loading="lazy"
+                  className="aspect-4/3 w-full object-cover"
+                  // Falls back to the full-size image if a thumbnail is ever
+                  // missing — older uploads, or a failed second upload.
+                  onError={(event) => {
+                    event.currentTarget.src = url
+                  }}
+                />
+
+                {isCover && (
+                  <span className="absolute top-2 left-2 rounded-full bg-saffron px-2 py-0.5 text-[10px] font-medium tracking-wide text-white uppercase">
+                    Cover
+                  </span>
+                )}
+
+                <div className="flex items-center justify-between gap-1 border-t border-line px-1.5 py-1.5">
+                  <div className="flex items-center gap-0.5">
+                    <IconButton
+                      label="Move earlier"
+                      onClick={() => move(index, -1)}
+                      disabled={index === 0}
+                    >
+                      <ArrowLeft className="size-3.5" aria-hidden />
+                    </IconButton>
+                    <IconButton
+                      label="Move later"
+                      onClick={() => move(index, 1)}
+                      disabled={index === photos.length - 1}
+                    >
+                      <ArrowRight className="size-3.5" aria-hidden />
+                    </IconButton>
+                  </div>
+
+                  <div className="flex items-center gap-0.5">
+                    <IconButton
+                      label={isCover ? 'This is the cover photo' : 'Set as cover photo'}
+                      onClick={() => onCoverChange(url)}
+                      disabled={isCover}
+                      tone={isCover ? 'saffron' : 'default'}
+                    >
+                      <Star
+                        className="size-3.5"
+                        fill={isCover ? 'currentColor' : 'none'}
+                        aria-hidden
+                      />
+                    </IconButton>
+                    <IconButton label="Remove photo" onClick={() => remove(url)} tone="danger">
+                      <Trash2 className="size-3.5" aria-hidden />
+                    </IconButton>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {photos.length > 0 && (
+        <p className="mt-2 text-xs text-muted">
+          The cover photo is the one shown on the map card. Removing a photo here deletes it
+          from storage when you save.
+        </p>
+      )}
+    </div>
+  )
+}
+
+function IconButton({
+  label,
+  onClick,
+  disabled = false,
+  tone = 'default',
+  children,
+}: {
+  label: string
+  onClick: () => void
+  disabled?: boolean
+  tone?: 'default' | 'danger' | 'saffron'
+  children: React.ReactNode
+}) {
+  const tones = {
+    default: 'text-muted hover:bg-paper hover:text-ink',
+    danger: 'text-muted hover:bg-clay/10 hover:text-clay',
+    saffron: 'text-saffron',
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className={`grid size-7 place-items-center rounded-md transition disabled:opacity-40 disabled:hover:bg-transparent ${tones[tone]}`}
+    >
+      {children}
+    </button>
+  )
+}

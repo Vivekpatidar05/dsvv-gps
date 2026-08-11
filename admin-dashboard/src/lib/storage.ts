@@ -103,8 +103,25 @@ export async function compressImage(
  * and the random name means re-uploading never collides or serves a stale
  * cached file.
  */
-function buildObjectPath(folder: MediaFolder, recordId: string, prefix = ''): string {
-  return `${folder}/${recordId}/${prefix}${crypto.randomUUID()}.webp`
+function buildObjectPath(folder: MediaFolder, recordId: string, name: string): string {
+  return `${folder}/${recordId}/${name}.webp`
+}
+
+/** Prefix that marks the small version of a photo. */
+const THUMBNAIL_PREFIX = 'thumb_'
+
+/**
+ * Derives a photo's thumbnail URL from its full-size URL.
+ *
+ * The schema stores one URL per photo in `photos`, with no column for a second
+ * size — so the pair share a filename and differ only by this prefix, letting
+ * any client compute one from the other. Both apps use it to load 20 KB per
+ * map card instead of 200 KB.
+ */
+export function toThumbnailUrl(url: string): string {
+  const cut = url.lastIndexOf('/')
+  if (cut === -1) return url
+  return `${url.slice(0, cut + 1)}${THUMBNAIL_PREFIX}${url.slice(cut + 1)}`
 }
 
 /** The CDN URL stored in the `photos` / `cover_photo` columns. */
@@ -129,9 +146,9 @@ export function getPathFromPublicUrl(url: string): string | null {
 // -----------------------------------------------------------------------------
 
 export interface UploadedImage {
-  /** Full-size image — shown on the building detail screen. */
+  /** Full-size image — this is what gets stored in the `photos` column. */
   url: string
-  /** Small version — shown in map cards and list rows. */
+  /** Small version. Always `toThumbnailUrl(url)`, returned here for convenience. */
   thumbnailUrl: string
   /** Bytes actually stored, both versions combined. Useful for a quota readout. */
   bytes: number
@@ -179,8 +196,10 @@ export async function uploadImage(
     compressImage(file, IMAGE_PRESETS.thumbnail),
   ])
 
-  const fullPath = buildObjectPath(folder, recordId)
-  const thumbPath = buildObjectPath(folder, recordId, 'thumb_')
+  // One name for both sizes, so toThumbnailUrl() can derive the small one.
+  const name = crypto.randomUUID()
+  const fullPath = buildObjectPath(folder, recordId, name)
+  const thumbPath = buildObjectPath(folder, recordId, `${THUMBNAIL_PREFIX}${name}`)
 
   await Promise.all([putObject(fullPath, full), putObject(thumbPath, thumb)])
 
@@ -200,18 +219,19 @@ export async function uploadPanorama(
   assertUploadable(file)
 
   const blob = await compressImage(file, IMAGE_PRESETS.panorama)
-  const path = buildObjectPath(folder, recordId, 'panorama_')
+  const path = buildObjectPath(folder, recordId, `panorama_${crypto.randomUUID()}`)
   await putObject(path, blob)
 
   return getPublicUrl(path)
 }
 
 /**
- * Delete files by their public URL. Ignores URLs from anywhere else, so it is
- * safe to hand it the whole `photos` array.
+ * Delete files by their public URL, including each photo's thumbnail. Ignores
+ * URLs from anywhere else, so it is safe to hand it the whole `photos` array.
  */
 export async function deleteByUrl(...urls: string[]): Promise<void> {
   const paths = urls
+    .flatMap((url) => [url, toThumbnailUrl(url)])
     .map(getPathFromPublicUrl)
     .filter((path): path is string => path !== null)
 

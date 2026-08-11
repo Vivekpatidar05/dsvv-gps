@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Building2,
   Pencil,
@@ -108,19 +109,13 @@ export default function BuildingsPage() {
             <span className="hidden sm:inline">Refresh</span>
           </button>
 
-          {/* Enabled in the next step, once the form exists. Disabled rather
-              than hidden so the page reads as finished-but-pending. */}
-          <span
-            className="flex cursor-not-allowed items-center gap-2 rounded-xl bg-indigo/45 px-4 py-2.5 text-sm font-medium text-white"
-            aria-disabled="true"
-            title="The building form is the next step"
+          <Link
+            to="/buildings/new"
+            className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2"
           >
             <Plus className="size-4" aria-hidden />
             Add building
-            <span className="rounded-full bg-white/25 px-2 py-0.5 text-[10px] tracking-wide uppercase">
-              Soon
-            </span>
-          </span>
+          </Link>
         </div>
       </div>
 
@@ -202,7 +197,8 @@ export default function BuildingsPage() {
           <EmptyState
             icon={Building2}
             title="No buildings yet"
-            description="Campus buildings you add here become the map markers, QR codes and audio guides in the mobile app. The form to add the first one is the next step."
+            description="Campus buildings you add here become the map markers, QR codes and audio guides in the mobile app."
+            action={{ label: 'Add the first building', to: '/buildings/new' }}
           />
         ) : filtered.length === 0 ? (
           <EmptyState
@@ -331,14 +327,13 @@ function RowActions({
 }) {
   return (
     <div className="flex items-center justify-end gap-1">
-      {/* Enabled with the form, in the next step. */}
-      <span
-        className="grid size-9 cursor-not-allowed place-items-center rounded-lg text-muted/50"
-        aria-disabled="true"
-        title="Editing arrives with the building form"
+      <Link
+        to={`/buildings/${building.id}/edit`}
+        className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-indigo/10 hover:text-indigo"
+        aria-label={`Edit ${building.name}`}
       >
         <Pencil className="size-4" aria-hidden />
-      </span>
+      </Link>
       <button
         type="button"
         onClick={onDelete}

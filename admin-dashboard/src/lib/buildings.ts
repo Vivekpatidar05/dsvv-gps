@@ -1,6 +1,22 @@
 import { supabase } from './supabase'
 import { deleteByUrl } from './storage'
-import type { Building } from '@/types/database'
+import type { Building, BuildingInsert, BuildingUpdate } from '@/types/database'
+
+/**
+ * Postgres unique-violation. The only unique column on buildings is `slug`, so
+ * this always means the slug is taken — a far more useful message than
+ * 'duplicate key value violates unique constraint "buildings_slug_key"'.
+ */
+const UNIQUE_VIOLATION = '23505'
+
+function describeWriteError(error: { code?: string; message: string }): Error {
+  if (error.code === UNIQUE_VIOLATION) {
+    return new Error(
+      'Another building already uses this web address (slug). Change it to something unique.',
+    )
+  }
+  return new Error(error.message)
+}
 
 /**
  * Fetches every building, ordered by name.
@@ -18,6 +34,33 @@ export async function fetchBuildings(): Promise<Building[]> {
 
   if (error) throw error
   return data ?? []
+}
+
+/** Loads one building for the edit form. */
+export async function fetchBuilding(id: string): Promise<Building> {
+  const { data, error } = await supabase.from('buildings').select('*').eq('id', id).single()
+
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export async function createBuilding(input: BuildingInsert): Promise<Building> {
+  const { data, error } = await supabase.from('buildings').insert(input).select().single()
+
+  if (error) throw describeWriteError(error)
+  return data
+}
+
+export async function updateBuilding(id: string, input: BuildingUpdate): Promise<Building> {
+  const { data, error } = await supabase
+    .from('buildings')
+    .update(input)
+    .eq('id', id)
+    .select()
+    .single()
+
+  if (error) throw describeWriteError(error)
+  return data
 }
 
 /**
