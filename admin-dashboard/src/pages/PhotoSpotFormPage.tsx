@@ -1,0 +1,390 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Loader2, Save, TriangleAlert } from 'lucide-react'
+import {
+  createPhotoSpot,
+  fetchPhotoSpot,
+  updatePhotoSpot,
+} from '@/lib/photo-spots'
+import { deleteByUrl, MEDIA_FOLDERS } from '@/lib/storage'
+import { useToast } from '@/lib/toast-context'
+import type { PhotoSpotInsert } from '@/types/database'
+import { Field, FormSection, INPUT_CLASSES } from '@/components/form/Field'
+import { PhotoUploader } from '@/components/form/PhotoUploader'
+import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
+
+const MapPicker = lazy(() =>
+  import('@/components/form/MapPicker').then((module) => ({ default: module.MapPicker })),
+)
+
+/**
+ * Photo spots have no category, so no category colour. Indigo is the one brand
+ * colour not already spoken for by a marker type — my choice, not the spec's,
+ * which assigns no colour to this feature.
+ */
+const MARKER_COLOR = 'var(--color-indigo)'
+
+/**
+ * Suggestions, not a fixed list — the column is free text, and staff will have
+ * phrasing of their own. Offered so the common answers stay consistent rather
+ * than becoming "golden hour", "Golden Hour" and "goldenhour".
+ */
+const BEST_TIME_SUGGESTIONS = [
+  'Sunrise',
+  'Early morning',
+  'Golden hour',
+  'Late afternoon',
+  'Sunset',
+  'Blue hour',
+  'Night',
+  'Monsoon season',
+]
+
+interface FormState {
+  name: string
+  description: string
+  best_time: string
+  latitude: number | null
+  longitude: number | null
+  sample_photos: string[]
+  is_active: boolean
+}
+
+const EMPTY_FORM: FormState = {
+  name: '',
+  description: '',
+  best_time: '',
+  latitude: null,
+  longitude: null,
+  sample_photos: [],
+  is_active: true,
+}
+
+type Errors = Partial<Record<keyof FormState, string>>
+
+function orNull(value: string): string | null {
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
+}
+
+export default function PhotoSpotFormPage() {
+  const { id } = useParams<{ id: string }>()
+  const isEdit = Boolean(id)
+  const navigate = useNavigate()
+  const { show } = useToast()
+
+  const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [errors, setErrors] = useState<Errors>({})
+  const [loading, setLoading] = useState(isEdit)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  /** Generated up front so photos can upload before the row exists. */
+  const recordIdRef = useRef(id ?? crypto.randomUUID())
+  const recordId = recordIdRef.current
+  const originalPhotosRef = useRef<string[]>([])
+
+  useEffect(() => {
+    if (!id) return
+
+    let cancelled = false
+    setLoading(true)
+
+    fetchPhotoSpot(id)
+      .then((spot) => {
+        if (cancelled) return
+        originalPhotosRef.current = spot.sample_photos
+        setForm({
+          name: spot.name,
+          description: spot.description ?? '',
+          best_time: spot.best_time ?? '',
+          latitude: spot.latitude,
+          longitude: spot.longitude,
+          sample_photos: spot.sample_photos,
+          is_active: spot.is_active,
+        })
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setLoadError(caught instanceof Error ? caught.message : 'Could not load this spot.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((current) => ({ ...current, [key]: value }))
+    setErrors((current) => ({ ...current, [key]: undefined }))
+  }
+
+  function validate(): boolean {
+    const next: Errors = {}
+
+    if (!form.name.trim()) next.name = 'A name is required.'
+    if (form.latitude === null || form.longitude === null) {
+      next.latitude = 'Click the map to place this spot’s pin.'
+    }
+
+    setErrors(next)
+    return Object.keys(next).length === 0
+  }
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault()
+
+    if (!validate()) {
+      show('Please fix the highlighted fields.', 'error')
+      return
+    }
+
+    setSaving(true)
+
+    const payload: PhotoSpotInsert = {
+      id: recordId,
+      name: form.name.trim(),
+      description: orNull(form.description),
+      best_time: orNull(form.best_time),
+      latitude: form.latitude!,
+      longitude: form.longitude!,
+      sample_photos: form.sample_photos,
+      is_active: form.is_active,
+    }
+
+    try {
+      if (isEdit && id) {
+        await updatePhotoSpot(id, payload)
+      } else {
+        await createPhotoSpot(payload)
+      }
+
+      const removed = originalPhotosRef.current.filter(
+        (url) => !form.sample_photos.includes(url),
+      )
+      if (removed.length > 0) {
+        try {
+          await deleteByUrl(...removed)
+        } catch {
+          // Unreferenced files waste a little quota; the save itself succeeded.
+        }
+      }
+
+      show(`"${payload.name}" was saved.`)
+      navigate('/photo-spots')
+    } catch (caught) {
+      show(
+        caught instanceof Error ? caught.message : 'Could not save this photo spot.',
+        'error',
+      )
+      setSaving(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <SkeletonGroup label="Loading photo spot">
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="mt-6 h-56 rounded-card" />
+        <Skeleton className="mt-6 h-96 rounded-card" />
+      </SkeletonGroup>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <div>
+        <BackLink />
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2.5 rounded-card border border-clay/20 bg-clay/8 px-4 py-3.5 text-sm text-clay"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <div>
+            <p className="font-medium">Could not load this photo spot</p>
+            <p className="mt-0.5 text-clay/85">{loadError}</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate>
+      <BackLink />
+
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl">{isEdit ? 'Edit photo spot' : 'Add photo spot'}</h1>
+          <p className="mt-1 text-sm text-muted">
+            A place worth photographing, shown as its own layer on the campus map.
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+        >
+          {saving ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+          ) : (
+            <Save className="size-4" aria-hidden />
+          )}
+          {saving ? 'Saving…' : 'Save spot'}
+        </button>
+      </div>
+
+      <div className="mt-6 space-y-6">
+        <FormSection title="Basics">
+          <Field label="Name" required error={errors.name}>
+            {(props) => (
+              <input
+                {...props}
+                type="text"
+                value={form.name}
+                onChange={(event) => update('name', event.target.value)}
+                placeholder="[SPOT NAME]"
+                className={INPUT_CLASSES}
+              />
+            )}
+          </Field>
+
+          <Field
+            label="Best time"
+            hint="When the light is right. Pick a suggestion or write your own."
+          >
+            {(props) => (
+              <>
+                <input
+                  {...props}
+                  type="text"
+                  list="best-time-suggestions"
+                  value={form.best_time}
+                  onChange={(event) => update('best_time', event.target.value)}
+                  placeholder="Golden hour"
+                  className={INPUT_CLASSES}
+                />
+                <datalist id="best-time-suggestions">
+                  {BEST_TIME_SUGGESTIONS.map((suggestion) => (
+                    <option key={suggestion} value={suggestion} />
+                  ))}
+                </datalist>
+              </>
+            )}
+          </Field>
+
+          <Field
+            label="Description"
+            hint="What makes this spot worth the walk — which direction to face, what is in frame."
+          >
+            {(props) => (
+              <textarea
+                {...props}
+                rows={4}
+                value={form.description}
+                onChange={(event) => update('description', event.target.value)}
+                placeholder="[WHAT MAKES THIS SPOT GOOD]"
+                className={INPUT_CLASSES}
+              />
+            )}
+          </Field>
+        </FormSection>
+
+        <FormSection
+          title="Location"
+          description="Click the map to drop the pin — this is where the photographer should stand, not what they are pointing at."
+        >
+          <Suspense
+            fallback={
+              <SkeletonGroup label="Loading map">
+                <Skeleton className="h-80 rounded-card sm:h-96" />
+              </SkeletonGroup>
+            }
+          >
+            <MapPicker
+              latitude={form.latitude}
+              longitude={form.longitude}
+              markerColor={MARKER_COLOR}
+              onChange={(latitude, longitude) => {
+                setForm((current) => ({ ...current, latitude, longitude }))
+                setErrors((current) => ({ ...current, latitude: undefined }))
+              }}
+            />
+          </Suspense>
+          {errors.latitude && (
+            <p role="alert" className="text-xs text-clay">
+              {errors.latitude}
+            </p>
+          )}
+        </FormSection>
+
+        <FormSection
+          title="Sample photos"
+          description="Examples of what a visitor can expect. The first one is used as the card image."
+        >
+          <PhotoUploader
+            photos={form.sample_photos}
+            folder={MEDIA_FOLDERS.photoSpots}
+            recordId={recordId}
+            onPhotosChange={(photos) => update('sample_photos', photos)}
+          />
+        </FormSection>
+
+        <FormSection title="Visibility">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={form.is_active}
+              onChange={(event) => update('is_active', event.target.checked)}
+              className="mt-0.5 size-4 shrink-0 accent-indigo"
+            />
+            <span>
+              <span className="block text-sm font-medium">Visible to visitors</span>
+              <span className="block text-xs text-muted">
+                Turn this off to hide the spot from the mobile app while you finish its details.
+              </span>
+            </span>
+          </label>
+        </FormSection>
+      </div>
+
+      <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <Link
+          to="/photo-spots"
+          className="rounded-xl border border-line bg-white px-4 py-2.5 text-center text-sm font-medium transition hover:bg-paper"
+        >
+          Cancel
+        </Link>
+        <button
+          type="submit"
+          disabled={saving}
+          className="flex items-center justify-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+        >
+          {saving ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+          ) : (
+            <Save className="size-4" aria-hidden />
+          )}
+          {saving ? 'Saving…' : 'Save spot'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function BackLink() {
+  return (
+    <Link
+      to="/photo-spots"
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-indigo"
+    >
+      <ArrowLeft className="size-4" aria-hidden />
+      All photo spots
+    </Link>
+  )
+}

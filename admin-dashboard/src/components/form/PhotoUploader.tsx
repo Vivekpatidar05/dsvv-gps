@@ -18,12 +18,17 @@ import { useToast } from '@/lib/toast-context'
 
 interface PhotoUploaderProps {
   photos: string[]
-  coverPhoto: string | null
   folder: MediaFolder
   /** Where in the bucket these belong. For a new record, generated up front. */
   recordId: string
   onPhotosChange: (photos: string[]) => void
-  onCoverChange: (cover: string | null) => void
+  /**
+   * Omit both cover props for records with no cover_photo column — photo spots
+   * store a flat list of samples, so the star control is hidden there rather
+   * than offering a choice that has nowhere to be saved.
+   */
+  coverPhoto?: string | null
+  onCoverChange?: (cover: string | null) => void
 }
 
 /**
@@ -36,12 +41,14 @@ interface PhotoUploaderProps {
  */
 export function PhotoUploader({
   photos,
-  coverPhoto,
   folder,
   recordId,
   onPhotosChange,
+  coverPhoto = null,
   onCoverChange,
 }: PhotoUploaderProps) {
+  const supportsCover = typeof onCoverChange === 'function'
+
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const { show } = useToast()
@@ -76,7 +83,7 @@ export function PhotoUploader({
     onPhotosChange(next)
 
     // First photo in becomes the cover unless one is already chosen.
-    if (!coverPhoto) onCoverChange(next[0])
+    if (!coverPhoto) onCoverChange?.(next[0])
 
     show(`${uploaded.length} ${uploaded.length === 1 ? 'photo' : 'photos'} uploaded.`)
   }
@@ -94,7 +101,7 @@ export function PhotoUploader({
     const next = photos.filter((photo) => photo !== url)
     onPhotosChange(next)
     // The removed photo cannot stay as the cover; fall back to the first left.
-    if (coverPhoto === url) onCoverChange(next[0] ?? null)
+    if (coverPhoto === url) onCoverChange?.(next[0] ?? null)
   }
 
   return (
@@ -155,7 +162,7 @@ export function PhotoUploader({
       {photos.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {photos.map((url, index) => {
-            const isCover = url === coverPhoto
+            const isCover = supportsCover && url === coverPhoto
             return (
               <li
                 key={url}
@@ -200,18 +207,20 @@ export function PhotoUploader({
                   </div>
 
                   <div className="flex items-center gap-0.5">
-                    <IconButton
-                      label={isCover ? 'This is the cover photo' : 'Set as cover photo'}
-                      onClick={() => onCoverChange(url)}
-                      disabled={isCover}
-                      tone={isCover ? 'saffron' : 'default'}
-                    >
-                      <Star
-                        className="size-3.5"
-                        fill={isCover ? 'currentColor' : 'none'}
-                        aria-hidden
-                      />
-                    </IconButton>
+                    {supportsCover && (
+                      <IconButton
+                        label={isCover ? 'This is the cover photo' : 'Set as cover photo'}
+                        onClick={() => onCoverChange?.(url)}
+                        disabled={isCover}
+                        tone={isCover ? 'saffron' : 'default'}
+                      >
+                        <Star
+                          className="size-3.5"
+                          fill={isCover ? 'currentColor' : 'none'}
+                          aria-hidden
+                        />
+                      </IconButton>
+                    )}
                     <IconButton label="Remove photo" onClick={() => remove(url)} tone="danger">
                       <Trash2 className="size-3.5" aria-hidden />
                     </IconButton>
@@ -225,8 +234,8 @@ export function PhotoUploader({
 
       {photos.length > 0 && (
         <p className="mt-2 text-xs text-muted">
-          The cover photo is the one shown on the map card. Removing a photo here deletes it
-          from storage when you save.
+          {supportsCover && 'The cover photo is the one shown on the map card. '}
+          Removing a photo here deletes it from storage when you save.
         </p>
       )}
     </div>
