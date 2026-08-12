@@ -26,11 +26,15 @@ export const MEDIA_FOLDERS = {
 
 export type MediaFolder = (typeof MEDIA_FOLDERS)[keyof typeof MEDIA_FOLDERS]
 
+export type OutputFormat = 'image/webp' | 'image/jpeg'
+
 export interface CompressOptions {
   /** Longest edge, in pixels. Images smaller than this are never upscaled. */
   maxWidth: number
-  /** WebP quality, 0-1. */
+  /** Encoder quality, 0-1. */
   quality: number
+  /** Defaults to WebP; see the panorama preset for the one exception. */
+  format?: OutputFormat
 }
 
 export const IMAGE_PRESETS = {
@@ -38,9 +42,25 @@ export const IMAGE_PRESETS = {
   photo: { maxWidth: 1600, quality: 0.82 },
   /** Map cards and list rows — loaded many at a time, so kept tiny. */
   thumbnail: { maxWidth: 400, quality: 0.75 },
-  /** 360° panoramas need the resolution or they look smeared in the viewer. */
-  panorama: { maxWidth: 4096, quality: 0.85 },
+  /**
+   * 360° panoramas need the resolution or they look smeared in the viewer.
+   *
+   * JPEG, not WebP, and this is the only asset that differs. A panorama is the
+   * one image uploaded here that becomes an OpenGL texture rather than being
+   * shown in an ordinary image view, and the mobile GPU texture path does not
+   * decode WebP — it reports success and yields a blank texture, which renders
+   * as a black 360° view with no error anywhere.
+   *
+   * Everything else stays WebP, where the ~25% saving matters against the 5 GB
+   * monthly egress and no GPU is involved.
+   */
+  panorama: { maxWidth: 4096, quality: 0.85, format: 'image/jpeg' },
 } as const satisfies Record<string, CompressOptions>
+
+/** File extension matching an output format. */
+function extensionFor(format: OutputFormat): string {
+  return format === 'image/jpeg' ? 'jpg' : 'webp'
+}
 
 /** Formats the admin may drop onto the upload zone. */
 export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif']
@@ -53,7 +73,7 @@ export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024 // 25 MB
 // -----------------------------------------------------------------------------
 
 /**
- * Resize and re-encode an image to WebP using a canvas.
+ * Resize and re-encode an image using a canvas.
  *
  * `imageOrientation: 'from-image'` applies the EXIF rotation flag, otherwise
  * photos taken in portrait on a phone come out sideways — canvas ignores EXIF
@@ -81,10 +101,11 @@ export async function compressImage(
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(bitmap, 0, 0, width, height)
 
+    const format = options.format ?? 'image/webp'
     const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/webp', options.quality),
+      canvas.toBlob(resolve, format, options.quality),
     )
-    if (!blob) throw new Error('The browser could not encode this image as WebP.')
+    if (!blob) throw new Error(`The browser could not encode this image as ${format}.`)
 
     return blob
   } finally {
@@ -103,8 +124,13 @@ export async function compressImage(
  * and the random name means re-uploading never collides or serves a stale
  * cached file.
  */
-function buildObjectPath(folder: MediaFolder, recordId: string, name: string): string {
-  return `${folder}/${recordId}/${name}.webp`
+function buildObjectPath(
+  folder: MediaFolder,
+  recordId: string,
+  name: string,
+  format: OutputFormat = 'image/webp',
+): string {
+  return `${folder}/${recordId}/${name}.${extensionFor(format)}`
 }
 
 /** Prefix that marks the small version of a photo. */
@@ -168,9 +194,13 @@ function assertUploadable(file: File): void {
   }
 }
 
-async function putObject(path: string, blob: Blob): Promise<void> {
+async function putObject(
+  path: string,
+  blob: Blob,
+  contentType: OutputFormat = 'image/webp',
+): Promise<void> {
   const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, blob, {
-    contentType: 'image/webp',
+    contentType,
     // Filenames are random and never reused, so the file at a given URL can
     // never change. Caching it for a year cuts repeat egress to nothing.
     cacheControl: '31536000',
@@ -218,9 +248,10 @@ export async function uploadPanorama(
 ): Promise<string> {
   assertUploadable(file)
 
+  const { format } = IMAGE_PRESETS.panorama
   const blob = await compressImage(file, IMAGE_PRESETS.panorama)
-  const path = buildObjectPath(folder, recordId, `panorama_${crypto.randomUUID()}`)
-  await putObject(path, blob)
+  const path = buildObjectPath(folder, recordId, `panorama_${crypto.randomUUID()}`, format)
+  await putObject(path, blob, format)
 
   return getPublicUrl(path)
 }
