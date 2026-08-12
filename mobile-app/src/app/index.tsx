@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
-import { Locate, QrCode, RefreshCw, TriangleAlert } from 'lucide-react-native'
+import { Landmark, Locate, QrCode, RefreshCw, TriangleAlert } from 'lucide-react-native'
 import Mapbox from '@/lib/mapbox'
 import { usePlaces } from '@/hooks/usePlaces'
 import { env } from '@/lib/env'
@@ -116,6 +116,15 @@ export default function CampusMapScreen() {
       <SafeAreaView style={styles.overlay} edges={['top']} pointerEvents="box-none">
         <PlaceSearch places={places} onSelect={selectPlace} />
 
+        {/* Labelled rather than another icon: "Tourist Mode" is a destination
+            a visitor is looking for by name, not a control to be recognised. */}
+        <View style={styles.modeRow} pointerEvents="box-none">
+          <Pressable style={styles.modePill} onPress={() => router.push('/tourist')}>
+            <Landmark size={15} color={colors.saffron} />
+            <Text style={styles.modePillText}>Tourist Mode</Text>
+          </Pressable>
+        </View>
+
         {loading && (
           <View style={styles.pill}>
             <ActivityIndicator size="small" color={colors.indigo} />
@@ -216,6 +225,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...shadow.soft,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+  },
+  modePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.white,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    ...shadow.soft,
+  },
+  modePillText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
+    color: colors.ink,
   },
   scanFab: {
     width: 58,

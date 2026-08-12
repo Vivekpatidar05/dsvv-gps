@@ -8,6 +8,7 @@ import { colors, fonts, radius, spacing } from '@/lib/theme'
 import { useAudioGuide } from '@/hooks/useAudioGuide'
 import type { Building } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
+import { PanoramaViewer } from '@/components/PanoramaViewer'
 import { DetailScaffold, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
 
 /** '09:30:00' -> '9:30 am' */
@@ -96,6 +97,8 @@ export default function BuildingDetailScreen() {
             )}
 
             <AudioGuide guide={guide} />
+
+            {building.panorama_url ? <PanoramaViewer url={building.panorama_url} /> : null}
 
             {building.description ? (
               <>

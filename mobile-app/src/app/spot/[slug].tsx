@@ -7,6 +7,7 @@ import { colors, fonts, radius, spacing, touristSpotColor } from '@/lib/theme'
 import { useAudioGuide } from '@/hooks/useAudioGuide'
 import type { TouristSpot } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
+import { PanoramaViewer } from '@/components/PanoramaViewer'
 import { DetailScaffold, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
 
 export default function TouristSpotDetailScreen() {
@@ -83,6 +84,8 @@ export default function TouristSpotDetailScreen() {
             )}
 
             <AudioGuide guide={guide} />
+
+            {spot.panorama_url ? <PanoramaViewer url={spot.panorama_url} /> : null}
 
             {spot.description ? (
               <>
