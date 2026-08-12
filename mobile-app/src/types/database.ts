@@ -153,6 +153,34 @@ export type BuildingViewCountRow = {
   view_count: number
 }
 
+
+/** A drawn or walked path segment. [longitude, latitude] pairs. */
+export type PathPoints = [number, number][]
+
+export type CampusPathRow = {
+  id: string
+  name: string | null
+  points: PathPoints
+  /** Step-free: no stairs or kerbs, so a wheelchair route may use it. */
+  is_accessible: boolean
+  /** Lit after dark. */
+  is_lit: boolean
+  /** paved | unpaved | steps */
+  surface: string | null
+  is_active: boolean
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+/** A raw GPS trace awaiting review — see schema.sql section 7. */
+export type PathRecordingRow = {
+  id: string
+  label: string | null
+  points: PathPoints
+  distance_metres: number | null
+  recorded_at: Timestamp
+}
+
 // -----------------------------------------------------------------------------
 // The Database type consumed by @supabase/supabase-js
 // -----------------------------------------------------------------------------
@@ -188,6 +216,18 @@ export type Database = {
         Row: VisitorCheckinRow
         Insert: Insertable<VisitorCheckinRow, never>
         Update: Updatable<VisitorCheckinRow>
+        Relationships: []
+      }
+      campus_paths: {
+        Row: CampusPathRow
+        Insert: Insertable<CampusPathRow, 'points'>
+        Update: Updatable<CampusPathRow>
+        Relationships: []
+      }
+      path_recordings: {
+        Row: PathRecordingRow
+        Insert: Insertable<PathRecordingRow, 'points'>
+        Update: Updatable<PathRecordingRow>
         Relationships: []
       }
       building_views: {
@@ -272,3 +312,10 @@ export type BuildingView = Tables['building_views']['Row']
 export type BuildingViewInsert = Tables['building_views']['Insert']
 
 export type BuildingViewCount = Database['public']['Views']['building_view_counts']['Row']
+
+export type CampusPath = Tables['campus_paths']['Row']
+export type CampusPathInsert = Tables['campus_paths']['Insert']
+export type CampusPathUpdate = Tables['campus_paths']['Update']
+
+export type PathRecording = Tables['path_recordings']['Row']
+export type PathRecordingInsert = Tables['path_recordings']['Insert']

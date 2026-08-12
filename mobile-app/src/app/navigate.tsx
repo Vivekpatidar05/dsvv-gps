@@ -13,6 +13,8 @@ import {
 } from 'lucide-react-native'
 import Mapbox from '@/lib/mapbox'
 import { fetchWalkingRoute, type WalkingRoute } from '@/lib/directions'
+import { useCampusGraph } from '@/hooks/useCampusGraph'
+import { distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
 import { distanceMetres, formatDistance, formatWalkingTime } from '@/lib/geo'
 import { isOffRoute, nextStepIndex, type Position } from '@/lib/route-progress'
 import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
@@ -30,6 +32,15 @@ const ARRIVED_METRES = 15
  */
 const OFF_ROUTE_STRIKES = 3
 
+/**
+ * How close both ends must be to a mapped path for campus routing to apply.
+ *
+ * Beyond this the walker is somewhere the network does not cover — off campus,
+ * or in a corner nobody has traced yet — and Mapbox's roads, imperfect as they
+ * are, beat refusing to route at all.
+ */
+const NETWORK_REACH_METRES = 60
+
 type Mode = 'preview' | 'navigating'
 
 export default function NavigateScreen() {
@@ -44,6 +55,11 @@ export default function NavigateScreen() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [rerouting, setRerouting] = useState(false)
+  const [source, setSource] = useState<'campus' | 'roads'>('roads')
+
+  const { graph } = useCampusGraph()
+  const graphRef = useRef(graph)
+  graphRef.current = graph
 
   const offRouteStrikes = useRef(0)
   const routeRef = useRef<WalkingRoute | null>(null)
@@ -56,9 +72,53 @@ export default function NavigateScreen() {
 
   const plan = useCallback(
     async (origin: Location.LocationObject) => {
+      /*
+       * Campus paths first.
+       *
+       * OpenStreetMap has no footways inside DSVV, so Mapbox routes a visitor
+       * out to the public road and back — 1.7 km to cross a courtyard. When
+       * both ends sit on the traced network we route on that instead: shorter,
+       * correct, and it needs no network connection.
+       */
+      const campus = graphRef.current
+      if (campus) {
+        const startsOnNetwork = distanceToNetwork(campus, origin.coords) <= NETWORK_REACH_METRES
+        const endsOnNetwork = distanceToNetwork(campus, target) <= NETWORK_REACH_METRES
+
+        if (startsOnNetwork && endsOnNetwork) {
+          const walk = findCampusRoute(campus, origin.coords, target)
+          if (walk && walk.coordinates.length > 1) {
+            setRoute({
+              coordinates: walk.coordinates,
+              distanceMetres: walk.metres,
+              // 1.35 m/s, the usual average walking pace.
+              durationSeconds: walk.metres / 1.35,
+              steps: [
+                {
+                  instruction: `Follow the campus path to ${params.name ?? 'your destination'}`,
+                  distanceMetres: walk.metres,
+                  location: [target.longitude, target.latitude],
+                  type: 'arrive',
+                  modifier: 'straight',
+                },
+              ],
+              detoursOffCampus: false,
+            })
+            setSource('campus')
+            setStepIndex(0)
+            offRouteStrikes.current = 0
+            setError(null)
+            setLoading(false)
+            setRerouting(false)
+            return
+          }
+        }
+      }
+
       try {
         const result = await fetchWalkingRoute(origin.coords, target)
         setRoute(result)
+        setSource('roads')
         setStepIndex(0)
         offRouteStrikes.current = 0
         setError(null)
@@ -69,7 +129,7 @@ export default function NavigateScreen() {
         setRerouting(false)
       }
     },
-    [target],
+    [target, params.name],
   )
 
   // Location. Navigation mode asks for tighter fixes because the instruction
@@ -302,7 +362,16 @@ export default function NavigateScreen() {
                   </View>
                 </View>
 
-                {route.detoursOffCampus && !navigating && (
+                {source === 'campus' && !navigating && (
+                  <View style={styles.campusBadge}>
+                    <Footprints size={14} color={colors.teal} />
+                    <Text style={styles.campusBadgeText}>
+                      Following DSVV campus paths
+                    </Text>
+                  </View>
+                )}
+
+                {route.detoursOffCampus && source === 'roads' && !navigating && (
                   <View style={styles.notice}>
                     <TriangleAlert size={14} color={colors.saffron} />
                     <Text style={styles.noticeText}>
@@ -449,6 +518,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  campusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    alignSelf: 'flex-start',
+    backgroundColor: '#0F7A5F1A',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    marginTop: spacing.md,
+  },
+  campusBadgeText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.teal },
   notice: {
     flexDirection: 'row',
     gap: spacing.sm,

@@ -482,8 +482,102 @@ as $$
 $$;
 
 
+
 -- =============================================================================
--- 7. VERIFY
+-- 7. CAMPUS PATH NETWORK
+--
+-- OpenStreetMap has no footpaths inside DSVV — a survey of 700 m around the
+-- campus centre returned 129 ways, every one of them a road. Mapbox walking
+-- directions are built on that data, so it routes a visitor out to Shantikunj
+-- Road and back: 1.7 km to cross a courtyard.
+--
+-- These tables hold the campus's own path network. The app builds a routing
+-- graph from them on the phone, so walking directions inside the campus need
+-- no API call, cost no quota, and work with no signal.
+--
+-- Geometry is a JSON array of [longitude, latitude] pairs rather than PostGIS.
+-- All the geometry work happens on the phone, nothing here queries spatially,
+-- and jsonb keeps this file runnable on any PostgreSQL without an extension.
+-- =============================================================================
+
+create table if not exists campus_paths (
+  id uuid primary key default gen_random_uuid(),
+  name text,                              -- 'Main gate to Chaitanya Bhawan'
+  points jsonb not null,                  -- [[lng,lat], [lng,lat], ...]
+  is_accessible boolean default true,     -- step-free: no stairs or kerbs
+  is_lit boolean default true,            -- lit after dark
+  surface text,                           -- paved | unpaved | steps
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+create index if not exists campus_paths_is_active_idx on campus_paths (is_active);
+
+drop trigger if exists campus_paths_set_updated_at on campus_paths;
+create trigger campus_paths_set_updated_at
+  before update on campus_paths
+  for each row execute function set_updated_at();
+
+-- Raw GPS traces recorded by walking the campus with the mobile app.
+--
+-- Separate from campus_paths on purpose: a recording is a proposal. The phone
+-- app is anonymous, so letting it write directly to the live network would let
+-- anyone reshape campus navigation. An admin reviews a trace and publishes it
+-- as a path — the same shape as visitor_checkins, which anon may insert into
+-- and never read back.
+create table if not exists path_recordings (
+  id uuid primary key default gen_random_uuid(),
+  label text,                             -- what the walker called it
+  points jsonb not null,
+  distance_metres double precision,
+  recorded_at timestamptz default now()
+);
+
+create index if not exists path_recordings_recorded_at_idx
+  on path_recordings (recorded_at desc);
+
+alter table campus_paths     enable row level security;
+alter table path_recordings  enable row level security;
+
+drop policy if exists "Public reads active paths" on campus_paths;
+create policy "Public reads active paths"
+  on campus_paths for select
+  to anon
+  using (is_active = true);
+
+drop policy if exists "Admins read all paths" on campus_paths;
+create policy "Admins read all paths"
+  on campus_paths for select to authenticated using (true);
+
+drop policy if exists "Admins insert paths" on campus_paths;
+create policy "Admins insert paths"
+  on campus_paths for insert to authenticated with check (true);
+
+drop policy if exists "Admins update paths" on campus_paths;
+create policy "Admins update paths"
+  on campus_paths for update to authenticated using (true) with check (true);
+
+drop policy if exists "Admins delete paths" on campus_paths;
+create policy "Admins delete paths"
+  on campus_paths for delete to authenticated using (true);
+
+-- Write-only for the field recorder; only admins can read or clear them.
+drop policy if exists "Public submits a recording" on path_recordings;
+create policy "Public submits a recording"
+  on path_recordings for insert to anon, authenticated with check (true);
+
+drop policy if exists "Admins read recordings" on path_recordings;
+create policy "Admins read recordings"
+  on path_recordings for select to authenticated using (true);
+
+drop policy if exists "Admins delete recordings" on path_recordings;
+create policy "Admins delete recordings"
+  on path_recordings for delete to authenticated using (true);
+
+
+-- =============================================================================
+-- 8. VERIFY
 --
 -- Run these after the script to confirm the security is actually on. Every row
 -- of the first query must show rowsecurity = true.

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import {
   ChevronRight,
   CloudDownload,
+  Footprints,
   Compass,
   Info,
   MapPin,
@@ -59,6 +60,19 @@ export default function AboutScreen() {
           <View style={styles.linkBody}>
             <Text style={styles.linkTitle}>Offline use</Text>
             <Text style={styles.linkText}>Download the campus map before you set off</Text>
+          </View>
+          <ChevronRight size={18} color={colors.muted} />
+        </Pressable>
+
+        <Pressable style={[styles.link, styles.spaced]} onPress={() => router.push('/record-path')}>
+          <View style={styles.linkIcon}>
+            <Footprints size={18} color={colors.indigo} />
+          </View>
+          <View style={styles.linkBody}>
+            <Text style={styles.linkTitle}>Record a campus path</Text>
+            <Text style={styles.linkText}>
+              Walk a route to map it — for paths hidden under trees
+            </Text>
           </View>
           <ChevronRight size={18} color={colors.muted} />
         </Pressable>
@@ -172,6 +186,7 @@ const styles = StyleSheet.create({
   linkBody: { flex: 1 },
   linkTitle: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink },
   linkText: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 1 },
+  spaced: { marginTop: spacing.md },
   privacy: {
     flexDirection: 'row',
     gap: spacing.md,
