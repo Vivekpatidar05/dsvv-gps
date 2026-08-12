@@ -24,7 +24,20 @@ import type { Database } from '@/types/database'
  * AsyncStorage is still supplied because supabase-js expects a storage
  * implementation on React Native and warns loudly without one.
  */
-export const supabase = createClient<Database>(env.supabase.url, env.supabase.anonKey, {
+/*
+ * Placeholders when unconfigured, rather than passing empty strings.
+ *
+ * createClient throws on an empty URL, and this module is imported while the
+ * app starts — before any screen renders. A missing key therefore killed the
+ * app on launch instead of showing the setup screen that explains the problem,
+ * which is the worst possible way for a configuration mistake to present.
+ *
+ * Nothing queries through these: isConfigured in env.ts gates the UI first.
+ */
+const url = env.supabase.url || 'https://unconfigured.invalid'
+const anonKey = env.supabase.anonKey || 'unconfigured'
+
+export const supabase = createClient<Database>(url, anonKey, {
   auth: {
     storage: AsyncStorage,
     persistSession: false,

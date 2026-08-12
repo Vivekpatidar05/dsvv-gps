@@ -6,6 +6,8 @@ import { useFonts } from 'expo-font'
 import { Outfit_500Medium, Outfit_600SemiBold } from '@expo-google-fonts/outfit'
 import { Inter_400Regular, Inter_500Medium } from '@expo-google-fonts/inter'
 import { colors } from '@/lib/theme'
+import { isConfigured, missingEnv } from '@/lib/env'
+import { SetupNeeded } from '@/components/SetupNeeded'
 
 // Hold the splash until the fonts are ready, so the first frame is not drawn in
 // the system font and then reflowed.
@@ -28,6 +30,17 @@ export default function RootLayout() {
   }, [fontsLoaded, fontError])
 
   if (!fontsLoaded && !fontError) return null
+
+  // Before any screen mounts: a build without keys explains itself rather
+  // than failing somewhere deeper with a network error.
+  if (!isConfigured) {
+    return (
+      <>
+        <StatusBar style="dark" />
+        <SetupNeeded missing={missingEnv} />
+      </>
+    )
+  }
 
   return (
     <>
