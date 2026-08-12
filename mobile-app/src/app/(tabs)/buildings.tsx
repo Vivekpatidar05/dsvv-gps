@@ -1,0 +1,264 @@
+import { useMemo, useState } from 'react'
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
+import { useRouter } from 'expo-router'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { Building2, ChevronRight, Clock, Footprints, Layers } from 'lucide-react-native'
+import * as Location from 'expo-location'
+import { useEffect } from 'react'
+import { usePlaces } from '@/hooks/usePlaces'
+import { distanceMetres, formatDistance } from '@/lib/geo'
+import { colors, fonts, glyphFor, markerColorFor, radius, shadow, spacing, tintFor } from '@/lib/theme'
+import type { Place } from '@/lib/places'
+import { FilterChips, Pill } from '@/components/ui/Chips'
+import { SearchField } from '@/components/ui/SearchField'
+import { OfflineNotice } from '@/components/OfflineNotice'
+
+type CategoryFilter = 'all' | 'academic' | 'hostel' | 'temple' | 'admin' | 'sports' | 'facility'
+
+const FILTERS: { value: CategoryFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'academic', label: 'Academic' },
+  { value: 'hostel', label: 'Hostel' },
+  { value: 'temple', label: 'Temple' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'sports', label: 'Sports' },
+  { value: 'facility', label: 'Facility' },
+]
+
+/**
+ * The whole campus as a scrollable list.
+ *
+ * Sorted by how far away each building is once location is available, because
+ * a visitor standing on campus almost always wants the nearest match — and
+ * alphabetical order is useless when you do not know what anything is called.
+ */
+export default function BuildingsScreen() {
+  const router = useRouter()
+  const { places, loading, error, stale, cachedAt, reload } = usePlaces()
+
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState<CategoryFilter>('all')
+  const [here, setHere] = useState<Location.LocationObject | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    Location.getForegroundPermissionsAsync()
+      .then(({ granted }) => (granted ? Location.getCurrentPositionAsync({}) : null))
+      .then((position) => {
+        if (!cancelled && position) setHere(position)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const buildings = useMemo(
+    () => places.filter((place) => place.kind === 'building'),
+    [places],
+  )
+
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase()
+
+    const filtered = buildings.filter((place) => {
+      if (category !== 'all' && place.category !== category) return false
+      if (!term) return true
+      return (
+        place.name.toLowerCase().includes(term) ||
+        (place.shortDesc ?? '').toLowerCase().includes(term) ||
+        (place.category ?? '').toLowerCase().includes(term)
+      )
+    })
+
+    if (!here) return filtered.sort((a, b) => a.name.localeCompare(b.name))
+
+    return filtered
+      .map((place) => ({ place, metres: distanceMetres(here.coords, place) }))
+      .sort((a, b) => a.metres - b.metres)
+      .map((entry) => entry.place)
+  }, [buildings, search, category, here])
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Campus buildings</Text>
+        <Text style={styles.subtitle}>
+          {loading
+            ? 'Loading…'
+            : here
+              ? `${buildings.length} places · nearest first`
+              : `${buildings.length} places on campus`}
+        </Text>
+      </View>
+
+      <SearchField
+        value={search}
+        onChange={setSearch}
+        placeholder="Search any building…"
+      />
+      <FilterChips options={FILTERS} value={category} onChange={setCategory} />
+
+      {stale && (
+        <View style={styles.noticeWrap}>
+          <OfflineNotice cachedAt={cachedAt} />
+        </View>
+      )}
+
+      <ScrollView
+        contentContainerStyle={styles.list}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}
+        keyboardShouldPersistTaps="handled"
+      >
+        {loading && buildings.length === 0 && (
+          <ActivityIndicator style={styles.loader} color={colors.indigo} />
+        )}
+
+        {error && !loading && <Text style={styles.error}>{error}</Text>}
+
+        {!loading && visible.length === 0 && (
+          <View style={styles.empty}>
+            <View style={styles.emptyIcon}>
+              <Building2 size={24} color={colors.saffron} />
+            </View>
+            <Text style={styles.emptyTitle}>
+              {buildings.length === 0 ? 'No buildings yet' : 'Nothing matches'}
+            </Text>
+            <Text style={styles.emptyBody}>
+              {buildings.length === 0
+                ? 'Buildings appear here once they are added in the admin dashboard.'
+                : 'Try a different search, or choose another category.'}
+            </Text>
+          </View>
+        )}
+
+        {visible.map((place) => (
+          <BuildingRow
+            key={place.id}
+            place={place}
+            metres={here ? distanceMetres(here.coords, place) : null}
+            onPress={() =>
+              router.push({ pathname: '/building/[slug]', params: { slug: place.slug! } })
+            }
+          />
+        ))}
+      </ScrollView>
+    </SafeAreaView>
+  )
+}
+
+function BuildingRow({
+  place,
+  metres,
+  onPress,
+}: {
+  place: Place
+  metres: number | null
+  onPress: () => void
+}) {
+  const tone = markerColorFor(place.category ?? '')
+
+  return (
+    <Pressable style={styles.row} onPress={onPress}>
+      <View style={[styles.thumb, { backgroundColor: tintFor(place.category) }]}>
+        <Text style={styles.glyph}>{glyphFor(place.category)}</Text>
+      </View>
+
+      <View style={styles.rowBody}>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {place.name}
+        </Text>
+        {place.shortDesc ? (
+          <Text style={styles.rowDesc} numberOfLines={1}>
+            {place.shortDesc}
+          </Text>
+        ) : null}
+
+        <View style={styles.rowMeta}>
+          <Pill label={place.category ?? 'Place'} tone={tone} />
+          {metres !== null && (
+            <View style={styles.distance}>
+              <Footprints size={12} color={colors.muted} />
+              <Text style={styles.distanceText}>{formatDistance(metres)} away</Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      <ChevronRight size={20} color={colors.muted} />
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.paper },
+  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
+  title: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink },
+  subtitle: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 2 },
+  noticeWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  list: { padding: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    ...shadow.soft,
+  },
+  thumb: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glyph: { fontSize: 26 },
+  rowBody: { flex: 1 },
+  rowName: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },
+  rowDesc: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 1 },
+  rowMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  distance: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  distanceText: { fontFamily: fonts.body, fontSize: 11, color: colors.muted },
+  loader: { marginTop: spacing.xxl },
+  error: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: colors.clay,
+    textAlign: 'center',
+    marginTop: spacing.xl,
+  },
+  empty: { alignItems: 'center', paddingVertical: spacing.xxl },
+  emptyIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.lg,
+    backgroundColor: colors.saffronLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontFamily: fonts.heading,
+    fontSize: 17,
+    color: colors.ink,
+    marginTop: spacing.md,
+  },
+  emptyBody: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.lg,
+  },
+})

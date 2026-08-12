@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
-import { Stack, useFocusEffect, useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Camera, Flashlight, FlashlightOff, QrCode, TriangleAlert } from 'lucide-react-native'
@@ -66,9 +66,7 @@ export default function ScanScreen() {
     const blocked = !permission.canAskAgain
 
     return (
-      <>
-        <Stack.Screen options={{ title: 'Scan a QR code' }} />
-        <View style={styles.permission}>
+      <SafeAreaView style={styles.permission} edges={['top']}>
           <View style={styles.permIcon}>
             <Camera size={26} color={colors.saffron} />
           </View>
@@ -92,15 +90,12 @@ export default function ScanScreen() {
               Camera access was declined earlier, so it has to be re-enabled in Android settings.
             </Text>
           )}
-        </View>
-      </>
+      </SafeAreaView>
     )
   }
 
   return (
-    <>
-      <Stack.Screen options={{ title: 'Scan a QR code' }} />
-      <View style={styles.black}>
+    <View style={styles.black}>
         <CameraView
           style={StyleSheet.absoluteFill}
           facing="back"
@@ -144,9 +139,12 @@ export default function ScanScreen() {
             )}
             <Text style={styles.torchText}>{torch ? 'Torch off' : 'Torch'}</Text>
           </Pressable>
-        </SafeAreaView>
-      </View>
-    </>
+      </SafeAreaView>
+
+      <SafeAreaView style={styles.titleBar} edges={['top']} pointerEvents="none">
+        <Text style={styles.title}>Scan a QR code</Text>
+      </SafeAreaView>
+    </View>
   )
 }
 
@@ -154,6 +152,24 @@ const styles = StyleSheet.create({
   black: {
     flex: 1,
     backgroundColor: '#000',
+  },
+  titleBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  title: {
+    fontFamily: fonts.heading,
+    fontSize: 17,
+    color: colors.white,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.sm,
+    overflow: 'hidden',
   },
   overlay: {
     position: 'absolute',

@@ -1,0 +1,88 @@
+import { env } from './env'
+import { distanceMetres, type LatLng } from './geo'
+
+export interface RouteStep {
+  instruction: string
+  distanceMetres: number
+}
+
+export interface WalkingRoute {
+  /** [lng, lat] pairs, ready for a Mapbox LineLayer. */
+  coordinates: [number, number][]
+  distanceMetres: number
+  durationSeconds: number
+  steps: RouteStep[]
+  /**
+   * True when the routed path is far longer than walking in a straight line.
+   *
+   * Campus footpaths are largely absent from Mapbox's road data, so a route
+   * between two buildings a few hundred metres apart can be sent out to the
+   * public road and back — a kilometre and a half to cross a courtyard. When
+   * that happens the app says so and offers the direct bearing instead of
+   * quietly sending someone the long way round.
+   */
+  detoursOffCampus: boolean
+}
+
+/** Ratio of routed distance to straight-line distance that counts as a detour. */
+const DETOUR_RATIO = 1.8
+
+interface MapboxStep {
+  maneuver?: { instruction?: string }
+  distance?: number
+}
+
+interface MapboxRoute {
+  geometry?: { coordinates?: [number, number][] }
+  distance?: number
+  duration?: number
+  legs?: { steps?: MapboxStep[] }[]
+}
+
+/**
+ * Asks Mapbox for a walking route.
+ *
+ * The Directions API is included in the same free tier as the maps (100,000
+ * requests a month), and works with the public token the app already carries —
+ * so this replaces handing off to Google Maps without adding a service, a key
+ * or a cost.
+ */
+export async function fetchWalkingRoute(
+  from: LatLng,
+  to: LatLng,
+  signal?: AbortSignal,
+): Promise<WalkingRoute> {
+  const coords = `${from.longitude},${from.latitude};${to.longitude},${to.latitude}`
+  const url =
+    `https://api.mapbox.com/directions/v5/mapbox/walking/${coords}` +
+    `?geometries=geojson&overview=full&steps=true&access_token=${env.mapbox.token}`
+
+  const response = await fetch(url, { signal })
+  if (!response.ok) {
+    throw new Error(`Could not get walking directions (${response.status}).`)
+  }
+
+  const payload = (await response.json()) as { code?: string; routes?: MapboxRoute[] }
+
+  if (payload.code !== 'Ok' || !payload.routes?.length) {
+    throw new Error('No walking route was found between these two points.')
+  }
+
+  const route = payload.routes[0]
+  const coordinates = route.geometry?.coordinates ?? []
+  const routed = route.distance ?? 0
+  const direct = distanceMetres(from, to)
+
+  return {
+    coordinates,
+    distanceMetres: routed,
+    durationSeconds: route.duration ?? 0,
+    steps: (route.legs?.[0]?.steps ?? [])
+      .map((step) => ({
+        instruction: step.maneuver?.instruction ?? '',
+        distanceMetres: step.distance ?? 0,
+      }))
+      .filter((step) => step.instruction !== ''),
+    detoursOffCampus: direct > 40 && routed > direct * DETOUR_RATIO,
+  }
+}

@@ -50,6 +50,48 @@ export function markerColorFor(category: string): string {
   return buildingCategoryColors[category] ?? colors.muted
 }
 
+/**
+ * Soft background tints used behind detail-screen headers and list thumbnails.
+ *
+ * Flat tints rather than gradients: a gradient needs expo-linear-gradient,
+ * which is native code and would force another EAS build. At these opacities
+ * the difference is barely visible, and shipping today beats a rebuild.
+ */
+export const categoryTints: Record<string, string> = {
+  academic: '#DDF0E8',
+  hostel: '#FBEBD2',
+  temple: '#F7DDD9',
+  admin: '#D8E6F4',
+  sports: '#DEEEE1',
+  facility: '#E2DFF4',
+  heritage: '#FCE3D2',
+  garden: '#DEEEE1',
+  research: '#DDF0E8',
+  photo: '#E2DFF4',
+}
+
+export function tintFor(category: string | null | undefined): string {
+  return (category && categoryTints[category]) || '#E7E5F0'
+}
+
+/** Emoji stand-ins for the illustrated headers in the design. */
+export const categoryGlyphs: Record<string, string> = {
+  academic: '🏛️',
+  hostel: '🏠',
+  temple: '🔥',
+  admin: '🏢',
+  sports: '🏟️',
+  facility: '🧰',
+  heritage: '🏺',
+  garden: '🌳',
+  research: '🔬',
+  photo: '📷',
+}
+
+export function glyphFor(category: string | null | undefined): string {
+  return (category && categoryGlyphs[category]) || '📍'
+}
+
 export const radius = {
   sm: 8,
   md: 12,

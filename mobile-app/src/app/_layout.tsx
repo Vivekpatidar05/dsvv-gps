@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Stack } from 'expo-router'
+import { useEffect, useRef } from 'react'
+import { Stack, useRouter } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useFonts } from 'expo-font'
@@ -8,12 +8,18 @@ import { Inter_400Regular, Inter_500Medium } from '@expo-google-fonts/inter'
 import { colors } from '@/lib/theme'
 import { isConfigured, missingEnv } from '@/lib/env'
 import { SetupNeeded } from '@/components/SetupNeeded'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { ONBOARDING_KEY } from './onboarding'
 
 // Hold the splash until the fonts are ready, so the first frame is not drawn in
 // the system font and then reflowed.
 SplashScreen.preventAutoHideAsync()
 
 export default function RootLayout() {
+  const router = useRouter()
+  // Guards against a second redirect if fonts resolve in two passes.
+  const redirected = useRef(false)
+
   const [fontsLoaded, fontError] = useFonts({
     Outfit_500Medium,
     Outfit_600SemiBold,
@@ -28,6 +34,25 @@ export default function RootLayout() {
       SplashScreen.hideAsync()
     }
   }, [fontsLoaded, fontError])
+
+  // Send first-time visitors through the intro once. Checked after fonts so
+  // the redirect does not race the splash screen.
+  useEffect(() => {
+    if (!fontsLoaded && !fontError) return
+    let cancelled = false
+
+    AsyncStorage.getItem(ONBOARDING_KEY)
+      .then((seen) => {
+        if (cancelled || redirected.current || seen === 'true') return
+        redirected.current = true
+        router.replace('/onboarding')
+      })
+      .catch(() => undefined)
+
+    return () => {
+      cancelled = true
+    }
+  }, [fontsLoaded, fontError, router])
 
   if (!fontsLoaded && !fontError) return null
 
@@ -54,9 +79,9 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.paper },
         }}
       >
-        {/* The map is full-bleed — its own search bar sits where a header
-            would, so a native header would only steal vertical space. */}
-        <Stack.Screen name="index" options={{ headerShown: false }} />
+        {/* The tab group draws its own chrome. */}
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       </Stack>
     </>
   )
