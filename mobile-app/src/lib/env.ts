@@ -1,21 +1,30 @@
 /**
  * Environment for the mobile app.
  *
- * Expo exposes variables prefixed EXPO_PUBLIC_ to the bundle — the same
- * bargain as Vite's VITE_ prefix on the dashboard. Both keys here are
- * publishable: the Supabase anon key is governed by row level security, and a
- * Mapbox public token is meaningless without one. Never put a service_role key
- * in this file; it would ship inside an APK that anyone can unpack.
+ * EVERY variable below is read through a literal `process.env.EXPO_PUBLIC_X`
+ * expression. This is not a style choice — it is the only form that works in a
+ * release build.
+ *
+ * babel-preset-expo replaces these at compile time by matching the property
+ * name on the member expression (see its inline-env-vars plugin). A computed
+ * read such as `process.env[name]` does not match, so it survives into the
+ * bundle unchanged — and a standalone APK has no populated `process.env`, so it
+ * quietly evaluates to undefined.
+ *
+ * That is exactly what broke the first preview builds: the development build
+ * loads JavaScript from Metro, which does provide a real `process.env`, so a
+ * dynamic lookup worked there and failed only once the app was standalone.
+ *
+ * If you add a variable, add it as its own literal reference. Do not refactor
+ * these into a loop or a lookup helper.
  */
 
-function read(name: string): string {
-  const value = process.env[name]
-  return typeof value === 'string' ? value.trim() : ''
-}
-
-const SUPABASE_URL = read('EXPO_PUBLIC_SUPABASE_URL')
-const SUPABASE_ANON_KEY = read('EXPO_PUBLIC_SUPABASE_ANON_KEY')
-const MAPBOX_TOKEN = read('EXPO_PUBLIC_MAPBOX_TOKEN')
+const SUPABASE_URL = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').trim()
+const SUPABASE_ANON_KEY = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '').trim()
+const MAPBOX_TOKEN = (process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '').trim()
+const CAMPUS_CENTER_LAT = (process.env.EXPO_PUBLIC_CAMPUS_CENTER_LAT ?? '').trim()
+const CAMPUS_CENTER_LNG = (process.env.EXPO_PUBLIC_CAMPUS_CENTER_LNG ?? '').trim()
+const CAMPUS_DEFAULT_ZOOM = (process.env.EXPO_PUBLIC_CAMPUS_DEFAULT_ZOOM ?? '').trim()
 
 /** Named so a missing value fails with an instruction rather than a blank map. */
 export const missingEnv = [
@@ -37,8 +46,8 @@ export const env = {
     token: MAPBOX_TOKEN,
   },
   campus: {
-    lat: Number(read('EXPO_PUBLIC_CAMPUS_CENTER_LAT')) || 0,
-    lng: Number(read('EXPO_PUBLIC_CAMPUS_CENTER_LNG')) || 0,
-    zoom: Number(read('EXPO_PUBLIC_CAMPUS_DEFAULT_ZOOM')) || 15,
+    lat: Number(CAMPUS_CENTER_LAT) || 0,
+    lng: Number(CAMPUS_CENTER_LNG) || 0,
+    zoom: Number(CAMPUS_DEFAULT_ZOOM) || 15,
   },
 } as const

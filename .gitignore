@@ -54,3 +54,6 @@ Thumbs.db
 
 # Vercel
 .vercel
+
+# Local production-bundle exports used to verify env inlining
+dist-verify*/
