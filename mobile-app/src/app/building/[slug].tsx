@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { Accessibility } from 'lucide-react-native'
 import { fetchBuildingBySlug, logBuildingView } from '@/lib/details'
+import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { markerColorFor } from '@/lib/theme'
 import { colors, fonts, radius, spacing } from '@/lib/theme'
 import { useAudioGuide } from '@/hooks/useAudioGuide'
 import type { Building } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
+import { OfflineNotice } from '@/components/OfflineNotice'
 import { PanoramaViewer } from '@/components/PanoramaViewer'
 import { DetailScaffold, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
 
@@ -24,36 +26,19 @@ function formatTime(value: string | null): string | null {
 export default function BuildingDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
 
-  const [building, setBuilding] = useState<Building | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  /**
+   * Cached per slug, so a building opened once stays readable when signal
+   * drops later in the walk.
+   */
+  const query = useCachedQuery(slug ? `building:${slug}` : null, () =>
+    fetchBuildingBySlug(slug!),
+  )
+  const building: Building | null = query.data ?? null
 
+  // Counted once the record is known, whether it came from cache or network.
   useEffect(() => {
-    if (!slug) return
-    let cancelled = false
-
-    setLoading(true)
-    fetchBuildingBySlug(slug)
-      .then((row) => {
-        if (cancelled) return
-        setBuilding(row)
-        // Counted once per open — this is what fills the dashboard's
-        // most-viewed chart.
-        if (row) logBuildingView(row.id)
-      })
-      .catch((caught: unknown) => {
-        if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : 'Could not load this building.')
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [slug])
+    if (building) logBuildingView(building.id)
+  }, [building])
 
   const opens = formatTime(building?.opens_at ?? null)
   const closes = formatTime(building?.closes_at ?? null)
@@ -70,9 +55,9 @@ export default function BuildingDetailScreen() {
       <Stack.Screen options={{ title: building?.name ?? 'Building' }} />
 
       <DetailScaffold
-        loading={loading}
-        error={error}
-        notFound={!loading && !error && building === null}
+        loading={query.loading}
+        error={query.error}
+        notFound={!query.loading && !query.error && building === null}
         photos={building?.photos ?? []}
       >
         {building && (
@@ -95,6 +80,8 @@ export default function BuildingDetailScreen() {
                 <Text style={styles.accessibleText}>Step-free access available</Text>
               </View>
             )}
+
+            {query.stale && <OfflineNotice cachedAt={query.cachedAt} />}
 
             <AudioGuide guide={guide} />
 

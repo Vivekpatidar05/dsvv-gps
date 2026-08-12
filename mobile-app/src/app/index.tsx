@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
-import { Landmark, Locate, QrCode, RefreshCw, TriangleAlert } from 'lucide-react-native'
+import { CloudDownload, Landmark, Locate, QrCode, RefreshCw, TriangleAlert } from 'lucide-react-native'
 import Mapbox from '@/lib/mapbox'
 import { usePlaces } from '@/hooks/usePlaces'
 import { env } from '@/lib/env'
@@ -12,13 +12,14 @@ import type { Place } from '@/lib/places'
 import { PlaceMarker } from '@/components/PlaceMarker'
 import { PlaceSearch } from '@/components/PlaceSearch'
 import { PlaceCard } from '@/components/PlaceCard'
+import { OfflineNotice } from '@/components/OfflineNotice'
 
 /** Haridwar, used only if the campus centre is unset — see .env.example. */
 const FALLBACK_CENTER: [number, number] = [78.1642, 29.9457]
 
 export default function CampusMapScreen() {
   const router = useRouter()
-  const { places, loading, error, reload } = usePlaces()
+  const { places, loading, error, stale, cachedAt, reload } = usePlaces()
   const cameraRef = useRef<Mapbox.Camera>(null)
 
   const [selected, setSelected] = useState<Place | null>(null)
@@ -119,6 +120,10 @@ export default function CampusMapScreen() {
         {/* Labelled rather than another icon: "Tourist Mode" is a destination
             a visitor is looking for by name, not a control to be recognised. */}
         <View style={styles.modeRow} pointerEvents="box-none">
+          <Pressable style={styles.modePill} onPress={() => router.push('/offline')}>
+            <CloudDownload size={15} color={colors.indigo} />
+            <Text style={styles.modePillText}>Offline</Text>
+          </Pressable>
           <Pressable style={styles.modePill} onPress={() => router.push('/tourist')}>
             <Landmark size={15} color={colors.saffron} />
             <Text style={styles.modePillText}>Tourist Mode</Text>
@@ -146,6 +151,12 @@ export default function CampusMapScreen() {
             <Text style={styles.pillText}>
               No places published yet. Add them in the admin dashboard.
             </Text>
+          </View>
+        )}
+
+        {stale && (
+          <View style={styles.noticeWrap}>
+            <OfflineNotice cachedAt={cachedAt} />
           </View>
         )}
 
@@ -226,9 +237,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...shadow.soft,
   },
+  noticeWrap: {
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+  },
   modeRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     marginTop: spacing.sm,
   },

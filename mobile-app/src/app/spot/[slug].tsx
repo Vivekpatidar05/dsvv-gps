@@ -1,44 +1,24 @@
-import { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { CameraOff } from 'lucide-react-native'
 import { fetchTouristSpotBySlug } from '@/lib/details'
+import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { colors, fonts, radius, spacing, touristSpotColor } from '@/lib/theme'
 import { useAudioGuide } from '@/hooks/useAudioGuide'
 import type { TouristSpot } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
+import { OfflineNotice } from '@/components/OfflineNotice'
 import { PanoramaViewer } from '@/components/PanoramaViewer'
 import { DetailScaffold, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
 
 export default function TouristSpotDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
 
-  const [spot, setSpot] = useState<TouristSpot | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!slug) return
-    let cancelled = false
-
-    setLoading(true)
-    fetchTouristSpotBySlug(slug)
-      .then((row) => {
-        if (!cancelled) setSpot(row)
-      })
-      .catch((caught: unknown) => {
-        if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : 'Could not load this place.')
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [slug])
+  /** Cached per slug — a spot opened once stays readable without signal. */
+  const query = useCachedQuery(slug ? `spot:${slug}` : null, () =>
+    fetchTouristSpotBySlug(slug!),
+  )
+  const spot: TouristSpot | null = query.data ?? null
 
   const guide = useAudioGuide({
     description: spot?.description ?? null,
@@ -52,9 +32,9 @@ export default function TouristSpotDetailScreen() {
       <Stack.Screen options={{ title: spot?.name ?? 'Tourist spot' }} />
 
       <DetailScaffold
-        loading={loading}
-        error={error}
-        notFound={!loading && !error && spot === null}
+        loading={query.loading}
+        error={query.error}
+        notFound={!query.loading && !query.error && spot === null}
         photos={spot?.photos ?? []}
       >
         {spot && (
@@ -82,6 +62,8 @@ export default function TouristSpotDetailScreen() {
                 <Text style={styles.warningText}>Photography is not permitted here</Text>
               </View>
             )}
+
+            {query.stale && <OfflineNotice cachedAt={query.cachedAt} />}
 
             <AudioGuide guide={guide} />
 
