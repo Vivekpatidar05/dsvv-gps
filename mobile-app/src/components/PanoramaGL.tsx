@@ -97,14 +97,18 @@ export function PanoramaGL({ url }: { url: string }) {
         const dy = locationY - lastTouch.current.y
         lastTouch.current = { x: locationX, y: locationY }
 
-        // Drag distance maps to rotation through the field of view, so the
-        // image tracks the finger instead of sliding at some arbitrary rate.
-        //
+        // Rotate by exactly the angle the dragged pixels subtend, so the scene
+        // tracks the finger one to one. FOV is the vertical field of view; the
+        // horizontal one depends on the frame's shape, and using FOV for both
+        // would make sideways drags run ahead of the finger on a wide frame.
+        const aspect = viewSize.current.width / viewSize.current.height
+        const horizontalFov = 2 * Math.atan(aspect * Math.tan(FOV / 2))
+
         // Yaw is added, not subtracted: in this projection a larger yaw samples
         // further left, so adding it on a rightward drag makes the scene follow
         // the finger. Subtracting would turn the view the way the finger moves,
         // which reads as dragging a map rather than looking around.
-        yaw.current += (dx / viewSize.current.width) * FOV * 2
+        yaw.current += (dx / viewSize.current.width) * horizontalFov
         pitch.current = Math.max(
           -MAX_PITCH,
           Math.min(MAX_PITCH, pitch.current + (dy / viewSize.current.height) * FOV),
