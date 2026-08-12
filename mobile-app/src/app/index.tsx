@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
-import { Locate, RefreshCw, TriangleAlert } from 'lucide-react-native'
+import { Locate, QrCode, RefreshCw, TriangleAlert } from 'lucide-react-native'
 import Mapbox from '@/lib/mapbox'
 import { usePlaces } from '@/hooks/usePlaces'
 import { env } from '@/lib/env'
@@ -159,6 +159,15 @@ export default function CampusMapScreen() {
           <Pressable style={styles.fab} onPress={reload} accessibilityLabel="Reload places">
             <RefreshCw size={20} color={colors.indigo} />
           </Pressable>
+          {/* Saffron and larger: scanning a signboard is the primary action
+              for a visitor standing in front of one. */}
+          <Pressable
+            style={[styles.fab, styles.scanFab]}
+            onPress={() => router.push('/scan')}
+            accessibilityLabel="Scan a QR code"
+          >
+            <QrCode size={24} color={colors.white} />
+          </Pressable>
         </View>
 
         {selected && (
@@ -207,6 +216,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...shadow.soft,
+  },
+  scanFab: {
+    width: 58,
+    height: 58,
+    borderRadius: radius.lg,
+    backgroundColor: colors.saffron,
+    ...shadow.lift,
   },
   cardWrap: {
     paddingHorizontal: spacing.lg,
