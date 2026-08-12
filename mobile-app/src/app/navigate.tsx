@@ -1,118 +1,171 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import * as Location from 'expo-location'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Compass, Footprints, Locate, TriangleAlert } from 'lucide-react-native'
+import {
+  Compass,
+  Footprints,
+  Locate,
+  Navigation,
+  TriangleAlert,
+  X,
+} from 'lucide-react-native'
 import Mapbox from '@/lib/mapbox'
 import { fetchWalkingRoute, type WalkingRoute } from '@/lib/directions'
 import { distanceMetres, formatDistance, formatWalkingTime } from '@/lib/geo'
+import { isOffRoute, nextStepIndex, type Position } from '@/lib/route-progress'
 import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { Button, IconButton } from '@/components/ui/Button'
+import { ManeuverBadge, ManeuverIcon } from '@/components/navigate/ManeuverIcon'
 
-/** Stop re-routing once the walker is essentially there. */
 const ARRIVED_METRES = 15
+
+/**
+ * Consecutive off-route fixes before re-planning.
+ *
+ * GPS under trees can throw a single reading tens of metres sideways. Acting
+ * on one would re-route a walker who never left the path, so three in a row
+ * are required — roughly ten seconds of genuinely being elsewhere.
+ */
+const OFF_ROUTE_STRIKES = 3
+
+type Mode = 'preview' | 'navigating'
 
 export default function NavigateScreen() {
   const router = useRouter()
   const params = useLocalSearchParams<{ lat: string; lng: string; name: string }>()
   const cameraRef = useRef<Mapbox.Camera>(null)
 
+  const [mode, setMode] = useState<Mode>('preview')
   const [position, setPosition] = useState<Location.LocationObject | null>(null)
   const [route, setRoute] = useState<WalkingRoute | null>(null)
+  const [stepIndex, setStepIndex] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [rerouting, setRerouting] = useState(false)
+
+  const offRouteStrikes = useRef(0)
+  const routeRef = useRef<WalkingRoute | null>(null)
+  routeRef.current = route
 
   const target = useMemo(
     () => ({ latitude: Number(params.lat), longitude: Number(params.lng) }),
     [params.lat, params.lng],
   )
 
-  useEffect(() => {
-    let subscription: Location.LocationSubscription | null = null
-
-    async function start() {
-      const { status } = await Location.requestForegroundPermissionsAsync()
-      if (status !== 'granted') {
-        setError('Location permission is needed to draw a route from where you are.')
-        setLoading(false)
-        return
-      }
-
-      subscription = await Location.watchPositionAsync(
-        // Re-route every 15 m rather than continuously: a walking route does
-        // not change meaningfully more often, and each update is an API call.
-        { accuracy: Location.Accuracy.Balanced, distanceInterval: 15 },
-        setPosition,
-      )
-    }
-
-    void start()
-    return () => subscription?.remove()
-  }, [])
-
-  const load = useCallback(
+  const plan = useCallback(
     async (origin: Location.LocationObject) => {
-      const controller = new AbortController()
       try {
-        const result = await fetchWalkingRoute(origin.coords, target, controller.signal)
+        const result = await fetchWalkingRoute(origin.coords, target)
         setRoute(result)
+        setStepIndex(0)
+        offRouteStrikes.current = 0
         setError(null)
       } catch (caught) {
-        if (controller.signal.aborted) return
         setError(caught instanceof Error ? caught.message : 'Could not plan a route.')
       } finally {
         setLoading(false)
+        setRerouting(false)
       }
     },
     [target],
   )
 
+  // Location. Navigation mode asks for tighter fixes because the instruction
+  // banner depends on knowing which turn you have reached.
   useEffect(() => {
-    if (!position) return
-    if (distanceMetres(position.coords, target) <= ARRIVED_METRES) {
-      setLoading(false)
-      return
-    }
-    void load(position)
-  }, [position, target, load])
+    let subscription: Location.LocationSubscription | null = null
+    let cancelled = false
 
-  // Frame both ends of the walk once the line is known.
+    async function start() {
+      const granted = await Location.requestForegroundPermissionsAsync()
+      if (granted.status !== 'granted') {
+        setError('Location permission is needed to draw a route from where you are.')
+        setLoading(false)
+        return
+      }
+
+      const first = await Location.getCurrentPositionAsync({})
+      if (cancelled) return
+      setPosition(first)
+      await plan(first)
+
+      subscription = await Location.watchPositionAsync(
+        mode === 'navigating'
+          ? { accuracy: Location.Accuracy.High, distanceInterval: 4 }
+          : { accuracy: Location.Accuracy.Balanced, distanceInterval: 15 },
+        setPosition,
+      )
+    }
+
+    void start()
+    return () => {
+      cancelled = true
+      subscription?.remove()
+    }
+    // Re-subscribing on mode change is deliberate: the accuracy and update
+    // interval differ between browsing a route and walking it.
+  }, [mode, plan])
+
+  // Advance the instruction, and re-plan if the walker has genuinely left it.
   useEffect(() => {
-    if (!route || route.coordinates.length === 0) return
+    const current = routeRef.current
+    if (!position || !current || mode !== 'navigating') return
+
+    const maneuvers: Position[] = current.steps.map((step) => step.location)
+    setStepIndex((index) => nextStepIndex(position.coords, maneuvers, index))
+
+    if (isOffRoute(position.coords, current.coordinates)) {
+      offRouteStrikes.current += 1
+      if (offRouteStrikes.current >= OFF_ROUTE_STRIKES && !rerouting) {
+        setRerouting(true)
+        void plan(position)
+      }
+    } else {
+      offRouteStrikes.current = 0
+    }
+  }, [position, mode, plan, rerouting])
+
+  // Frame the whole walk while previewing.
+  useEffect(() => {
+    if (mode !== 'preview' || !route || route.coordinates.length === 0) return
     const lngs = route.coordinates.map((c) => c[0])
     const lats = route.coordinates.map((c) => c[1])
 
     cameraRef.current?.fitBounds(
       [Math.max(...lngs), Math.max(...lats)],
       [Math.min(...lngs), Math.min(...lats)],
-      [90, 60, 260, 60],
+      [90, 60, 300, 60],
       800,
     )
-  }, [route])
+  }, [route, mode])
 
   const remaining = position ? distanceMetres(position.coords, target) : null
   const arrived = remaining !== null && remaining <= ARRIVED_METRES
+  const step = route?.steps[stepIndex] ?? null
+  const metresToTurn =
+    position && step ? distanceMetres(position.coords, {
+      latitude: step.location[1],
+      longitude: step.location[0],
+    }) : null
 
   const routeGeoJson = useMemo(
-    () =>
-      ({
-        type: 'Feature' as const,
-        properties: {},
-        geometry: { type: 'LineString' as const, coordinates: route?.coordinates ?? [] },
-      }),
+    () => ({
+      type: 'Feature' as const,
+      properties: {},
+      geometry: { type: 'LineString' as const, coordinates: route?.coordinates ?? [] },
+    }),
     [route],
   )
 
+  const navigating = mode === 'navigating'
+
   return (
     <>
-      <Stack.Screen options={{ title: params.name ?? 'Directions' }} />
+      <Stack.Screen
+        options={{ headerShown: !navigating, title: params.name ?? 'Directions' }}
+      />
 
       <View style={styles.screen}>
         <Mapbox.MapView
@@ -122,35 +175,36 @@ export default function NavigateScreen() {
           logoEnabled
           attributionEnabled
         >
-          <Mapbox.Camera
-            ref={cameraRef}
-            defaultSettings={{
-              centerCoordinate: [target.longitude, target.latitude],
-              zoomLevel: 16,
-            }}
-          />
-          <Mapbox.UserLocation visible androidRenderMode="normal" />
+          {navigating ? (
+            /* Course-up and tilted, so the map turns as the walker turns and
+               the road ahead occupies most of the screen. */
+            <Mapbox.Camera
+              followUserLocation
+              followUserMode={Mapbox.UserTrackingMode.FollowWithCourse}
+              followZoomLevel={18}
+              followPitch={55}
+            />
+          ) : (
+            <Mapbox.Camera
+              ref={cameraRef}
+              defaultSettings={{
+                centerCoordinate: [target.longitude, target.latitude],
+                zoomLevel: 16,
+              }}
+            />
+          )}
+
+          <Mapbox.UserLocation visible androidRenderMode="normal" showsUserHeadingIndicator />
 
           {route && route.coordinates.length > 1 && (
             <Mapbox.ShapeSource id="route" shape={routeGeoJson}>
-              {/* Casing under the line so it stays readable over any basemap. */}
               <Mapbox.LineLayer
                 id="route-casing"
-                style={{
-                  lineColor: colors.white,
-                  lineWidth: 9,
-                  lineCap: 'round',
-                  lineJoin: 'round',
-                }}
+                style={{ lineColor: colors.white, lineWidth: 11, lineCap: 'round', lineJoin: 'round' }}
               />
               <Mapbox.LineLayer
                 id="route-line"
-                style={{
-                  lineColor: colors.indigo,
-                  lineWidth: 5,
-                  lineCap: 'round',
-                  lineJoin: 'round',
-                }}
+                style={{ lineColor: colors.indigo, lineWidth: 6, lineCap: 'round', lineJoin: 'round' }}
               />
             </Mapbox.ShapeSource>
           )}
@@ -164,6 +218,38 @@ export default function NavigateScreen() {
           </Mapbox.MarkerView>
         </Mapbox.MapView>
 
+        {/* Instruction banner — only while walking. */}
+        {navigating && !arrived && step && (
+          <SafeAreaView style={styles.bannerWrap} edges={['top']}>
+            <View style={styles.banner}>
+              <ManeuverBadge type={step.type} modifier={step.modifier} />
+              <View style={styles.bannerText}>
+                {metresToTurn !== null && (
+                  <Text style={styles.bannerDistance}>{formatDistance(metresToTurn)}</Text>
+                )}
+                <Text style={styles.bannerInstruction} numberOfLines={2}>
+                  {step.instruction}
+                </Text>
+              </View>
+              <IconButton
+                onPress={() => setMode('preview')}
+                tone="blur"
+                label="Stop navigating"
+                size={38}
+              >
+                <X size={18} color={colors.ink} />
+              </IconButton>
+            </View>
+
+            {rerouting && (
+              <View style={styles.reroute}>
+                <ActivityIndicator size="small" color={colors.white} />
+                <Text style={styles.rerouteText}>You have left the route — replanning…</Text>
+              </View>
+            )}
+          </SafeAreaView>
+        )}
+
         <SafeAreaView style={styles.sheetWrap} edges={['bottom']} pointerEvents="box-none">
           <View style={styles.sheet}>
             {loading ? (
@@ -175,82 +261,125 @@ export default function NavigateScreen() {
               <>
                 <Text style={styles.headline}>You have arrived</Text>
                 <Text style={styles.muted}>{params.name} is right here.</Text>
+                <Button
+                  label="Done"
+                  variant="primary"
+                  fullWidth
+                  onPress={() => router.back()}
+                  style={styles.spaced}
+                />
               </>
             ) : error ? (
-              <View style={styles.errorRow}>
-                <TriangleAlert size={18} color={colors.clay} />
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
+              <>
+                <View style={styles.errorRow}>
+                  <TriangleAlert size={18} color={colors.clay} />
+                  <Text style={styles.errorText}>{error}</Text>
+                </View>
+                <Button
+                  label="Try again"
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => position && plan(position)}
+                  style={styles.spaced}
+                />
+              </>
             ) : route ? (
               <>
                 <View style={styles.summaryRow}>
-                  <View>
+                  <View style={styles.summaryText}>
                     <Text style={styles.headline}>
-                      {formatDistance(route.distanceMetres)}
+                      {formatDistance(navigating && remaining !== null ? remaining : route.distanceMetres)}
                     </Text>
                     <Text style={styles.muted}>
-                      {formatWalkingTime(route.distanceMetres)} · to {params.name}
+                      {formatWalkingTime(
+                        navigating && remaining !== null ? remaining : route.distanceMetres,
+                      )}{' '}
+                      · {params.name}
                     </Text>
                   </View>
                   <View style={styles.walkBadge}>
-                    <Footprints size={18} color={colors.teal} />
+                    <Footprints size={20} color={colors.teal} />
                   </View>
                 </View>
 
-                {route.detoursOffCampus && (
+                {route.detoursOffCampus && !navigating && (
                   <View style={styles.notice}>
                     <TriangleAlert size={14} color={colors.saffron} />
                     <Text style={styles.noticeText}>
                       This route follows mapped roads. Campus footpaths are not in the map data,
-                      so the direct walk is shorter — use the compass guide if you can see your
-                      way.
+                      so the direct walk is shorter — the compass guide may serve you better.
                     </Text>
                   </View>
                 )}
 
-                <ScrollView style={styles.steps} nestedScrollEnabled>
-                  {route.steps.map((step, index) => (
-                    <View key={index} style={styles.step}>
-                      <Text style={styles.stepIndex}>{index + 1}</Text>
-                      <Text style={styles.stepText}>{step.instruction}</Text>
-                      <Text style={styles.stepDistance}>
-                        {formatDistance(step.distanceMetres)}
-                      </Text>
+                {!navigating && (
+                  <>
+                    <ScrollView style={styles.steps} nestedScrollEnabled>
+                      {route.steps.map((entry, index) => (
+                        <View key={index} style={styles.step}>
+                          <ManeuverIcon
+                            type={entry.type}
+                            modifier={entry.modifier}
+                            size={16}
+                            color={colors.muted}
+                          />
+                          <Text style={styles.stepText}>{entry.instruction}</Text>
+                          <Text style={styles.stepDistance}>
+                            {formatDistance(entry.distanceMetres)}
+                          </Text>
+                        </View>
+                      ))}
+                    </ScrollView>
+
+                    <View style={styles.actions}>
+                      <Button
+                        label="Start"
+                        variant="primary"
+                        size="lg"
+                        icon={<Navigation size={18} color={colors.white} />}
+                        onPress={() => setMode('navigating')}
+                        style={styles.grow}
+                      />
+                      <Button
+                        label="Compass"
+                        variant="secondary"
+                        size="lg"
+                        icon={<Compass size={18} color={colors.ink} />}
+                        onPress={() =>
+                          router.replace({
+                            pathname: '/ar',
+                            params: {
+                              name: params.name,
+                              lat: params.lat,
+                              lng: params.lng,
+                            },
+                          })
+                        }
+                      />
                     </View>
-                  ))}
-                </ScrollView>
+                  </>
+                )}
               </>
             ) : null}
-
-            <Pressable
-              style={styles.compassButton}
-              onPress={() =>
-                router.replace({
-                  pathname: '/ar',
-                  params: { name: params.name, lat: params.lat, lng: params.lng },
-                })
-              }
-            >
-              <Compass size={16} color={colors.white} />
-              <Text style={styles.compassText}>Point me there with the camera</Text>
-            </Pressable>
           </View>
         </SafeAreaView>
 
-        <Pressable
-          style={styles.locate}
-          onPress={() => {
-            if (!position) return
-            cameraRef.current?.setCamera({
-              centerCoordinate: [position.coords.longitude, position.coords.latitude],
-              zoomLevel: 17,
-              animationDuration: 600,
-            })
-          }}
-          accessibilityLabel="Centre on me"
-        >
-          <Locate size={20} color={colors.indigo} />
-        </Pressable>
+        {!navigating && (
+          <Pressable
+            style={styles.locate}
+            onPress={() => {
+              if (!position) return
+              cameraRef.current?.setCamera({
+                centerCoordinate: [position.coords.longitude, position.coords.latitude],
+                zoomLevel: 17,
+                animationDuration: 600,
+              })
+            }}
+            accessibilityLabel="Centre on me"
+          >
+            <Locate size={20} color={colors.indigo} />
+          </Pressable>
+        )}
       </View>
     </>
   )
@@ -267,25 +396,54 @@ const styles = StyleSheet.create({
     borderColor: colors.white,
     ...shadow.soft,
   },
+  bannerWrap: { position: 'absolute', top: 0, left: 0, right: 0, padding: spacing.md },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.indigo,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    ...shadow.lift,
+  },
+  bannerText: { flex: 1 },
+  bannerDistance: { fontFamily: fonts.heading, fontSize: 24, color: colors.white },
+  bannerInstruction: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 19,
+    color: 'rgba(255,255,255,0.9)',
+    marginTop: 1,
+  },
+  reroute: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    alignSelf: 'center',
+    backgroundColor: colors.clay,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  rerouteText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.white },
   sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   sheet: {
     backgroundColor: colors.white,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
     padding: spacing.lg,
     ...shadow.lift,
   },
   centreRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headline: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  summaryText: { flex: 1 },
+  headline: { fontFamily: fonts.heading, fontSize: 26, color: colors.ink },
   muted: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 2 },
+  spaced: { marginTop: spacing.lg },
   walkBadge: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
     borderRadius: radius.md,
     backgroundColor: '#0F7A5F1A',
     alignItems: 'center',
@@ -299,14 +457,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginTop: spacing.md,
   },
-  noticeText: {
-    flex: 1,
-    fontFamily: fonts.body,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.ink,
-  },
-  steps: { maxHeight: 150, marginTop: spacing.md },
+  noticeText: { flex: 1, fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.ink },
+  steps: { maxHeight: 132, marginTop: spacing.md },
   step: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -315,27 +467,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
-  stepIndex: {
-    fontFamily: fonts.heading,
-    fontSize: 12,
-    color: colors.muted,
-    width: 18,
-  },
   stepText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: colors.ink },
   stepDistance: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
+  grow: { flex: 1 },
   errorRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   errorText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: colors.clay },
-  compassButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    height: 46,
-    borderRadius: radius.md,
-    backgroundColor: colors.indigo,
-    marginTop: spacing.lg,
-  },
-  compassText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.white },
   locate: {
     position: 'absolute',
     right: spacing.lg,

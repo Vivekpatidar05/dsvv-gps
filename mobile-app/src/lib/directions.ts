@@ -4,6 +4,12 @@ import { distanceMetres, type LatLng } from './geo'
 export interface RouteStep {
   instruction: string
   distanceMetres: number
+  /** Where the turn happens — used to advance the banner as you reach it. */
+  location: [number, number]
+  /** 'turn', 'arrive', 'depart'… paired with modifier to pick an arrow. */
+  type: string
+  /** 'left', 'right', 'straight'… */
+  modifier: string
 }
 
 export interface WalkingRoute {
@@ -28,7 +34,12 @@ export interface WalkingRoute {
 const DETOUR_RATIO = 1.8
 
 interface MapboxStep {
-  maneuver?: { instruction?: string }
+  maneuver?: {
+    instruction?: string
+    location?: [number, number]
+    type?: string
+    modifier?: string
+  }
   distance?: number
 }
 
@@ -81,6 +92,9 @@ export async function fetchWalkingRoute(
       .map((step) => ({
         instruction: step.maneuver?.instruction ?? '',
         distanceMetres: step.distance ?? 0,
+        location: step.maneuver?.location ?? [to.longitude, to.latitude],
+        type: step.maneuver?.type ?? 'continue',
+        modifier: step.maneuver?.modifier ?? 'straight',
       }))
       .filter((step) => step.instruction !== ''),
     detoursOffCampus: direct > 40 && routed > direct * DETOUR_RATIO,
