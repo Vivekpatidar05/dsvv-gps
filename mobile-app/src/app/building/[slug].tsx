@@ -5,7 +5,9 @@ import { Accessibility } from 'lucide-react-native'
 import { fetchBuildingBySlug, logBuildingView } from '@/lib/details'
 import { markerColorFor } from '@/lib/theme'
 import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { useAudioGuide } from '@/hooks/useAudioGuide'
 import type { Building } from '@/types/database'
+import { AudioGuide } from '@/components/AudioGuide'
 import { DetailScaffold, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
 
 /** '09:30:00' -> '9:30 am' */
@@ -55,6 +57,13 @@ export default function BuildingDetailScreen() {
   const opens = formatTime(building?.opens_at ?? null)
   const closes = formatTime(building?.closes_at ?? null)
 
+  const guide = useAudioGuide({
+    description: building?.description ?? null,
+    descriptionHi: building?.description_hi ?? null,
+    descriptionSa: building?.description_sa ?? null,
+    ready: building !== null,
+  })
+
   return (
     <>
       <Stack.Screen options={{ title: building?.name ?? 'Building' }} />
@@ -85,6 +94,8 @@ export default function BuildingDetailScreen() {
                 <Text style={styles.accessibleText}>Step-free access available</Text>
               </View>
             )}
+
+            <AudioGuide guide={guide} />
 
             {building.description ? (
               <>

@@ -4,7 +4,9 @@ import { Stack, useLocalSearchParams } from 'expo-router'
 import { CameraOff } from 'lucide-react-native'
 import { fetchTouristSpotBySlug } from '@/lib/details'
 import { colors, fonts, radius, spacing, touristSpotColor } from '@/lib/theme'
+import { useAudioGuide } from '@/hooks/useAudioGuide'
 import type { TouristSpot } from '@/types/database'
+import { AudioGuide } from '@/components/AudioGuide'
 import { DetailScaffold, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
 
 export default function TouristSpotDetailScreen() {
@@ -36,6 +38,13 @@ export default function TouristSpotDetailScreen() {
       cancelled = true
     }
   }, [slug])
+
+  const guide = useAudioGuide({
+    description: spot?.description ?? null,
+    descriptionHi: spot?.description_hi ?? null,
+    descriptionSa: spot?.description_sa ?? null,
+    ready: spot !== null,
+  })
 
   return (
     <>
@@ -72,6 +81,8 @@ export default function TouristSpotDetailScreen() {
                 <Text style={styles.warningText}>Photography is not permitted here</Text>
               </View>
             )}
+
+            <AudioGuide guide={guide} />
 
             {spot.description ? (
               <>
