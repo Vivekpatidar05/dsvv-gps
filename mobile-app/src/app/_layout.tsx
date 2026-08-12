@@ -41,7 +41,9 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.paper },
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'DSVV GPS' }} />
+        {/* The map is full-bleed — its own search bar sits where a header
+            would, so a native header would only steal vertical space. */}
+        <Stack.Screen name="index" options={{ headerShown: false }} />
       </Stack>
     </>
   )
