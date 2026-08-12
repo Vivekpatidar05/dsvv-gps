@@ -1,24 +1,18 @@
 import type { ReactNode } from 'react'
-import { ActivityIndicator, Dimensions, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { Image } from 'expo-image'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import type { LucideIcon } from 'lucide-react-native'
 import { TriangleAlert } from 'lucide-react-native'
 import { colors, fonts, radius, spacing } from '@/lib/theme'
 
-const { width } = Dimensions.get('window')
-
-/** Shared chrome for the building and tourist-spot detail screens. */
-export function DetailScaffold({
+/** Full-screen loading, error and not-found states for a detail screen. */
+export function DetailState({
   loading,
   error,
   notFound,
-  photos,
-  children,
 }: {
   loading: boolean
   error: string | null
   notFound: boolean
-  photos: string[]
-  children: ReactNode
 }) {
   if (loading) {
     return (
@@ -28,48 +22,43 @@ export function DetailScaffold({
     )
   }
 
-  if (error || notFound) {
-    return (
-      <View style={styles.centered}>
-        <View style={styles.warnIcon}>
-          <TriangleAlert size={24} color={colors.saffron} />
-        </View>
-        <Text style={styles.notFoundTitle}>
-          {notFound ? 'Not found' : 'Could not load this place'}
-        </Text>
-        <Text style={styles.notFoundBody}>
-          {notFound
-            ? 'This QR code points at something that is no longer published. The sign may be out of date.'
-            : error}
-        </Text>
-      </View>
-    )
-  }
-
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      {photos.length > 0 && (
-        <ScrollView
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          style={styles.gallery}
-        >
-          {photos.map((uri) => (
-            <Image key={uri} source={{ uri }} style={styles.photo} contentFit="cover" />
-          ))}
-        </ScrollView>
-      )}
-      <View style={styles.body}>{children}</View>
-    </ScrollView>
+    <View style={styles.centered}>
+      <View style={styles.warnIcon}>
+        <TriangleAlert size={24} color={colors.saffron} />
+      </View>
+      <Text style={styles.title}>{notFound ? 'Not found' : 'Could not load this place'}</Text>
+      <Text style={styles.body}>
+        {notFound
+          ? 'This QR code points at something that is no longer published. The sign may be out of date.'
+          : error}
+      </Text>
+    </View>
   )
 }
 
-/** One labelled fact, hidden entirely when the column is empty. */
-export function Fact({ label, value }: { label: string; value: string | null | undefined }) {
+/**
+ * One labelled fact, hidden entirely when the column is empty.
+ *
+ * Rows carry an icon so the list scans as information rather than a form: a
+ * visitor looking for opening hours finds the clock before reading any words.
+ */
+export function Fact({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon
+  label: string
+  value: string | null | undefined
+}) {
   if (!value) return null
+
   return (
     <View style={styles.fact}>
+      <View style={styles.factIcon}>
+        <Icon size={15} color={colors.indigo} />
+      </View>
       <Text style={styles.factLabel}>{label}</Text>
       <Text style={styles.factValue}>{value}</Text>
     </View>
@@ -101,32 +90,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: spacing.md,
   },
-  notFoundTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 18,
-    color: colors.ink,
-  },
-  notFoundBody: {
+  title: { fontFamily: fonts.heading, fontSize: 18, color: colors.ink },
+  body: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
     color: colors.muted,
     textAlign: 'center',
     marginTop: spacing.xs,
-  },
-  content: {
-    paddingBottom: spacing.xxl,
-  },
-  gallery: {
-    height: 240,
-  },
-  photo: {
-    width,
-    height: 240,
-    backgroundColor: colors.line,
-  },
-  body: {
-    padding: spacing.lg,
   },
   sectionTitle: {
     fontFamily: fonts.heading,
@@ -138,22 +109,26 @@ const styles = StyleSheet.create({
   paragraph: {
     fontFamily: fonts.body,
     fontSize: 15,
-    lineHeight: 23,
+    lineHeight: 24,
     color: colors.ink,
   },
   fact: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.md,
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
-  factLabel: {
-    fontFamily: fonts.body,
-    fontSize: 14,
-    color: colors.muted,
+  factIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.sm,
+    backgroundColor: '#241E5C0F',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  factLabel: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
   factValue: {
     flex: 1,
     fontFamily: fonts.bodyMedium,

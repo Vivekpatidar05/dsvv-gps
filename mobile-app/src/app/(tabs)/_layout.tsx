@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Building2, Info, Landmark, Map, ScanLine } from 'lucide-react-native'
 import { colors, fonts } from '@/lib/theme'
 
@@ -11,6 +12,15 @@ import { colors, fonts } from '@/lib/theme'
  * not two views of one.
  */
 export default function TabsLayout() {
+  /*
+   * Android's three-button navigation bar sits on top of the app, so a fixed
+   * tab height puts the tabs underneath it and the buttons become unreachable.
+   * Gesture navigation reports a small inset and looks fine, which is why it
+   * only showed up in button mode. Adding the inset lifts the bar clear in
+   * both.
+   */
+  const insets = useSafeAreaInsets()
+
   return (
     <Tabs
       screenOptions={{
@@ -19,15 +29,23 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
           backgroundColor: colors.white,
+          borderTopWidth: 1,
           borderTopColor: colors.line,
-          height: 62,
-          paddingBottom: 8,
-          paddingTop: 6,
+          height: 60 + insets.bottom,
+          paddingBottom: 6 + insets.bottom,
+          paddingTop: 8,
+          elevation: 12,
+          shadowColor: colors.ink,
+          shadowOpacity: 0.06,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: -4 },
         },
         tabBarLabelStyle: {
           fontFamily: fonts.bodyMedium,
           fontSize: 11,
+          marginTop: 2,
         },
+        tabBarItemStyle: { paddingVertical: 2 },
       }}
     >
       <Tabs.Screen

@@ -1,21 +1,36 @@
-import { StyleSheet, Text, View } from 'react-native'
-import { Stack, useLocalSearchParams } from 'expo-router'
-import { CameraOff } from 'lucide-react-native'
+import { useState } from 'react'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import {
+  Camera,
+  CameraOff,
+  Clock,
+  Compass,
+  Landmark,
+  Navigation,
+  Shirt,
+  Sparkles,
+} from 'lucide-react-native'
 import { fetchTouristSpotBySlug } from '@/lib/details'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
-import { colors, fonts, radius, spacing, touristSpotColor } from '@/lib/theme'
 import { useAudioGuide } from '@/hooks/useAudioGuide'
+import { touristCategoryLabel } from '@/lib/tourist'
+import { colors, fonts, radius, shadow, spacing, touristSpotColor } from '@/lib/theme'
 import type { TouristSpot } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
 import { PanoramaViewer } from '@/components/PanoramaViewer'
-import { DetailScaffold, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
-import { GuideMeButton } from '@/components/GuideMeButton'
+import { PhotoGallery } from '@/components/PhotoGallery'
+import { DetailHero } from '@/components/detail/DetailHero'
+import { DetailTabs, type DetailTab } from '@/components/detail/DetailTabs'
+import { DetailState, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
+import { Button, ButtonRow } from '@/components/ui/Button'
 
 export default function TouristSpotDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
+  const router = useRouter()
+  const [tab, setTab] = useState<DetailTab>('info')
 
-  /** Cached per slug — a spot opened once stays readable without signal. */
   const query = useCachedQuery(slug ? `spot:${slug}` : null, () =>
     fetchTouristSpotBySlug(slug!),
   )
@@ -28,119 +43,169 @@ export default function TouristSpotDetailScreen() {
     ready: spot !== null,
   })
 
+  if (query.loading || query.error || spot === null) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: true, title: 'Tourist spot' }} />
+        <DetailState
+          loading={query.loading}
+          error={query.error}
+          notFound={!query.loading && !query.error && spot === null}
+        />
+      </>
+    )
+  }
+
   return (
     <>
-      <Stack.Screen options={{ title: spot?.name ?? 'Tourist spot' }} />
+      {/* The hero carries its own back button, so no native header. */}
+      <Stack.Screen options={{ headerShown: false }} />
 
-      <DetailScaffold
-        loading={query.loading}
-        error={query.error}
-        notFound={!query.loading && !query.error && spot === null}
-        photos={spot?.photos ?? []}
-      >
-        {spot && (
-          <>
-            <View style={styles.categoryRow}>
-              <View style={[styles.dot, { backgroundColor: touristSpotColor }]} />
-              <Text style={styles.category}>{spot.category}</Text>
-            </View>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <DetailHero
+          name={spot.name}
+          category={spot.category}
+          categoryLabel={touristCategoryLabel(spot.category)}
+          tone={touristSpotColor}
+          coverPhoto={spot.cover_photo}
+          meta={spot.best_visit_time ? `Best: ${spot.best_visit_time}` : null}
+        />
 
-            <Text style={styles.name}>{spot.name}</Text>
-            {spot.short_desc ? <Text style={styles.shortDesc}>{spot.short_desc}</Text> : null}
+        <View style={styles.body}>
+          {query.stale && <OfflineNotice cachedAt={query.cachedAt} />}
 
-            {/* Placed before the description on purpose: a visitor deciding
-                whether to walk over needs the rules before the history. */}
-            {spot.dress_code ? (
-              <View style={styles.notice}>
+          {spot.short_desc ? <Text style={styles.lede}>{spot.short_desc}</Text> : null}
+
+          {/* Above anything else: someone deciding whether to walk over needs
+              the rules, not the history. */}
+          {spot.dress_code ? (
+            <View style={styles.notice}>
+              <Shirt size={16} color={colors.saffron} />
+              <View style={styles.noticeBody}>
                 <Text style={styles.noticeLabel}>Dress code</Text>
                 <Text style={styles.noticeText}>{spot.dress_code}</Text>
               </View>
-            ) : null}
+            </View>
+          ) : null}
 
-            {!spot.photography_allowed && (
-              <View style={styles.warning}>
-                <CameraOff size={16} color={colors.clay} />
-                <Text style={styles.warningText}>Photography is not permitted here</Text>
+          {!spot.photography_allowed && (
+            <View style={styles.warning}>
+              <CameraOff size={16} color={colors.clay} />
+              <Text style={styles.warningText}>Photography is not permitted here</Text>
+            </View>
+          )}
+
+          <ButtonRow>
+            <Button
+              label="Navigate"
+              variant="primary"
+              icon={<Navigation size={16} color={colors.white} />}
+              onPress={() =>
+                router.push({
+                  pathname: '/navigate',
+                  params: {
+                    name: spot.name,
+                    lat: String(spot.latitude),
+                    lng: String(spot.longitude),
+                  },
+                })
+              }
+              style={styles.flex}
+            />
+            <Button
+              label="Point me"
+              variant="secondary"
+              icon={<Compass size={16} color={colors.ink} />}
+              onPress={() =>
+                router.push({
+                  pathname: '/ar',
+                  params: {
+                    name: spot.name,
+                    lat: String(spot.latitude),
+                    lng: String(spot.longitude),
+                  },
+                })
+              }
+              style={styles.flex}
+            />
+          </ButtonRow>
+
+          <AudioGuide guide={guide} />
+
+          <DetailTabs
+            value={tab}
+            onChange={setTab}
+            photoCount={spot.photos.length}
+            hasPanorama={Boolean(spot.panorama_url)}
+          />
+
+          {tab === 'info' && (
+            <View>
+              {spot.description ? (
+                <>
+                  <SectionTitle>About</SectionTitle>
+                  <Paragraph>{spot.description}</Paragraph>
+                </>
+              ) : null}
+
+              {spot.spiritual_significance ? (
+                <>
+                  <SectionTitle>Spiritual significance</SectionTitle>
+                  <Paragraph>{spot.spiritual_significance}</Paragraph>
+                </>
+              ) : null}
+
+              <SectionTitle>Visiting</SectionTitle>
+              <View style={styles.facts}>
+                <Fact icon={Clock} label="Best time" value={spot.best_visit_time} />
+                <Fact icon={Sparkles} label="Period" value={spot.historical_period} />
+                <Fact icon={Shirt} label="Dress code" value={spot.dress_code} />
+                <Fact
+                  icon={Camera}
+                  label="Photography"
+                  value={spot.photography_allowed ? 'Allowed' : 'Not permitted'}
+                />
+                <Fact
+                  icon={Landmark}
+                  label="Category"
+                  value={touristCategoryLabel(spot.category)}
+                />
               </View>
-            )}
+            </View>
+          )}
 
-            <GuideMeButton
-              name={spot.name}
-              latitude={spot.latitude}
-              longitude={spot.longitude}
-            />
+          {tab === 'photos' && <PhotoGallery photos={spot.photos} />}
 
-            {query.stale && <OfflineNotice cachedAt={query.cachedAt} />}
-
-            <AudioGuide guide={guide} />
-
-            {spot.panorama_url ? <PanoramaViewer url={spot.panorama_url} /> : null}
-
-            {spot.description ? (
-              <>
-                <SectionTitle>About</SectionTitle>
-                <Paragraph>{spot.description}</Paragraph>
-              </>
-            ) : null}
-
-            {spot.spiritual_significance ? (
-              <>
-                <SectionTitle>Spiritual significance</SectionTitle>
-                <Paragraph>{spot.spiritual_significance}</Paragraph>
-              </>
-            ) : null}
-
-            <SectionTitle>Visiting</SectionTitle>
-            <Fact label="Best time" value={spot.best_visit_time} />
-            <Fact label="Period" value={spot.historical_period} />
-            <Fact
-              label="Photography"
-              value={spot.photography_allowed ? 'Allowed' : 'Not permitted'}
-            />
-          </>
-        )}
-      </DetailScaffold>
+          {tab === 'panorama' && spot.panorama_url && (
+            <PanoramaViewer url={spot.panorama_url} />
+          )}
+        </View>
+      </ScrollView>
     </>
   )
 }
 
 const styles = StyleSheet.create({
-  categoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  category: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  name: {
-    fontFamily: fonts.heading,
-    fontSize: 24,
-    color: colors.ink,
-    marginTop: spacing.xs,
-  },
-  shortDesc: {
+  screen: { flex: 1, backgroundColor: colors.paper },
+  content: { paddingBottom: spacing.xxl },
+  body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  lede: {
     fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 22,
     color: colors.muted,
-    marginTop: spacing.xs,
+    marginBottom: spacing.lg,
   },
+  flex: { flex: 1 },
   notice: {
+    flexDirection: 'row',
+    gap: spacing.md,
     backgroundColor: colors.saffronLight,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
-    marginTop: spacing.lg,
+    marginBottom: spacing.md,
   },
+  noticeBody: { flex: 1 },
   noticeLabel: {
     fontFamily: fonts.body,
     fontSize: 11,
@@ -152,7 +217,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
     color: colors.ink,
-    marginTop: 2,
+    marginTop: 1,
   },
   warning: {
     flexDirection: 'row',
@@ -163,11 +228,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    marginTop: spacing.md,
+    marginBottom: spacing.md,
   },
-  warningText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-    color: colors.clay,
+  warningText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.clay },
+  facts: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.lg,
+    ...shadow.soft,
   },
 })

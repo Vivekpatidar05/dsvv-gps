@@ -1,40 +1,72 @@
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
-import { Info, Play, Square, Volume2 } from 'lucide-react-native'
+import { Info, Pause, Play, Volume2 } from 'lucide-react-native'
 import type { AudioGuide as AudioGuideState } from '@/hooks/useAudioGuide'
 import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
 
+/** Compact codes for the language chips, as in the design. */
+const SHORT: Record<string, string> = { en: 'EN', hi: 'हिं', sa: 'सं' }
+
 /**
- * The audio guide player.
+ * The audio guide card.
  *
- * Stop rather than pause: expo-speech's pause is iOS-only, and this app is
- * built for Android. A pause button that did nothing on the target platform
- * would be worse than not having one.
+ * Stop rather than pause: expo-speech's pause is iOS-only and this app targets
+ * Android, so a pause control would silently do nothing on the one platform
+ * being tested.
  */
 export function AudioGuide({ guide }: { guide: AudioGuideState }) {
   if (!guide.active) return null
 
   return (
     <View style={styles.card}>
-      <View style={styles.headerRow}>
-        <View style={styles.titleRow}>
-          <Volume2 size={16} color={colors.saffron} />
-          <Text style={styles.title}>Audio guide</Text>
+      <View style={styles.main}>
+        <Pressable
+          onPress={guide.toggle}
+          accessibilityRole="button"
+          accessibilityLabel={guide.speaking ? 'Stop the audio guide' : 'Play the audio guide'}
+          style={({ pressed }) => [
+            styles.play,
+            guide.speaking && styles.playActive,
+            pressed && styles.pressed,
+          ]}
+        >
+          {guide.speaking ? (
+            <Pause size={22} color={colors.white} fill={colors.white} />
+          ) : (
+            <Play size={22} color={colors.white} fill={colors.white} />
+          )}
+        </Pressable>
+
+        <View style={styles.text}>
+          <Text style={styles.title}>
+            {guide.speaking ? 'Playing audio guide' : 'Play Audio Guide'}
+          </Text>
+          <View style={styles.sub}>
+            <Volume2 size={12} color={colors.muted} />
+            <Text style={styles.subText}>
+              {guide.speaking ? `In ${guide.active.label}` : 'Listen while you walk'}
+            </Text>
+          </View>
         </View>
 
         {guide.tracks.length > 1 && (
-          <View style={styles.tabs}>
+          <View style={styles.langs}>
             {guide.tracks.map((track) => {
-              const isActive = track.lang === guide.active?.lang
+              const active = track.lang === guide.active?.lang
               return (
                 <Pressable
                   key={track.lang}
                   onPress={() => guide.selectLanguage(track.lang)}
-                  style={[styles.tab, isActive && styles.tabActive]}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: isActive }}
+                  accessibilityLabel={`Listen in ${track.label}`}
+                  accessibilityState={{ selected: active }}
+                  style={({ pressed }) => [
+                    styles.lang,
+                    active && styles.langActive,
+                    pressed && styles.pressed,
+                  ]}
                 >
-                  <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
-                    {track.label}
+                  <Text style={[styles.langText, active && styles.langTextActive]}>
+                    {SHORT[track.lang] ?? track.label}
                   </Text>
                 </Pressable>
               )
@@ -43,34 +75,18 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
         )}
       </View>
 
-      <Pressable
-        onPress={guide.toggle}
-        style={[styles.button, guide.speaking && styles.buttonStop]}
-        accessibilityRole="button"
-        accessibilityLabel={guide.speaking ? 'Stop the audio guide' : 'Play the audio guide'}
-      >
-        {guide.speaking ? (
-          <Square size={16} color={colors.white} fill={colors.white} />
-        ) : (
-          <Play size={16} color={colors.white} fill={colors.white} />
-        )}
-        <Text style={styles.buttonText}>
-          {guide.speaking ? 'Stop' : `Listen in ${guide.active.label}`}
-        </Text>
-      </Pressable>
-
       {!guide.voiceAvailable && (
         <View style={styles.notice}>
-          <Info size={14} color={colors.saffron} />
+          <Info size={13} color={colors.saffron} />
           <Text style={styles.noticeText}>
-            This phone has no {guide.active.label} voice installed, so it will read in another
-            accent. Add one under Settings → Languages → Text-to-speech.
+            No {guide.active.label} voice on this phone, so it will read in another accent.
+            Add one under Settings → Languages → Text-to-speech.
           </Text>
         </View>
       )}
 
       <View style={styles.autoRow}>
-        <Text style={styles.autoLabel}>Play automatically</Text>
+        <Text style={styles.autoLabel}>Play automatically on arrival</Text>
         <Switch
           value={guide.autoPlay}
           onValueChange={guide.setAutoPlay}
@@ -78,9 +94,6 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
           thumbColor={colors.white}
         />
       </View>
-      <Text style={styles.autoHint}>
-        Turn this off to keep the app silent until you press play — useful inside temples.
-      </Text>
     </View>
   )
 }
@@ -89,70 +102,42 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.white,
     borderRadius: radius.lg,
-    padding: spacing.lg,
+    padding: spacing.md,
     marginTop: spacing.lg,
     ...shadow.soft,
   },
-  headerRow: {
-    gap: spacing.md,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  title: {
-    fontFamily: fonts.heading,
-    fontSize: 15,
-    color: colors.ink,
-  },
-  tabs: {
-    flexDirection: 'row',
-    backgroundColor: colors.paper,
-    borderRadius: radius.md,
-    padding: 3,
-    gap: 3,
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
-  },
-  tabActive: {
-    backgroundColor: colors.white,
-    ...shadow.soft,
-  },
-  tabText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13,
-    color: colors.muted,
-  },
-  tabTextActive: {
-    color: colors.ink,
-  },
-  button: {
-    flexDirection: 'row',
+  main: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  play: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.indigo,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.indigo,
-    marginTop: spacing.md,
+    ...shadow.soft,
   },
-  buttonStop: {
-    backgroundColor: colors.clay,
+  playActive: { backgroundColor: colors.clay },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
+  text: { flex: 1 },
+  title: { fontFamily: fonts.heading, fontSize: 15, color: colors.ink },
+  sub: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  subText: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+  langs: { flexDirection: 'row', gap: 4 },
+  lang: {
+    minWidth: 36,
+    height: 30,
+    paddingHorizontal: 8,
+    borderRadius: radius.sm,
+    backgroundColor: colors.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  buttonText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 15,
-    color: colors.white,
-  },
+  langActive: { backgroundColor: colors.saffron },
+  langText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
+  langTextActive: { color: colors.white },
   notice: {
     flexDirection: 'row',
     gap: spacing.sm,
-    alignItems: 'flex-start',
     backgroundColor: colors.saffronLight,
     borderRadius: radius.md,
     padding: spacing.md,
@@ -161,25 +146,18 @@ const styles = StyleSheet.create({
   noticeText: {
     flex: 1,
     fontFamily: fonts.body,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.ink,
   },
   autoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
   },
-  autoLabel: {
-    fontFamily: fonts.body,
-    fontSize: 14,
-    color: colors.ink,
-  },
-  autoHint: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.muted,
-    marginTop: 2,
-  },
+  autoLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.ink },
 })
