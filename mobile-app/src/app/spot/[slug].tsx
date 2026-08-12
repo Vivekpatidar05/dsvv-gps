@@ -10,6 +10,7 @@ import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
 import { PanoramaViewer } from '@/components/PanoramaViewer'
 import { DetailScaffold, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
+import { GuideMeButton } from '@/components/GuideMeButton'
 
 export default function TouristSpotDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
@@ -62,6 +63,12 @@ export default function TouristSpotDetailScreen() {
                 <Text style={styles.warningText}>Photography is not permitted here</Text>
               </View>
             )}
+
+            <GuideMeButton
+              name={spot.name}
+              latitude={spot.latitude}
+              longitude={spot.longitude}
+            />
 
             {query.stale && <OfflineNotice cachedAt={query.cachedAt} />}
 

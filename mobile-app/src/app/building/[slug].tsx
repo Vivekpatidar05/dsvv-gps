@@ -12,6 +12,7 @@ import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
 import { PanoramaViewer } from '@/components/PanoramaViewer'
 import { DetailScaffold, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
+import { GuideMeButton } from '@/components/GuideMeButton'
 
 /** '09:30:00' -> '9:30 am' */
 function formatTime(value: string | null): string | null {
@@ -80,6 +81,12 @@ export default function BuildingDetailScreen() {
                 <Text style={styles.accessibleText}>Step-free access available</Text>
               </View>
             )}
+
+            <GuideMeButton
+              name={building.name}
+              latitude={building.latitude}
+              longitude={building.longitude}
+            />
 
             {query.stale && <OfflineNotice cachedAt={query.cachedAt} />}
 
