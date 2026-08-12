@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react'
 import {
   Building2,
+  DoorOpen,
   Download,
   Landmark,
   Printer,
@@ -13,7 +14,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { useQrTargets } from '@/hooks/useQrTargets'
-import { qrFileName, type QrTarget } from '@/lib/qr'
+import { GATE_TARGET, qrFileName, type QrTarget } from '@/lib/qr'
 import { useToast } from '@/lib/toast-context'
 import { CategoryPill, StatusBadge } from '@/components/CategoryPill'
 import { EmptyState } from '@/components/EmptyState'
@@ -168,6 +169,54 @@ export default function QrCodesPage() {
           </div>
         </div>
       )}
+
+      {/* Set apart from the grid on purpose: this code points at no record.
+          It is a standing instruction, and it is the only thing that makes the
+          visitor figures on the dashboard non-zero. */}
+      <section className="mt-6 overflow-hidden rounded-card border border-saffron/25 bg-saffron-lt">
+        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
+          <div className="shrink-0 rounded-card bg-white p-3 shadow-soft">
+            <QRCodeSVG
+              value={GATE_TARGET.deepLink}
+              size={120}
+              level="H"
+              marginSize={0}
+              bgColor="#FFFFFF"
+              fgColor="#241E5C"
+              title="Main gate check-in QR code"
+            />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-saffron/15 px-2.5 py-1 text-xs font-medium text-saffron">
+              <DoorOpen className="size-3.5" aria-hidden />
+              Gate board
+            </span>
+            <h2 className="mt-2 text-lg">Main gate check-in</h2>
+            <p className="mt-1 text-sm text-muted">
+              Scanning this counts an anonymous arrival. It is what fills “Visitors today”, the
+              peak-hours chart and the visitor trend — without it those stay at zero. Visitors
+              scanning twice are counted once.
+            </p>
+            <p className="mt-2 font-mono text-xs text-muted">{GATE_TARGET.deepLink}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDownloadTarget(GATE_TARGET)}
+            disabled={downloadTarget !== null}
+            className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+          >
+            <Download className="size-4" aria-hidden />
+            Download PNG
+          </button>
+        </div>
+
+        <p className="border-t border-saffron/20 px-5 py-3 text-xs text-muted">
+          Print this one large and mount it at the gate — it is a single board, not part of the
+          six-per-sheet layout. The PNG is {DOWNLOAD_SIZE}px square, big enough for A3.
+        </p>
+      </section>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">

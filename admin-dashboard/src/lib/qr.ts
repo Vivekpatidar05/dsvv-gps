@@ -9,7 +9,20 @@
 
 export const DEEP_LINK_SCHEME = 'dsvvgps'
 
-export type QrKind = 'building' | 'spot'
+export type QrKind = 'building' | 'spot' | 'checkin'
+
+/**
+ * The gate board's code.
+ *
+ * Unlike every other QR here this one points at no database row — it is a
+ * fixed instruction meaning "record an anonymous arrival". It is what fills
+ * visitor_checkins, and therefore what makes "Visitors today", the peak-hours
+ * chart and the visitor trend on the analytics page show anything at all.
+ *
+ * The mobile app applies a one-hour per-device cooldown, so a visitor scanning
+ * twice is counted once.
+ */
+export const GATE_CHECKIN_LINK = `${DEEP_LINK_SCHEME}://checkin`
 
 export interface QrTarget {
   id: string
@@ -23,13 +36,26 @@ export interface QrTarget {
   deepLink: string
 }
 
-export function buildDeepLink(kind: QrKind, slug: string): string {
+export function buildDeepLink(kind: 'building' | 'spot', slug: string): string {
   return `${DEEP_LINK_SCHEME}://${kind}/${slug}`
 }
 
 /** Filename for a downloaded PNG — prefixed so a folder of them sorts by type. */
 export function qrFileName(target: QrTarget): string {
-  return `dsvv-qr-${target.kind}-${target.slug}.png`
+  return target.kind === 'checkin'
+    ? 'dsvv-qr-main-gate-checkin.png'
+    : `dsvv-qr-${target.kind}-${target.slug}.png`
+}
+
+/** The gate board, as a target the QR and print components already understand. */
+export const GATE_TARGET: QrTarget = {
+  id: 'gate-checkin',
+  kind: 'checkin',
+  name: 'Main Gate — Visitor Check-in',
+  slug: 'checkin',
+  category: 'checkin',
+  isActive: true,
+  deepLink: GATE_CHECKIN_LINK,
 }
 
 /** Splits targets into pages of six, the layout of one A4 sheet. */
