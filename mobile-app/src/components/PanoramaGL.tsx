@@ -142,6 +142,20 @@ export function PanoramaGL({ url }: { url: string }) {
       const asset = Asset.fromURI(url)
       await asset.downloadAsync()
 
+      // Panoramas are stored at up to 4096px wide. Most Android devices allow
+      // at least that, but older ones cap at 2048 — and exceeding the cap is
+      // another failure that shows as black rather than raising anything.
+      const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
+      if (
+        asset.width &&
+        asset.height &&
+        (asset.width > maxTextureSize || asset.height > maxTextureSize)
+      ) {
+        throw new Error(
+          `This panorama is ${asset.width}×${asset.height}, larger than this device can display (${maxTextureSize}px limit). Re-upload it at a smaller size.`,
+        )
+      }
+
       const texture = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, texture)
 
@@ -167,12 +181,32 @@ export function PanoramaGL({ url }: { url: string }) {
         gl.UNSIGNED_BYTE,
         asset,
       )
-      // CLAMP_TO_EDGE vertically, REPEAT horizontally: the panorama wraps
-      // around but must not wrap over the poles.
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
+      /*
+       * CLAMP_TO_EDGE on both axes, and no mipmaps.
+       *
+       * This is not a preference — it is what WebGL 1 requires. A texture
+       * whose dimensions are not powers of two is "incomplete" if it uses
+       * REPEAT or a mipmapped filter, and an incomplete texture samples as
+       * solid black with no error raised. Panoramas keep their source aspect
+       * ratio through compression, so a 3840x1920 photo stays 3840x1920 and
+       * would render black.
+       *
+       * Horizontal wrapping is not lost by this: `u` comes out of atan2, so it
+       * is already bounded to [0,1] and never asks to wrap.
+       */
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+
+      // Nothing above reports failure by throwing, so ask explicitly rather
+      // than shipping another silent black rectangle.
+      const uploadError = gl.getError()
+      if (uploadError !== gl.NO_ERROR) {
+        throw new Error(
+          `The panorama image could not be loaded onto the graphics card (GL error ${uploadError}).`,
+        )
+      }
 
       const uniforms = {
         panorama: gl.getUniformLocation(program, 'panorama'),
