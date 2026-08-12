@@ -23,6 +23,12 @@ export default function CampusMapScreen() {
 
   const [selected, setSelected] = useState<Place | null>(null)
   const [locationGranted, setLocationGranted] = useState(false)
+  /**
+   * Mapbox fails silently: a rejected token renders a black rectangle, while
+   * markers — which are React views drawn on top — keep working. That is a
+   * confusing thing to debug, so the failure is surfaced instead.
+   */
+  const [mapFailed, setMapFailed] = useState(false)
 
   const hasCampusCentre = env.campus.lat !== 0 && env.campus.lng !== 0
   const center: [number, number] = hasCampusCentre
@@ -88,6 +94,7 @@ export default function CampusMapScreen() {
         logoEnabled
         attributionEnabled
         onPress={() => setSelected(null)}
+        onDidFailLoadingMap={() => setMapFailed(true)}
       >
         <Mapbox.Camera
           ref={cameraRef}
@@ -129,6 +136,16 @@ export default function CampusMapScreen() {
           <View style={styles.pill}>
             <Text style={styles.pillText}>
               No places published yet. Add them in the admin dashboard.
+            </Text>
+          </View>
+        )}
+
+        {mapFailed && (
+          <View style={[styles.pill, styles.errorPill]}>
+            <TriangleAlert size={16} color={colors.clay} />
+            <Text style={[styles.pillText, { color: colors.clay }]}>
+              Map tiles failed to load. Check EXPO_PUBLIC_MAPBOX_TOKEN in mobile-app/.env — a
+              token with URL restrictions will not work on a phone.
             </Text>
           </View>
         )}
