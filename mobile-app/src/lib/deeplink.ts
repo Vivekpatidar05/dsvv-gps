@@ -2,6 +2,7 @@ export type ScannedTarget =
   | { kind: 'building'; slug: string }
   | { kind: 'spot'; slug: string }
   | { kind: 'checkin' }
+  | { kind: 'record' }
 
 /**
  * Parses the strings printed on the campus signboards.
@@ -15,7 +16,7 @@ export type ScannedTarget =
  * so the scanner can say "that is not a DSVV code" rather than navigating to a
  * screen that will not load.
  */
-const PATTERN = /^dsvvgps:\/\/(building|spot|checkin)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\/?$/i
+const PATTERN = /^dsvvgps:\/\/(building|spot|checkin|record)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\/?$/i
 
 export function parseScannedCode(raw: string): ScannedTarget | null {
   const match = PATTERN.exec(raw.trim())
@@ -25,6 +26,9 @@ export function parseScannedCode(raw: string): ScannedTarget | null {
   const kind = host.toLowerCase()
 
   if (kind === 'checkin') return { kind: 'checkin' }
+  // Staff-only: the path recorder is not reachable from the visitor UI at all,
+  // so the code printed in the dashboard is the only way in.
+  if (kind === 'record') return { kind: 'record' }
   if (!slug) return null
 
   return kind === 'building'
@@ -41,5 +45,7 @@ export function describeTarget(target: ScannedTarget): string {
       return 'Opening tourist spot…'
     case 'checkin':
       return 'Checking you in…'
+    case 'record':
+      return 'Opening the path recorder…'
   }
 }

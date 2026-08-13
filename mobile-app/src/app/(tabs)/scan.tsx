@@ -52,6 +52,11 @@ export default function ScanScreen() {
       return
     }
 
+    if (target.kind === 'record') {
+      router.replace('/record-path')
+      return
+    }
+
     router.replace({
       pathname: target.kind === 'building' ? '/building/[slug]' : '/spot/[slug]',
       params: { slug: target.slug },

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
 import {
   Check,
   Footprints,
@@ -311,6 +312,39 @@ export default function CampusPathsPage() {
               </ul>
             </section>
           )}
+
+          {/* The recorder is deliberately unreachable from the app's own
+              menus — it is a survey tool, not a visitor feature, and a
+              wandering visitor should never find it. Scanning this is the way
+              in, which also means whoever is mapping does not have to type a
+              URL on a phone while standing in a field. */}
+          <section className="rounded-card border border-indigo/15 bg-white shadow-soft">
+            <header className="border-b border-line px-5 py-4">
+              <h2 className="text-base">Map a path on foot</h2>
+              <p className="mt-0.5 text-sm text-muted">
+                For walkways the satellite cannot see — under trees, or covered.
+              </p>
+            </header>
+            <div className="flex items-center gap-4 p-5">
+              <div className="shrink-0 rounded-xl border border-line p-2">
+                <QRCodeSVG
+                  value="dsvvgps://record"
+                  size={92}
+                  level="H"
+                  marginSize={0}
+                  bgColor="#FFFFFF"
+                  fgColor="#241E5C"
+                  title="Open the path recorder"
+                />
+              </div>
+              <ol className="min-w-0 flex-1 space-y-1.5 text-sm text-muted">
+                <li>1. Open DSVV GPS, tap <span className="font-medium text-ink">Scan QR</span></li>
+                <li>2. Scan this code</li>
+                <li>3. Walk the path, then <span className="font-medium text-ink">Send</span></li>
+                <li>4. It appears here to publish</li>
+              </ol>
+            </div>
+          </section>
 
           <section className="rounded-card bg-white shadow-soft">
             <header className="border-b border-line px-5 py-4">
