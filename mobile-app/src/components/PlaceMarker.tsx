@@ -2,7 +2,8 @@ import { memo } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Building2, Camera, Landmark } from 'lucide-react-native'
 import Mapbox from '@/lib/mapbox'
-import { colors, shadow } from '@/lib/theme'
+import { colors, gradientFor, gradients, shadow } from '@/lib/theme'
+import { GradientView } from '@/components/ui/Gradient'
 import type { Place } from '@/lib/places'
 
 const ICONS = {
@@ -47,20 +48,26 @@ export const PlaceMarker = memo(function PlaceMarker({
         accessibilityRole="button"
         accessibilityLabel={place.name}
       >
-        <View
+        <GradientView
+          colors={
+            place.kind === 'building'
+              ? gradientFor(place.category)
+              : place.kind === 'spot'
+                ? gradients.saffron
+                : gradients.violet
+          }
           style={[
             styles.pin,
             {
               width: size,
               height: size,
               borderRadius: size / 2,
-              backgroundColor: place.color,
-              borderWidth: selected ? 3 : 2,
+              borderWidth: selected ? 3.5 : 2.5,
             },
           ]}
         >
-          <Icon size={selected ? 20 : 16} color={colors.white} strokeWidth={2.5} />
-        </View>
+          <Icon size={selected ? 20 : 16} color={colors.white} strokeWidth={2.6} />
+        </GradientView>
       </Pressable>
     </Mapbox.MarkerView>
   )
@@ -71,6 +78,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderColor: colors.white,
-    ...shadow.soft,
+    overflow: 'hidden',
+    ...shadow.lift,
   },
 })

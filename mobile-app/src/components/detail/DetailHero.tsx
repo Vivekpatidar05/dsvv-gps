@@ -3,18 +3,28 @@ import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ArrowLeft } from 'lucide-react-native'
-import { colors, fonts, glyphFor, radius, spacing, tintFor } from '@/lib/theme'
+import {
+  colors,
+  fonts,
+  glyphFor,
+  gradientFor,
+  radius,
+  shadow,
+  spacing,
+} from '@/lib/theme'
 import { IconButton } from '@/components/ui/Button'
-import { Pill } from '@/components/ui/Chips'
+import { GradientView } from '@/components/ui/Gradient'
 
 /**
- * The coloured header at the top of a detail screen.
+ * The header at the top of a detail screen.
  *
- * A cover photo when there is one, otherwise the category's tint with its
- * glyph — so a building with no photography still gets a header that looks
- * deliberate rather than an empty grey box. The title sits on the white card
- * below rather than over the image, which keeps it readable whatever the photo
- * happens to be.
+ * A cover photo when there is one, otherwise the category's gradient with its
+ * glyph — so a building nobody has photographed still gets a header that looks
+ * intended rather than an empty grey box.
+ *
+ * When there is a photo, a gradient scrim is laid over its lower half. Without
+ * it the white card below floats against whatever the photo happens to be, and
+ * a bright sky makes the join look like a rendering fault.
  */
 export function DetailHero({
   name,
@@ -32,14 +42,24 @@ export function DetailHero({
   meta?: string | null
 }) {
   const router = useRouter()
+  const gradient = gradientFor(category)
 
   return (
     <View>
-      <View style={[styles.banner, { backgroundColor: tintFor(category) }]}>
+      <GradientView colors={gradient} style={styles.banner}>
         {coverPhoto ? (
-          <Image source={{ uri: coverPhoto }} style={styles.cover} contentFit="cover" />
+          <>
+            <Image source={{ uri: coverPhoto }} style={styles.cover} contentFit="cover" />
+            <GradientView
+              colors={['rgba(23,20,50,0)', 'rgba(23,20,50,0.55)']}
+              direction="vertical"
+              style={styles.scrim}
+            />
+          </>
         ) : (
-          <Text style={styles.glyph}>{glyphFor(category)}</Text>
+          <View style={styles.glyphWrap}>
+            <Text style={styles.glyph}>{glyphFor(category)}</Text>
+          </View>
         )}
 
         <SafeAreaView style={styles.backWrap} edges={['top']}>
@@ -47,47 +67,56 @@ export function DetailHero({
             <ArrowLeft size={20} color={colors.ink} />
           </IconButton>
         </SafeAreaView>
-      </View>
+      </GradientView>
 
       <View style={styles.card}>
-        <Text style={styles.name}>{name}</Text>
-        <View style={styles.metaRow}>
-          <Pill label={categoryLabel} tone={tone} />
-          {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+        <View style={[styles.categoryChip, { backgroundColor: `${tone}1F` }]}>
+          <View style={[styles.dot, { backgroundColor: tone }]} />
+          <Text style={[styles.categoryText, { color: tone }]}>{categoryLabel}</Text>
         </View>
+
+        <Text style={styles.name}>{name}</Text>
+        {meta ? <Text style={styles.meta}>{meta}</Text> : null}
       </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  banner: {
-    height: 230,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  banner: { height: 250, overflow: 'hidden' },
   cover: { width: '100%', height: '100%' },
-  glyph: { fontSize: 76 },
+  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 120 },
+  glyphWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  glyph: { fontSize: 84 },
   backWrap: { position: 'absolute', top: 0, left: spacing.lg },
   card: {
     backgroundColor: colors.paper,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    marginTop: -22,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    marginTop: -26,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
   },
-  name: {
-    fontFamily: fonts.heading,
-    fontSize: 26,
-    lineHeight: 32,
-    color: colors.ink,
-  },
-  metaRow: {
+  categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: 6,
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    height: 26,
+    ...shadow.soft,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  dot: { width: 7, height: 7, borderRadius: 3.5 },
+  categoryText: { fontFamily: fonts.bodyMedium, fontSize: 12 },
+  name: {
+    fontFamily: fonts.heading,
+    fontSize: 28,
+    lineHeight: 34,
+    color: colors.ink,
     marginTop: spacing.sm,
   },
-  meta: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  meta: { fontFamily: fonts.body, fontSize: 14, color: colors.muted, marginTop: 4 },
 })

@@ -50,12 +50,54 @@ export function markerColorFor(category: string): string {
   return buildingCategoryColors[category] ?? colors.muted
 }
 
+export type Gradient = readonly [string, string]
+
 /**
- * Soft background tints used behind detail-screen headers and list thumbnails.
+ * The app's colour identity.
  *
- * Flat tints rather than gradients: a gradient needs expo-linear-gradient,
- * which is native code and would force another EAS build. At these opacities
- * the difference is barely visible, and shipping today beats a rebuild.
+ * Every surface that carries meaning is painted with a two-stop gradient
+ * rather than a flat fill. That is what separates an app that looks designed
+ * from one that looks assembled — flat pastels read as a wireframe, and a
+ * screen of white cards has nothing for the eye to hold onto.
+ *
+ * Rendered through react-native-svg, which is already in the build, so this
+ * costs no new native dependency. Each pair runs light-to-dark in the same
+ * hue, so white text sits legibly on any of them.
+ */
+export const gradients = {
+  brand: ['#4B3FC4', '#241E5C'],
+  saffron: ['#FFA23A', '#E8760C'],
+  teal: ['#2ED0A8', '#0F7A5F'],
+  hostel: ['#F9C24A', '#C97C12'],
+  clay: ['#F58A72', '#B23B2E'],
+  sky: ['#5CACF0', '#1A5FA8'],
+  leaf: ['#7FD293', '#3E8E4E'],
+  violet: ['#A08BF0', '#3A2FA0'],
+  rose: ['#F98FB4', '#C9366F'],
+  night: ['#2E2857', '#141130'],
+} as const satisfies Record<string, Gradient>
+
+/** Category to gradient — the same mapping as the marker colours. */
+export const categoryGradients: Record<string, Gradient> = {
+  academic: gradients.teal,
+  hostel: gradients.hostel,
+  temple: gradients.clay,
+  admin: gradients.sky,
+  sports: gradients.leaf,
+  facility: gradients.violet,
+  heritage: gradients.saffron,
+  garden: gradients.leaf,
+  research: gradients.teal,
+  photo: gradients.violet,
+}
+
+export function gradientFor(category: string | null | undefined): Gradient {
+  return (category && categoryGradients[category]) || gradients.brand
+}
+
+/**
+ * Soft background tints, still used where a full gradient would overwhelm —
+ * small chips and the faint wash behind an icon.
  */
 export const categoryTints: Record<string, string> = {
   academic: '#DDF0E8',

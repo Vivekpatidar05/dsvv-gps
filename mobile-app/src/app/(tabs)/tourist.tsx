@@ -29,12 +29,14 @@ import {
   colors,
   fonts,
   glyphFor,
+  gradientFor,
+  gradients,
   radius,
   shadow,
   spacing,
-  tintFor,
   touristSpotColor,
 } from '@/lib/theme'
+import { GradientView } from '@/components/ui/Gradient'
 import type { TouristSpot } from '@/types/database'
 import { FilterChips, Pill } from '@/components/ui/Chips'
 
@@ -80,7 +82,7 @@ export default function TouristModeScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.header}>
+      <GradientView colors={gradients.saffron} style={styles.header}>
         <View style={styles.headerRow}>
           <Landmark size={20} color={colors.white} />
           <Text style={styles.headerTitle}>Tourist Mode</Text>
@@ -92,7 +94,7 @@ export default function TouristModeScreen() {
               ? `${spots.length} ${spots.length === 1 ? 'spot' : 'spots'} near you`
               : `${spots.length} heritage ${spots.length === 1 ? 'site' : 'sites'} on campus`}
         </Text>
-      </View>
+      </GradientView>
 
       {filters.length > 2 && (
         <FilterChips options={filters} value={category} onChange={setCategory} />
@@ -151,13 +153,13 @@ function SpotCard({
 }) {
   return (
     <Pressable style={styles.card} onPress={onPress}>
-      <View style={[styles.thumb, { backgroundColor: tintFor(spot.category) }]}>
+      <GradientView colors={gradientFor(spot.category)} style={styles.thumb}>
         {spot.cover_photo ? (
           <Image source={{ uri: spot.cover_photo }} style={styles.cover} contentFit="cover" />
         ) : (
           <Text style={styles.glyph}>{glyphFor(spot.category)}</Text>
         )}
-      </View>
+      </GradientView>
 
       <View style={styles.cardBody}>
         <Text style={styles.name} numberOfLines={2}>
@@ -209,7 +211,7 @@ function Badge({ icon, text }: { icon: React.ReactNode; text: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   header: {
-    backgroundColor: colors.indigo,
+    overflow: 'hidden',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,

@@ -15,7 +15,18 @@ import * as Location from 'expo-location'
 import { useEffect } from 'react'
 import { usePlaces } from '@/hooks/usePlaces'
 import { distanceMetres, formatDistance } from '@/lib/geo'
-import { colors, fonts, glyphFor, markerColorFor, radius, shadow, spacing, tintFor } from '@/lib/theme'
+import {
+  colors,
+  fonts,
+  glyphFor,
+  gradientFor,
+  gradients,
+  markerColorFor,
+  radius,
+  shadow,
+  spacing,
+} from '@/lib/theme'
+import { GradientTile, GradientView } from '@/components/ui/Gradient'
 import type { Place } from '@/lib/places'
 import { FilterChips, Pill } from '@/components/ui/Chips'
 import { SearchField } from '@/components/ui/SearchField'
@@ -89,7 +100,7 @@ export default function BuildingsScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.header}>
+      <GradientView colors={gradients.brand} style={styles.header}>
         <Text style={styles.title}>Campus buildings</Text>
         <Text style={styles.subtitle}>
           {loading
@@ -98,13 +109,15 @@ export default function BuildingsScreen() {
               ? `${buildings.length} places · nearest first`
               : `${buildings.length} places on campus`}
         </Text>
-      </View>
+      </GradientView>
 
-      <SearchField
-        value={search}
-        onChange={setSearch}
-        placeholder="Search any building…"
-      />
+      <View style={styles.searchLift}>
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          placeholder="Search any building…"
+        />
+      </View>
       <FilterChips options={FILTERS} value={category} onChange={setCategory} />
 
       {stale && (
@@ -168,9 +181,9 @@ function BuildingRow({
 
   return (
     <Pressable style={styles.row} onPress={onPress}>
-      <View style={[styles.thumb, { backgroundColor: tintFor(place.category) }]}>
+      <GradientTile colors={gradientFor(place.category)} size={56} radius={16}>
         <Text style={styles.glyph}>{glyphFor(place.category)}</Text>
-      </View>
+      </GradientTile>
 
       <View style={styles.rowBody}>
         <Text style={styles.rowName} numberOfLines={1}>
@@ -200,9 +213,22 @@ function BuildingRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  title: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink },
-  subtitle: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 2 },
+  header: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xl,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
+    overflow: 'hidden',
+  },
+  title: { fontFamily: fonts.heading, fontSize: 26, color: colors.white },
+  subtitle: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.78)',
+    marginTop: 3,
+  },
+  searchLift: { marginTop: -24 },
   noticeWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   list: { padding: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl },
   row: {
@@ -214,13 +240,6 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.md,
     ...shadow.soft,
-  },
-  thumb: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   glyph: { fontSize: 26 },
   rowBody: { flex: 1 },

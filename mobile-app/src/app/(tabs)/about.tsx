@@ -10,7 +10,8 @@ import {
   ShieldCheck,
   Volume2,
 } from 'lucide-react-native'
-import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { colors, fonts, gradients, radius, shadow, spacing, type Gradient } from '@/lib/theme'
+import { GradientTile, GradientView } from '@/components/ui/Gradient'
 
 export default function AboutScreen() {
   const router = useRouter()
@@ -18,15 +19,15 @@ export default function AboutScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
+        <GradientView colors={gradients.brand} style={styles.hero}>
           <View style={styles.logoMark}>
-            <MapPin size={22} color={colors.white} strokeWidth={2.5} />
+            <MapPin size={26} color={colors.white} strokeWidth={2.5} />
           </View>
           <Text style={styles.title}>DSVV GPS</Text>
           <Text style={styles.subtitle}>
             Dev Sanskriti Vishwavidyalaya, Haridwar
           </Text>
-        </View>
+        </GradientView>
 
         <Text style={styles.lede}>
           A guide to a 93-acre campus: find any building, hear its story in three languages, and
@@ -36,16 +37,19 @@ export default function AboutScreen() {
         <Text style={styles.sectionTitle}>What you can do</Text>
         <Feature
           icon={MapPin}
+          tint={gradients.teal}
           title="Find any place"
           body="Every building and heritage site, colour-coded on the map or listed nearest-first."
         />
         <Feature
           icon={Compass}
+          tint={gradients.saffron}
           title="Walk there"
           body="A route on the map, or a camera view with an arrow pointing the way."
         />
         <Feature
           icon={Volume2}
+          tint={gradients.violet}
           title="Listen as you go"
           body="Audio guides in English, Hindi and Sanskrit, read aloud on your phone."
         />
@@ -85,18 +89,20 @@ export default function AboutScreen() {
 
 function Feature({
   icon: Icon,
+  tint,
   title,
   body,
 }: {
   icon: typeof MapPin
+  tint: Gradient
   title: string
   body: string
 }) {
   return (
     <View style={styles.feature}>
-      <View style={styles.featureIcon}>
-        <Icon size={18} color={colors.saffron} />
-      </View>
+      <GradientTile colors={tint} size={40} radius={13}>
+        <Icon size={18} color={colors.white} />
+      </GradientTile>
       <View style={styles.featureBody}>
         <Text style={styles.featureTitle}>{title}</Text>
         <Text style={styles.featureText}>{body}</Text>
@@ -108,17 +114,29 @@ function Feature({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  hero: { alignItems: 'center', paddingVertical: spacing.lg },
+  hero: {
+    alignItems: 'center',
+    paddingVertical: spacing.xxl,
+    borderRadius: 26,
+    overflow: 'hidden',
+    marginBottom: spacing.lg,
+    ...shadow.lift,
+  },
   logoMark: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.lg,
-    backgroundColor: colors.saffron,
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink, marginTop: spacing.md },
-  subtitle: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 2 },
+  title: { fontFamily: fonts.heading, fontSize: 26, color: colors.white, marginTop: spacing.md },
+  subtitle: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.78)',
+    marginTop: 2,
+  },
   lede: {
     fontFamily: fonts.body,
     fontSize: 14,

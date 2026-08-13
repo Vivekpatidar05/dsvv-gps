@@ -1,17 +1,28 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { ReactNode } from 'react'
-import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { colors, fonts, gradients, radius, shadow, spacing, type Gradient } from '@/lib/theme'
+import { GradientView } from './Gradient'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'accent'
+type Variant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger'
 type Size = 'md' | 'lg'
+
+const GRADIENT_FOR: Partial<Record<Variant, Gradient>> = {
+  primary: gradients.brand,
+  accent: gradients.saffron,
+  danger: gradients.clay,
+}
 
 /**
  * One button for the whole app.
  *
- * Two things here do most of the work in making the app feel considered rather
- * than assembled: every press dims and shrinks very slightly, so taps feel
- * physical instead of instant; and heights are fixed per size, so a row of
- * buttons lines up exactly regardless of whether each has an icon.
+ * Filled variants are painted with a gradient rather than a flat colour. On a
+ * screen this is the difference between a control that looks drawn and one
+ * that looks placed — and buttons are what anyone judging the app touches
+ * first.
+ *
+ * Two details do the rest: every press dims and shrinks very slightly, so taps
+ * feel physical; and heights are fixed per size, so a row lines up exactly
+ * whether or not each button carries an icon.
  */
 export function Button({
   label,
@@ -37,7 +48,35 @@ export function Button({
   style?: object
 }) {
   const inactive = disabled || loading
-  const palette = VARIANTS[variant]
+  const gradient = GRADIENT_FOR[variant]
+  const height = size === 'lg' ? 54 : 46
+  const corner = size === 'lg' ? radius.lg : radius.md
+
+  const content = (
+    <>
+      {loading ? (
+        <ActivityIndicator size="small" color={gradient ? colors.white : colors.indigo} />
+      ) : (
+        <>
+          {icon}
+          {label ? (
+            <Text
+              style={[
+                styles.label,
+                size === 'lg' && styles.labelLg,
+                gradient ? styles.onGradient : styles.onSurface,
+                variant === 'ghost' && styles.ghostText,
+              ]}
+              numberOfLines={1}
+            >
+              {label}
+            </Text>
+          ) : null}
+          {iconRight}
+        </>
+      )}
+    </>
+  )
 
   return (
     <Pressable
@@ -46,54 +85,35 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy: loading }}
       style={({ pressed }) => [
-        styles.base,
-        size === 'lg' ? styles.lg : styles.md,
-        palette.container,
+        { height, borderRadius: corner },
         fullWidth && styles.fullWidth,
+        gradient ? shadow.soft : null,
         pressed && styles.pressed,
         inactive && styles.inactive,
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={palette.text.color} />
+      {gradient ? (
+        <GradientView
+          colors={gradient}
+          style={[styles.inner, { height, borderRadius: corner, overflow: 'hidden' }]}
+        >
+          <View style={styles.row}>{content}</View>
+        </GradientView>
       ) : (
-        <>
-          {icon}
-          <Text
-            style={[styles.label, size === 'lg' && styles.labelLg, palette.text]}
-            numberOfLines={1}
-          >
-            {label}
-          </Text>
-          {iconRight}
-        </>
+        <View
+          style={[
+            styles.inner,
+            styles.row,
+            { height, borderRadius: corner },
+            variant === 'secondary' && styles.secondary,
+          ]}
+        >
+          {content}
+        </View>
       )}
     </Pressable>
   )
-}
-
-const VARIANTS: Record<Variant, { container: object; text: { color: string } }> = {
-  primary: {
-    container: { backgroundColor: colors.indigo, ...shadow.soft },
-    text: { color: colors.white },
-  },
-  accent: {
-    container: { backgroundColor: colors.saffron, ...shadow.soft },
-    text: { color: colors.white },
-  },
-  secondary: {
-    container: {
-      backgroundColor: colors.white,
-      borderWidth: 1.5,
-      borderColor: colors.line,
-    },
-    text: { color: colors.ink },
-  },
-  ghost: {
-    container: { backgroundColor: 'transparent' },
-    text: { color: colors.indigo },
-  },
 }
 
 /** Circular icon-only button — back arrows, map controls, close. */
@@ -103,58 +123,77 @@ export function IconButton({
   tone = 'light',
   label,
   size = 44,
+  gradient,
 }: {
   onPress: () => void
   children: ReactNode
   tone?: 'light' | 'dark' | 'blur'
   label: string
   size?: number
+  gradient?: Gradient
 }) {
+  const shape = { width: size, height: size, borderRadius: size / 2 }
+
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={8}
-      style={({ pressed }) => [
-        styles.icon,
-        { width: size, height: size, borderRadius: size / 2 },
-        tone === 'light' && styles.iconLight,
-        tone === 'dark' && styles.iconDark,
-        tone === 'blur' && styles.iconBlur,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [shape, shadow.soft, pressed && styles.pressed]}
     >
-      {children}
+      {gradient ? (
+        <GradientView colors={gradient} style={[shape, styles.centre, { overflow: 'hidden' }]}>
+          {children}
+        </GradientView>
+      ) : (
+        <View
+          style={[
+            shape,
+            styles.centre,
+            tone === 'light' && styles.iconLight,
+            tone === 'dark' && styles.iconDark,
+            tone === 'blur' && styles.iconBlur,
+          ]}
+        >
+          {children}
+        </View>
+      )}
     </Pressable>
   )
 }
 
-/** Groups actions along the bottom of a screen with consistent spacing. */
+/** Groups actions with consistent spacing. */
 export function ButtonRow({ children }: { children: ReactNode }) {
-  return <View style={styles.row}>{children}</View>
+  return <View style={styles.buttonRow}>{children}</View>
 }
 
 const styles = StyleSheet.create({
-  base: {
+  inner: { alignItems: 'center', justifyContent: 'center' },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
   },
-  md: { height: 46 },
-  lg: { height: 54, borderRadius: radius.lg },
+  centre: { alignItems: 'center', justifyContent: 'center' },
   fullWidth: { alignSelf: 'stretch' },
-  // Scale is subtle on purpose: enough to feel, not enough to notice.
-  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
+  secondary: {
+    backgroundColor: colors.white,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+  },
+  // Subtle on purpose: enough to feel, not enough to notice.
+  pressed: { opacity: 0.88, transform: [{ scale: 0.985 }] },
   inactive: { opacity: 0.45 },
   label: { fontFamily: fonts.bodyMedium, fontSize: 14 },
   labelLg: { fontSize: 16 },
-  icon: { alignItems: 'center', justifyContent: 'center' },
-  iconLight: { backgroundColor: colors.white, ...shadow.soft },
+  onGradient: { color: colors.white },
+  onSurface: { color: colors.ink },
+  ghostText: { color: colors.indigo },
+  iconLight: { backgroundColor: colors.white },
   iconDark: { backgroundColor: colors.ink },
-  iconBlur: { backgroundColor: 'rgba(255,255,255,0.92)', ...shadow.soft },
-  row: { flexDirection: 'row', gap: spacing.sm },
+  iconBlur: { backgroundColor: 'rgba(255,255,255,0.94)' },
+  buttonRow: { flexDirection: 'row', gap: spacing.sm },
 })

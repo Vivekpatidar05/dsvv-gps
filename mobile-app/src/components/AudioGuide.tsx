@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { Info, Pause, Play, Volume2 } from 'lucide-react-native'
 import type { AudioGuide as AudioGuideState } from '@/hooks/useAudioGuide'
-import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { colors, fonts, gradients, radius, shadow, spacing } from '@/lib/theme'
+import { GradientView } from '@/components/ui/Gradient'
 
 /** Compact codes for the language chips, as in the design. */
 const SHORT: Record<string, string> = { en: 'EN', hi: 'हिं', sa: 'सं' }
@@ -23,17 +24,18 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
           onPress={guide.toggle}
           accessibilityRole="button"
           accessibilityLabel={guide.speaking ? 'Stop the audio guide' : 'Play the audio guide'}
-          style={({ pressed }) => [
-            styles.play,
-            guide.speaking && styles.playActive,
-            pressed && styles.pressed,
-          ]}
+          style={({ pressed }) => [pressed && styles.pressed]}
         >
-          {guide.speaking ? (
-            <Pause size={22} color={colors.white} fill={colors.white} />
-          ) : (
-            <Play size={22} color={colors.white} fill={colors.white} />
-          )}
+          <GradientView
+            colors={guide.speaking ? gradients.clay : gradients.brand}
+            style={styles.play}
+          >
+            {guide.speaking ? (
+              <Pause size={22} color={colors.white} fill={colors.white} />
+            ) : (
+              <Play size={22} color={colors.white} fill={colors.white} />
+            )}
+          </GradientView>
         </Pressable>
 
         <View style={styles.text}>
@@ -108,15 +110,14 @@ const styles = StyleSheet.create({
   },
   main: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   play: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.indigo,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     ...shadow.soft,
   },
-  playActive: { backgroundColor: colors.clay },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   text: { flex: 1 },
   title: { fontFamily: fonts.heading, fontSize: 15, color: colors.ink },
@@ -132,7 +133,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  langActive: { backgroundColor: colors.saffron },
+  langActive: { backgroundColor: colors.saffron, ...shadow.soft },
   langText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
   langTextActive: { color: colors.white },
   notice: {

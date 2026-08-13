@@ -12,28 +12,30 @@ import {
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { colors, fonts, gradients, shadow, spacing, type Gradient } from '@/lib/theme'
+import { GradientView } from '@/components/ui/Gradient'
+import { Button } from '@/components/ui/Button'
 
 export const ONBOARDING_KEY = 'dsvv-gps.onboarding-seen'
 
 const { width } = Dimensions.get('window')
 
-const CARDS = [
+const CARDS: { glyph: string; tint: Gradient; title: string; body: string }[] = [
   {
     glyph: '🗺️',
-    tint: '#E2E7FA',
+    tint: gradients.brand,
     title: 'Navigate with ease',
     body: 'Find any building on DSVV’s 93-acre campus in seconds, and get walked there step by step.',
   },
   {
     glyph: '🔊',
-    tint: '#FFF2E4',
+    tint: gradients.saffron,
     title: 'Listen as you walk',
     body: 'Every place has an audio guide in English, Hindi and Sanskrit — it starts by itself when you arrive.',
   },
   {
     glyph: '📷',
-    tint: '#DDF0E8',
+    tint: gradients.teal,
     title: 'Scan any signboard',
     body: 'Point your camera at the QR code on a campus sign to open that place instantly.',
   },
@@ -84,9 +86,9 @@ export default function OnboardingScreen() {
       >
         {CARDS.map((card) => (
           <View key={card.title} style={styles.page}>
-            <View style={[styles.art, { backgroundColor: card.tint }]}>
+            <GradientView colors={card.tint} style={styles.art}>
               <Text style={styles.glyph}>{card.glyph}</Text>
-            </View>
+            </GradientView>
             <Text style={styles.title}>{card.title}</Text>
             <Text style={styles.body}>{card.body}</Text>
           </View>
@@ -102,9 +104,15 @@ export default function OnboardingScreen() {
         ))}
       </View>
 
-      <Pressable style={styles.button} onPress={next}>
-        <Text style={styles.buttonText}>{last ? 'Get started' : 'Next →'}</Text>
-      </Pressable>
+      <View style={styles.buttonWrap}>
+        <Button
+          label={last ? 'Get started' : 'Next'}
+          variant="primary"
+          size="lg"
+          fullWidth
+          onPress={next}
+        />
+      </View>
     </SafeAreaView>
   )
 }
@@ -121,10 +129,12 @@ const styles = StyleSheet.create({
   },
   art: {
     width: width - spacing.xxl * 2,
-    height: 210,
-    borderRadius: 26,
+    height: 230,
+    borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+    ...shadow.lift,
   },
   glyph: { fontSize: 72 },
   title: {
@@ -155,15 +165,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.line,
   },
   dotActive: { width: 22, backgroundColor: colors.indigo },
-  button: {
-    height: 54,
-    borderRadius: radius.md,
-    backgroundColor: colors.indigo,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: spacing.xl,
-    marginBottom: spacing.xl,
-    ...shadow.soft,
-  },
-  buttonText: { fontFamily: fonts.bodyMedium, fontSize: 16, color: colors.white },
+  buttonWrap: { marginHorizontal: spacing.xl, marginBottom: spacing.xl },
 })
