@@ -17,6 +17,8 @@ import { useCampusGraph } from '@/hooks/useCampusGraph'
 import { distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
 import { distanceMetres, formatDistance, formatWalkingTime } from '@/lib/geo'
 import { isOffRoute, nextStepIndex, type Position } from '@/lib/route-progress'
+import { buildCampusSteps } from '@/lib/campus-steps'
+import { SmoothPuck } from '@/components/navigate/SmoothPuck'
 import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
 import { Button, IconButton } from '@/components/ui/Button'
 import { ManeuverBadge, ManeuverIcon } from '@/components/navigate/ManeuverIcon'
@@ -93,15 +95,14 @@ export default function NavigateScreen() {
               distanceMetres: walk.metres,
               // 1.35 m/s, the usual average walking pace.
               durationSeconds: walk.metres / 1.35,
-              steps: [
-                {
-                  instruction: `Follow the campus path to ${params.name ?? 'your destination'}`,
-                  distanceMetres: walk.metres,
-                  location: [target.longitude, target.latitude],
-                  type: 'arrive',
-                  modifier: 'straight',
-                },
-              ],
+              // Read the turns out of the geometry. The graph always knew
+              // where the bends were; it simply had no way to say so, which
+              // left our own network sounding less capable than the road
+              // fallback it exists to replace.
+              steps: buildCampusSteps(
+                walk.coordinates,
+                params.name ?? 'your destination',
+              ),
               detoursOffCampus: false,
             })
             setSource('campus')
@@ -153,7 +154,14 @@ export default function NavigateScreen() {
 
       subscription = await Location.watchPositionAsync(
         mode === 'navigating'
-          ? { accuracy: Location.Accuracy.High, distanceInterval: 4 }
+          ? {
+              // Time-based, not distance-based: a distance threshold starves
+              // the smoother of updates whenever the walker slows down, and
+              // the dot stalls exactly when it is being watched most closely.
+              accuracy: Location.Accuracy.BestForNavigation,
+              timeInterval: 1000,
+              distanceInterval: 0,
+            }
           : { accuracy: Location.Accuracy.Balanced, distanceInterval: 15 },
         setPosition,
       )
@@ -254,7 +262,15 @@ export default function NavigateScreen() {
             />
           )}
 
-          <Mapbox.UserLocation visible androidRenderMode="normal" showsUserHeadingIndicator />
+          {/* Raw GPS while browsing; a snapped, gliding puck while walking. */}
+          {navigating ? (
+            <SmoothPuck
+              position={position?.coords ?? null}
+              routeLine={route?.coordinates ?? []}
+            />
+          ) : (
+            <Mapbox.UserLocation visible androidRenderMode="normal" showsUserHeadingIndicator />
+          )}
 
           {route && route.coordinates.length > 1 && (
             <Mapbox.ShapeSource id="route" shape={routeGeoJson}>
