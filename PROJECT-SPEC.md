@@ -185,8 +185,8 @@ Both applications use the same visual identity. Colours reflect DSVV — deep in
 --clay:        #B23B2E   (temple markers)
 --sky:         #1A5FA8   (administrative markers)
 --leaf:        #3E8E4E   (sports markers)
---paper:       #F4F3EF   (page background)
---line:        #E4E2DC   (borders)
+--paper:       #F5F4F9   (page background — cool off-white, tinted towards indigo)
+--line:        #E6E4EF   (borders)
 --ink:         #171432   (primary text)
 --muted:       #78748C   (secondary text)
 ```

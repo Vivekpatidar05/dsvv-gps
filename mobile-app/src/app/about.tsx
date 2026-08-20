@@ -1,6 +1,5 @@
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Stack, useRouter } from 'expo-router'
 import {
   ChevronRight,
   CloudDownload,
@@ -17,7 +16,10 @@ export default function AboutScreen() {
   const router = useRouter()
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <View style={styles.screen}>
+      {/* A pushed screen now rather than a tab: the five tabs belong to things
+          a visitor does on campus, and "about the app" is not one of them. */}
+      <Stack.Screen options={{ title: 'About this app' }} />
       <ScrollView contentContainerStyle={styles.content}>
         <GradientView colors={gradients.brand} style={styles.hero}>
           <View style={styles.logoMark}>
@@ -83,7 +85,7 @@ export default function AboutScreen() {
           <Text style={styles.creditText}>dsvv.ac.in</Text>
         </Pressable>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   )
 }
 

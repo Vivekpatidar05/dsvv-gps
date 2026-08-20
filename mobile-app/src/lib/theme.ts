@@ -23,8 +23,11 @@ export const colors = {
   leaf: '#3E8E4E',
   hostel: '#C97C12',
 
-  paper: '#F4F3EF',
-  line: '#E4E2DC',
+  // A cool off-white tinted towards the indigo, not the warm beige it
+  // started as: beige next to indigo reads as newsprint, and it dulled the
+  // saffron accents it was meant to support.
+  paper: '#F5F4F9',
+  line: '#E6E4EF',
   ink: '#171432',
   muted: '#78748C',
   white: '#FFFFFF',

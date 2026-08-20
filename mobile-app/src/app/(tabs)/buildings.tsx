@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react'
 import {
-  ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Building2, ChevronRight, Clock, Footprints, Layers } from 'lucide-react-native'
 import * as Location from 'expo-location'
@@ -31,6 +29,8 @@ import type { Place } from '@/lib/places'
 import { FilterChips, Pill } from '@/components/ui/Chips'
 import { SearchField } from '@/components/ui/SearchField'
 import { OfflineNotice } from '@/components/OfflineNotice'
+import { FadeInUp, PressCard } from '@/components/ui/Motion'
+import { ListSkeleton } from '@/components/ui/Shimmer'
 
 type CategoryFilter = 'all' | 'academic' | 'hostel' | 'temple' | 'admin' | 'sports' | 'facility'
 
@@ -54,10 +54,19 @@ const FILTERS: { value: CategoryFilter; label: string }[] = [
 export default function BuildingsScreen() {
   const router = useRouter()
   const { places, loading, error, stale, cachedAt, reload } = usePlaces()
+  // Home's category tiles open this screen already filtered.
+  const params = useLocalSearchParams<{ category?: string }>()
 
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<CategoryFilter>('all')
   const [here, setHere] = useState<Location.LocationObject | null>(null)
+
+  useEffect(() => {
+    const incoming = params.category
+    if (incoming && FILTERS.some((filter) => filter.value === incoming)) {
+      setCategory(incoming as CategoryFilter)
+    }
+  }, [params.category])
 
   useEffect(() => {
     let cancelled = false
@@ -131,9 +140,7 @@ export default function BuildingsScreen() {
         refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}
         keyboardShouldPersistTaps="handled"
       >
-        {loading && buildings.length === 0 && (
-          <ActivityIndicator style={styles.loader} color={colors.indigo} />
-        )}
+        {loading && buildings.length === 0 && <ListSkeleton count={6} />}
 
         {error && !loading && <Text style={styles.error}>{error}</Text>}
 
@@ -153,15 +160,16 @@ export default function BuildingsScreen() {
           </View>
         )}
 
-        {visible.map((place) => (
-          <BuildingRow
-            key={place.id}
-            place={place}
-            metres={here ? distanceMetres(here.coords, place) : null}
-            onPress={() =>
-              router.push({ pathname: '/building/[slug]', params: { slug: place.slug! } })
-            }
-          />
+        {visible.map((place, index) => (
+          <FadeInUp key={place.id} index={index}>
+            <BuildingRow
+              place={place}
+              metres={here ? distanceMetres(here.coords, place) : null}
+              onPress={() =>
+                router.push({ pathname: '/building/[slug]', params: { slug: place.slug! } })
+              }
+            />
+          </FadeInUp>
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -180,7 +188,7 @@ function BuildingRow({
   const tone = markerColorFor(place.category ?? '')
 
   return (
-    <Pressable style={styles.row} onPress={onPress}>
+    <PressCard style={styles.row} onPress={onPress}>
       <GradientTile colors={gradientFor(place.category)} size={56} radius={16}>
         <Text style={styles.glyph}>{glyphFor(place.category)}</Text>
       </GradientTile>
@@ -207,7 +215,7 @@ function BuildingRow({
       </View>
 
       <ChevronRight size={20} color={colors.muted} />
-    </Pressable>
+    </PressCard>
   )
 }
 
@@ -248,7 +256,6 @@ const styles = StyleSheet.create({
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   distance: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   distanceText: { fontFamily: fonts.body, fontSize: 11, color: colors.muted },
-  loader: { marginTop: spacing.xxl },
   error: {
     fontFamily: fonts.body,
     fontSize: 13,

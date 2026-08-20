@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -39,6 +38,8 @@ import {
 import { GradientView } from '@/components/ui/Gradient'
 import type { TouristSpot } from '@/types/database'
 import { FilterChips, Pill } from '@/components/ui/Chips'
+import { FadeInUp, PressCard } from '@/components/ui/Motion'
+import { ListSkeleton } from '@/components/ui/Shimmer'
 
 export default function TouristModeScreen() {
   const router = useRouter()
@@ -104,9 +105,7 @@ export default function TouristModeScreen() {
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}
       >
-        {loading && spots.length === 0 && (
-          <ActivityIndicator style={styles.loader} color={colors.indigo} />
-        )}
+        {loading && spots.length === 0 && <ListSkeleton count={5} />}
 
         {error && (
           <Pressable style={styles.error} onPress={reload}>
@@ -127,15 +126,16 @@ export default function TouristModeScreen() {
           </View>
         )}
 
-        {visible.map((spot) => (
-          <SpotCard
-            key={spot.id}
-            spot={spot}
-            metres={here ? distanceMetres(here.coords, spot) : null}
-            onPress={() =>
-              router.push({ pathname: '/spot/[slug]', params: { slug: spot.slug } })
-            }
-          />
+        {visible.map((spot, index) => (
+          <FadeInUp key={spot.id} index={index}>
+            <SpotCard
+              spot={spot}
+              metres={here ? distanceMetres(here.coords, spot) : null}
+              onPress={() =>
+                router.push({ pathname: '/spot/[slug]', params: { slug: spot.slug } })
+              }
+            />
+          </FadeInUp>
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -152,7 +152,7 @@ function SpotCard({
   onPress: () => void
 }) {
   return (
-    <Pressable style={styles.card} onPress={onPress}>
+    <PressCard style={styles.card} onPress={onPress}>
       <GradientView colors={gradientFor(spot.category)} style={styles.thumb}>
         {spot.cover_photo ? (
           <Image source={{ uri: spot.cover_photo }} style={styles.cover} contentFit="cover" />
@@ -193,7 +193,7 @@ function SpotCard({
       </View>
 
       <ChevronRight size={20} color={colors.muted} />
-    </Pressable>
+    </PressCard>
   )
 }
 
@@ -269,7 +269,6 @@ const styles = StyleSheet.create({
     maxWidth: 140,
   },
   badgeText: { fontFamily: fonts.body, fontSize: 10, color: colors.muted },
-  loader: { marginTop: spacing.xxl },
   error: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from 'react'
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Animated, Easing, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -112,7 +112,7 @@ export default function ScanScreen() {
         {/* Framing guide. Purely visual — the scanner reads the whole frame,
             but people aim better when given a target. */}
         <View style={styles.overlay} pointerEvents="none">
-          <View style={styles.frame} />
+          <ScanFrame />
         </View>
 
         <SafeAreaView style={styles.bottom} edges={['bottom']}>
@@ -153,6 +153,69 @@ export default function ScanScreen() {
   )
 }
 
+const FRAME = 240
+
+/**
+ * Corner brackets with a saffron line sweeping between them.
+ *
+ * A static square reads as decoration and people hold the phone still waiting
+ * for something to happen. A line that keeps moving says the camera is looking,
+ * which is the whole message this screen needs to deliver.
+ */
+function ScanFrame() {
+  const travel = useRef(new Animated.Value(0)).current
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(travel, {
+          toValue: 1,
+          duration: 1900,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(travel, {
+          toValue: 0,
+          duration: 1900,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ]),
+    )
+    loop.start()
+    return () => loop.stop()
+  }, [travel])
+
+  return (
+    <View style={styles.frame}>
+      <View style={[styles.corner, styles.cornerTopLeft]} />
+      <View style={[styles.corner, styles.cornerTopRight]} />
+      <View style={[styles.corner, styles.cornerBottomLeft]} />
+      <View style={[styles.corner, styles.cornerBottomRight]} />
+
+      <Animated.View
+        style={[
+          styles.sweep,
+          {
+            opacity: travel.interpolate({
+              inputRange: [0, 0.1, 0.9, 1],
+              outputRange: [0.2, 1, 1, 0.2],
+            }),
+            transform: [
+              {
+                translateY: travel.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [8, FRAME - 11],
+                }),
+              },
+            ],
+          },
+        ]}
+      />
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   black: {
     flex: 1,
@@ -185,13 +248,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  frame: {
-    width: 240,
-    height: 240,
-    borderRadius: radius.xl,
-    borderWidth: 3,
+  frame: { width: FRAME, height: FRAME },
+  corner: {
+    position: 'absolute',
+    width: 40,
+    height: 40,
     borderColor: colors.saffron,
-    backgroundColor: 'transparent',
+    borderWidth: 4,
+  },
+  cornerTopLeft: { top: 0, left: 0, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: radius.xl },
+  cornerTopRight: { top: 0, right: 0, borderLeftWidth: 0, borderBottomWidth: 0, borderTopRightRadius: radius.xl },
+  cornerBottomLeft: { bottom: 0, left: 0, borderRightWidth: 0, borderTopWidth: 0, borderBottomLeftRadius: radius.xl },
+  cornerBottomRight: { bottom: 0, right: 0, borderLeftWidth: 0, borderTopWidth: 0, borderBottomRightRadius: radius.xl },
+  sweep: {
+    position: 'absolute',
+    left: 6,
+    right: 6,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.saffron,
+    shadowColor: colors.saffron,
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
   },
   bottom: {
     position: 'absolute',

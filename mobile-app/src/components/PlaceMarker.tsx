@@ -4,6 +4,7 @@ import { Building2, Camera, Landmark } from 'lucide-react-native'
 import Mapbox from '@/lib/mapbox'
 import { colors, gradientFor, gradients, shadow } from '@/lib/theme'
 import { GradientView } from '@/components/ui/Gradient'
+import { Pulse } from '@/components/ui/Motion'
 import type { Place } from '@/lib/places'
 
 const ICONS = {
@@ -48,6 +49,12 @@ export const PlaceMarker = memo(function PlaceMarker({
         accessibilityRole="button"
         accessibilityLabel={place.name}
       >
+        {/* A ring that breathes outwards, so the chosen pin is findable
+            again after the map has moved. */}
+        <Pulse active={selected} style={styles.pulse}>
+          <View style={[styles.pulseRing, { backgroundColor: place.color }]} />
+        </Pulse>
+
         <GradientView
           colors={
             place.kind === 'building'
@@ -74,6 +81,16 @@ export const PlaceMarker = memo(function PlaceMarker({
 })
 
 const styles = StyleSheet.create({
+  pulse: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulseRing: { width: '100%', height: '100%', borderRadius: 999 },
   pin: {
     alignItems: 'center',
     justifyContent: 'center',
