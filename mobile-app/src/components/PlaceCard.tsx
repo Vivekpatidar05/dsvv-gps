@@ -1,4 +1,3 @@
-import { Image } from 'expo-image'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { ArrowRight, Clock, X } from 'lucide-react-native'
@@ -14,6 +13,7 @@ import {
   touristSpotColor,
 } from '@/lib/theme'
 import { Pill } from '@/components/ui/Chips'
+import { CoverImage } from '@/components/ui/CoverImage'
 import { formatDistance } from '@/lib/geo'
 import type { Place } from '@/lib/places'
 
@@ -67,7 +67,7 @@ export function PlaceCard({
 
       <View style={[styles.banner, { backgroundColor: tintFor(place.category) }]}>
         {place.coverPhoto ? (
-          <Image source={{ uri: place.coverPhoto }} style={styles.cover} contentFit="cover" />
+          <CoverImage uri={place.coverPhoto} />
         ) : (
           <Text style={styles.glyph}>{glyphFor(place.category)}</Text>
         )}
@@ -145,7 +145,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  cover: { width: '100%', height: '100%' },
   glyph: { fontSize: 40 },
   name: {
     fontFamily: fonts.heading,

@@ -15,6 +15,7 @@ import { ImageOff, X } from 'lucide-react-native'
 import { toThumbnailUrl } from '@/lib/details'
 import { colors, fonts, radius, spacing } from '@/lib/theme'
 import { IconButton } from '@/components/ui/Button'
+import { CoverImage } from '@/components/ui/CoverImage'
 
 const { width, height } = Dimensions.get('window')
 
@@ -53,14 +54,11 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
             }}
             style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
           >
-            <Image
-              source={{ uri: toThumbnailUrl(url) }}
-              style={styles.thumb}
-              contentFit="cover"
-              transition={180}
-              // Older uploads have no thumbnail; fall back to the full image
-              // rather than showing a hole in the grid.
-              onError={() => undefined}
+            {/* Older uploads have no thumbnail; CoverImage falls back to
+                the full image rather than leaving a hole in the grid. */}
+            <CoverImage
+              uri={toThumbnailUrl(url)}
+              fallbackUri={url}
               recyclingKey={url}
             />
           </Pressable>
@@ -125,7 +123,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.line,
   },
   pressed: { opacity: 0.85 },
-  thumb: { width: '100%', height: '100%' },
   empty: { alignItems: 'center', paddingVertical: spacing.xxl },
   emptyIcon: {
     width: 48,

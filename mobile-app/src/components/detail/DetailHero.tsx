@@ -1,5 +1,4 @@
 import { StyleSheet, Text, View } from 'react-native'
-import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ArrowLeft } from 'lucide-react-native'
@@ -14,6 +13,7 @@ import {
 } from '@/lib/theme'
 import { IconButton } from '@/components/ui/Button'
 import { GradientView } from '@/components/ui/Gradient'
+import { CoverImage } from '@/components/ui/CoverImage'
 
 /**
  * The header at the top of a detail screen.
@@ -49,7 +49,7 @@ export function DetailHero({
       <GradientView colors={gradient} style={styles.banner}>
         {coverPhoto ? (
           <>
-            <Image source={{ uri: coverPhoto }} style={styles.cover} contentFit="cover" />
+            <CoverImage uri={coverPhoto} />
             <GradientView
               colors={['rgba(23,20,50,0)', 'rgba(23,20,50,0.55)']}
               direction="vertical"
@@ -84,7 +84,6 @@ export function DetailHero({
 
 const styles = StyleSheet.create({
   banner: { height: 250, overflow: 'hidden' },
-  cover: { width: '100%', height: '100%' },
   scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 120 },
   glyphWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   glyph: { fontSize: 84 },

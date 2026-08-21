@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import {
   ACCEPTED_IMAGE_TYPES,
+  MIN_LONG_EDGE,
   toThumbnailUrl,
   uploadImage,
   type MediaFolder,
@@ -66,16 +67,22 @@ export function PhotoUploader({
     // campus wifi would otherwise open twenty simultaneous uploads and stall
     // them all.
     const uploaded: string[] = []
+    const warnings: string[] = []
     for (const file of files) {
       try {
         const result = await uploadImage(file, folder, recordId)
         uploaded.push(result.url)
+        if (result.warning) warnings.push(result.warning)
       } catch (caught) {
         show(caught instanceof Error ? caught.message : `Could not upload ${file.name}.`, 'error')
       } finally {
         setUploading((count) => count - 1)
       }
     }
+
+    // Shown one at a time and after the success message, so a batch where every
+    // picture is small does not bury the fact that they did upload.
+    for (const warning of warnings) show(warning, 'info')
 
     if (uploaded.length === 0) return
 
@@ -126,8 +133,9 @@ export function PhotoUploader({
         </span>
         <p className="mt-3 text-sm font-medium">Drag photos here</p>
         <p className="mt-1 text-xs text-muted">
-          JPG, PNG, WebP or AVIF. Resized and compressed automatically — drop the originals
-          straight off the camera.
+          JPG, PNG, WebP or AVIF, at least {MIN_LONG_EDGE} pixels on the longest side.
+          Resized and compressed automatically — drop the originals straight off the
+          camera rather than a copy saved from a web page.
         </p>
 
         <label

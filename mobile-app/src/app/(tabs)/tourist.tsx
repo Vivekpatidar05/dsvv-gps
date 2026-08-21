@@ -7,7 +7,6 @@ import {
   Text,
   View,
 } from 'react-native'
-import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
@@ -24,6 +23,7 @@ import {
 import { useTouristSpots } from '@/hooks/useTouristSpots'
 import { touristCategoryLabel } from '@/lib/tourist'
 import { distanceMetres, formatDistance } from '@/lib/geo'
+import { toThumbnailUrl } from '@/lib/details'
 import {
   colors,
   fonts,
@@ -36,6 +36,7 @@ import {
   touristSpotColor,
 } from '@/lib/theme'
 import { GradientView } from '@/components/ui/Gradient'
+import { CoverImage } from '@/components/ui/CoverImage'
 import type { TouristSpot } from '@/types/database'
 import { FilterChips, Pill } from '@/components/ui/Chips'
 import { FadeInUp, PressCard } from '@/components/ui/Motion'
@@ -155,7 +156,7 @@ function SpotCard({
     <PressCard style={styles.card} onPress={onPress}>
       <GradientView colors={gradientFor(spot.category)} style={styles.thumb}>
         {spot.cover_photo ? (
-          <Image source={{ uri: spot.cover_photo }} style={styles.cover} contentFit="cover" />
+          <CoverImage uri={toThumbnailUrl(spot.cover_photo)} fallbackUri={spot.cover_photo} />
         ) : (
           <Text style={styles.glyph}>{glyphFor(spot.category)}</Text>
         )}
@@ -245,7 +246,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  cover: { width: '100%', height: '100%' },
   glyph: { fontSize: 30 },
   cardBody: { flex: 1 },
   name: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },

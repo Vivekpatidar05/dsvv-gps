@@ -68,6 +68,20 @@ export const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'i
 /** Rejected before any work happens, so a 40 MB RAW file fails fast. */
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024 // 25 MB
 
+/**
+ * Smallest picture worth publishing, measured on the longest edge.
+ *
+ * Compression never upscales, so whatever is dropped here is the best the app
+ * will ever have. A picture saved from an image search is typically 250-350 px
+ * wide, and stretched across a phone's detail header that is a blurred smear —
+ * which is exactly what happened to the first set of campus photographs. This
+ * is the floor that stops it silently happening again.
+ */
+export const MIN_LONG_EDGE = 900
+
+/** Below this it is publishable but noticeably soft on a large phone. */
+export const GOOD_LONG_EDGE = 1400
+
 // -----------------------------------------------------------------------------
 // Compression
 // -----------------------------------------------------------------------------
@@ -79,10 +93,17 @@ export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024 // 25 MB
  * photos taken in portrait on a phone come out sideways — canvas ignores EXIF
  * by default and this is the classic bug it causes.
  */
+export interface CompressedImage {
+  blob: Blob
+  /** Pixel size of the chosen file, before any resizing. */
+  sourceWidth: number
+  sourceHeight: number
+}
+
 export async function compressImage(
   file: File,
   options: CompressOptions = IMAGE_PRESETS.photo,
-): Promise<Blob> {
+): Promise<CompressedImage> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
 
   try {
@@ -107,7 +128,7 @@ export async function compressImage(
     )
     if (!blob) throw new Error(`The browser could not encode this image as ${format}.`)
 
-    return blob
+    return { blob, sourceWidth: bitmap.width, sourceHeight: bitmap.height }
   } finally {
     bitmap.close()
   }
@@ -178,6 +199,8 @@ export interface UploadedImage {
   thumbnailUrl: string
   /** Bytes actually stored, both versions combined. Useful for a quota readout. */
   bytes: number
+  /** Set when the picture is usable but smaller than it ought to be. */
+  warning?: string
 }
 
 function assertUploadable(file: File): void {
@@ -221,22 +244,38 @@ export async function uploadImage(
 ): Promise<UploadedImage> {
   assertUploadable(file)
 
-  const [full, thumb] = await Promise.all([
-    compressImage(file, preset),
-    compressImage(file, IMAGE_PRESETS.thumbnail),
-  ])
+  // The full-size pass first, so a picture too small to publish is rejected
+  // before a second encode is spent on it.
+  const full = await compressImage(file, preset)
+  const longEdge = Math.max(full.sourceWidth, full.sourceHeight)
+
+  if (longEdge < MIN_LONG_EDGE) {
+    throw new Error(
+      `“${file.name}” is only ${full.sourceWidth}x${full.sourceHeight} pixels. ` +
+        `Photos need at least ${MIN_LONG_EDGE} pixels on the longest side, or they ` +
+        `look blurred in the app. Use the original photograph rather than a copy ` +
+        `saved from a web page.`,
+    )
+  }
+
+  const thumb = await compressImage(file, IMAGE_PRESETS.thumbnail)
 
   // One name for both sizes, so toThumbnailUrl() can derive the small one.
   const name = crypto.randomUUID()
   const fullPath = buildObjectPath(folder, recordId, name)
   const thumbPath = buildObjectPath(folder, recordId, `${THUMBNAIL_PREFIX}${name}`)
 
-  await Promise.all([putObject(fullPath, full), putObject(thumbPath, thumb)])
+  await Promise.all([putObject(fullPath, full.blob), putObject(thumbPath, thumb.blob)])
 
   return {
     url: getPublicUrl(fullPath),
     thumbnailUrl: getPublicUrl(thumbPath),
-    bytes: full.size + thumb.size,
+    bytes: full.blob.size + thumb.blob.size,
+    warning:
+      longEdge < GOOD_LONG_EDGE
+        ? `“${file.name}” is ${full.sourceWidth}x${full.sourceHeight} — it will look ` +
+          `soft on a large phone. A sharper copy would be worth replacing it with.`
+        : undefined,
   }
 }
 
@@ -249,7 +288,7 @@ export async function uploadPanorama(
   assertUploadable(file)
 
   const { format } = IMAGE_PRESETS.panorama
-  const blob = await compressImage(file, IMAGE_PRESETS.panorama)
+  const { blob } = await compressImage(file, IMAGE_PRESETS.panorama)
   const path = buildObjectPath(folder, recordId, `panorama_${crypto.randomUUID()}`, format)
   await putObject(path, blob, format)
 

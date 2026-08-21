@@ -16,6 +16,7 @@ import {
 } from 'lucide-react-native'
 import { usePlaces } from '@/hooks/usePlaces'
 import { distanceMetres, formatDistance } from '@/lib/geo'
+import { toThumbnailUrl } from '@/lib/details'
 import {
   colors,
   fonts,
@@ -28,6 +29,7 @@ import {
   type Gradient,
 } from '@/lib/theme'
 import { GradientTile, GradientView } from '@/components/ui/Gradient'
+import { CoverImage } from '@/components/ui/CoverImage'
 import { FadeInUp, PressCard, Pulse } from '@/components/ui/Motion'
 import { Shimmer } from '@/components/ui/Shimmer'
 import type { Place } from '@/lib/places'
@@ -399,7 +401,15 @@ function NearCard({
           colors={place.kind === 'spot' ? gradients.saffron : gradientFor(place.category)}
           style={styles.nearThumb}
         >
-          <Text style={styles.nearGlyph}>{glyphFor(place.category)}</Text>
+          {place.coverPhoto ? (
+            <CoverImage
+              uri={toThumbnailUrl(place.coverPhoto)}
+              fallbackUri={place.coverPhoto}
+              recyclingKey={place.id}
+            />
+          ) : (
+            <Text style={styles.nearGlyph}>{glyphFor(place.category)}</Text>
+          )}
         </GradientView>
 
         <Text style={styles.nearName} numberOfLines={2}>

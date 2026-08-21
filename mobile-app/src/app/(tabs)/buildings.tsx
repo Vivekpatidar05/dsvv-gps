@@ -13,6 +13,7 @@ import * as Location from 'expo-location'
 import { useEffect } from 'react'
 import { usePlaces } from '@/hooks/usePlaces'
 import { distanceMetres, formatDistance } from '@/lib/geo'
+import { toThumbnailUrl } from '@/lib/details'
 import {
   colors,
   fonts,
@@ -25,6 +26,7 @@ import {
   spacing,
 } from '@/lib/theme'
 import { GradientTile, GradientView } from '@/components/ui/Gradient'
+import { CoverImage } from '@/components/ui/CoverImage'
 import type { Place } from '@/lib/places'
 import { FilterChips, Pill } from '@/components/ui/Chips'
 import { SearchField } from '@/components/ui/SearchField'
@@ -189,8 +191,20 @@ function BuildingRow({
 
   return (
     <PressCard style={styles.row} onPress={onPress}>
+      {/* The building's own photograph where there is one. A row of
+          identical category emoji tells a visitor nothing they cannot get
+          from the category pill below; a photograph is how someone
+          recognises the place they walked past this morning. */}
       <GradientTile colors={gradientFor(place.category)} size={56} radius={16}>
-        <Text style={styles.glyph}>{glyphFor(place.category)}</Text>
+        {place.coverPhoto ? (
+          <CoverImage
+            uri={toThumbnailUrl(place.coverPhoto)}
+            fallbackUri={place.coverPhoto}
+            recyclingKey={place.id}
+          />
+        ) : (
+          <Text style={styles.glyph}>{glyphFor(place.category)}</Text>
+        )}
       </GradientTile>
 
       <View style={styles.rowBody}>
