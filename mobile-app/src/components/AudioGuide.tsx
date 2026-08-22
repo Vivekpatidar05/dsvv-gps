@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { Info, Pause, Play, Volume2 } from 'lucide-react-native'
 import type { AudioGuide as AudioGuideState } from '@/hooks/useAudioGuide'
-import { colors, fonts, gradients, radius, shadow, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientView } from '@/components/ui/Gradient'
 
 /** Compact codes for the language chips, as in the design. */
@@ -15,6 +17,8 @@ const SHORT: Record<string, string> = { en: 'EN', hi: 'हिं', sa: 'सं' 
  * being tested.
  */
 export function AudioGuide({ guide }: { guide: AudioGuideState }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   if (!guide.active) return null
 
   return (
@@ -27,13 +31,13 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
           style={({ pressed }) => [pressed && styles.pressed]}
         >
           <GradientView
-            colors={guide.speaking ? gradients.clay : gradients.brand}
+            colors={guide.speaking ? t.gradients.clay : t.gradients.brand}
             style={styles.play}
           >
             {guide.speaking ? (
-              <Pause size={22} color={colors.white} fill={colors.white} />
+              <Pause size={22} color={t.colors.onBrand} fill={t.colors.onBrand} />
             ) : (
-              <Play size={22} color={colors.white} fill={colors.white} />
+              <Play size={22} color={t.colors.onBrand} fill={t.colors.onBrand} />
             )}
           </GradientView>
         </Pressable>
@@ -43,7 +47,7 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
             {guide.speaking ? 'Playing audio guide' : 'Play Audio Guide'}
           </Text>
           <View style={styles.sub}>
-            <Volume2 size={12} color={colors.muted} />
+            <Volume2 size={12} color={t.colors.textMuted} />
             <Text style={styles.subText}>
               {guide.speaking ? `In ${guide.active.label}` : 'Listen while you walk'}
             </Text>
@@ -79,7 +83,7 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
 
       {!guide.voiceAvailable && (
         <View style={styles.notice}>
-          <Info size={13} color={colors.saffron} />
+          <Info size={13} color={t.colors.accent} />
           <Text style={styles.noticeText}>
             No {guide.active.label} voice on this phone, so it will read in another accent.
             Add one under Settings → Languages → Text-to-speech.
@@ -92,21 +96,21 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
         <Switch
           value={guide.autoPlay}
           onValueChange={guide.setAutoPlay}
-          trackColor={{ true: colors.indigo, false: colors.line }}
-          thumbColor={colors.white}
+          trackColor={{ true: t.colors.brandDeep, false: t.colors.border }}
+          thumbColor={t.colors.onBrand}
         />
       </View>
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     padding: spacing.md,
     marginTop: spacing.lg,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   main: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   play: {
@@ -116,30 +120,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   text: { flex: 1 },
-  title: { fontFamily: fonts.heading, fontSize: 15, color: colors.ink },
+  title: { fontFamily: fonts.heading, fontSize: 15, color: t.colors.text },
   sub: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  subText: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+  subText: { fontFamily: fonts.body, fontSize: 12, color: t.colors.textMuted },
   langs: { flexDirection: 'row', gap: 4 },
   lang: {
     minWidth: 36,
     height: 30,
     paddingHorizontal: 8,
     borderRadius: radius.sm,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  langActive: { backgroundColor: colors.saffron, ...shadow.soft },
-  langText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
-  langTextActive: { color: colors.white },
+  langActive: { backgroundColor: t.colors.accent, ...t.shadow.soft },
+  langText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.textMuted },
+  langTextActive: { color: t.colors.onBrand },
   notice: {
     flexDirection: 'row',
     gap: spacing.sm,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     borderRadius: radius.md,
     padding: spacing.md,
     marginTop: spacing.md,
@@ -149,7 +153,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 11,
     lineHeight: 16,
-    color: colors.ink,
+    color: t.colors.text,
   },
   autoRow: {
     flexDirection: 'row',
@@ -158,7 +162,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     paddingTop: spacing.md,
     borderTopWidth: 1,
-    borderTopColor: colors.line,
+    borderTopColor: t.colors.border,
   },
-  autoLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.ink },
+  autoLabel: { fontFamily: fonts.body, fontSize: 13, color: t.colors.text },
 })

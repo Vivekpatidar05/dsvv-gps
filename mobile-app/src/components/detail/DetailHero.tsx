@@ -2,15 +2,9 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ArrowLeft } from 'lucide-react-native'
-import {
-  colors,
-  fonts,
-  glyphFor,
-  gradientFor,
-  radius,
-  shadow,
-  spacing,
-} from '@/lib/theme'
+import { fonts, glyphFor, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { IconButton } from '@/components/ui/Button'
 import { GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
@@ -41,8 +35,10 @@ export function DetailHero({
   coverPhoto: string | null
   meta?: string | null
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const router = useRouter()
-  const gradient = gradientFor(category)
+  const gradient = t.categoryGradient(category)
 
   return (
     <View>
@@ -64,7 +60,7 @@ export function DetailHero({
 
         <SafeAreaView style={styles.backWrap} edges={['top']}>
           <IconButton onPress={() => router.back()} tone="blur" label="Go back">
-            <ArrowLeft size={20} color={colors.ink} />
+            <ArrowLeft size={20} color={t.colors.text} />
           </IconButton>
         </SafeAreaView>
       </GradientView>
@@ -82,14 +78,14 @@ export function DetailHero({
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   banner: { height: 250, overflow: 'hidden' },
   scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 120 },
   glyphWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   glyph: { fontSize: 84 },
   backWrap: { position: 'absolute', top: 0, left: spacing.lg },
   card: {
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     marginTop: -26,
@@ -104,7 +100,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     height: 26,
-    ...shadow.soft,
+    ...t.shadow.soft,
     shadowOpacity: 0,
     elevation: 0,
   },
@@ -114,8 +110,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: 28,
     lineHeight: 34,
-    color: colors.ink,
+    color: t.colors.text,
     marginTop: spacing.sm,
   },
-  meta: { fontFamily: fonts.body, fontSize: 14, color: colors.muted, marginTop: 4 },
+  meta: { fontFamily: fonts.body, fontSize: 14, color: t.colors.textMuted, marginTop: 4 },
 })

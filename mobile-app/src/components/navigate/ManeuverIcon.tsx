@@ -7,7 +7,9 @@ import {
   RotateCcw,
   Undo2,
 } from 'lucide-react-native'
-import { colors, radius } from '@/lib/theme'
+import { radius } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 /**
  * Turns Mapbox's maneuver type and modifier into an arrow.
@@ -20,13 +22,17 @@ export function ManeuverIcon({
   type,
   modifier,
   size = 26,
-  color = colors.white,
+  color: colorProp,
 }: {
   type: string
   modifier: string
   size?: number
   color?: string
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
+  const color = colorProp ?? t.colors.onBrand
+
   if (type === 'arrive') return <Flag size={size} color={color} />
   if (type === 'depart') return <ArrowUp size={size} color={color} />
 
@@ -39,6 +45,7 @@ export function ManeuverIcon({
 }
 
 export function ManeuverBadge({ type, modifier }: { type: string; modifier: string }) {
+  const styles = useThemedStyles(makeStyles)
   return (
     <View style={styles.badge}>
       <ManeuverIcon type={type} modifier={modifier} />
@@ -46,7 +53,7 @@ export function ManeuverBadge({ type, modifier }: { type: string; modifier: stri
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   badge: {
     width: 52,
     height: 52,

@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import type { LucideIcon } from 'lucide-react-native'
 import { TriangleAlert } from 'lucide-react-native'
-import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 /** Full-screen loading, error and not-found states for a detail screen. */
 export function DetailState({
@@ -14,10 +16,12 @@ export function DetailState({
   error: string | null
   notFound: boolean
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color={colors.indigo} />
+        <ActivityIndicator color={t.colors.brand} />
       </View>
     )
   }
@@ -25,7 +29,7 @@ export function DetailState({
   return (
     <View style={styles.centered}>
       <View style={styles.warnIcon}>
-        <TriangleAlert size={24} color={colors.saffron} />
+        <TriangleAlert size={24} color={t.colors.accent} />
       </View>
       <Text style={styles.title}>{notFound ? 'Not found' : 'Could not load this place'}</Text>
       <Text style={styles.body}>
@@ -52,12 +56,14 @@ export function Fact({
   label: string
   value: string | null | undefined
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   if (!value) return null
 
   return (
     <View style={styles.fact}>
       <View style={styles.factIcon}>
-        <Icon size={15} color={colors.indigo} />
+        <Icon size={15} color={t.colors.brand} />
       </View>
       <Text style={styles.factLabel}>{label}</Text>
       <Text style={styles.factValue}>{value}</Text>
@@ -66,43 +72,45 @@ export function Fact({
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
+  const styles = useThemedStyles(makeStyles)
   return <Text style={styles.sectionTitle}>{children}</Text>
 }
 
 export function Paragraph({ children }: { children: ReactNode }) {
+  const styles = useThemedStyles(makeStyles)
   return <Text style={styles.paragraph}>{children}</Text>
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
   },
   warnIcon: {
     width: 48,
     height: 48,
     borderRadius: radius.lg,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.md,
   },
-  title: { fontFamily: fonts.heading, fontSize: 18, color: colors.ink },
+  title: { fontFamily: fonts.heading, fontSize: 18, color: t.colors.text },
   body: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
-    color: colors.muted,
+    color: t.colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.xs,
   },
   sectionTitle: {
     fontFamily: fonts.heading,
     fontSize: 16,
-    color: colors.ink,
+    color: t.colors.text,
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
   },
@@ -110,7 +118,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 24,
-    color: colors.ink,
+    color: t.colors.text,
   },
   fact: {
     flexDirection: 'row',
@@ -118,22 +126,22 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    borderBottomColor: t.colors.border,
   },
   factIcon: {
     width: 30,
     height: 30,
     borderRadius: radius.sm,
-    backgroundColor: '#241E5C0F',
+    backgroundColor: t.colors.brandSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  factLabel: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
+  factLabel: { fontFamily: fonts.body, fontSize: 14, color: t.colors.textMuted },
   factValue: {
     flex: 1,
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
-    color: colors.ink,
+    color: t.colors.text,
     textAlign: 'right',
   },
 })

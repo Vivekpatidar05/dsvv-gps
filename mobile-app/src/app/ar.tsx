@@ -13,12 +13,16 @@ import {
   formatWalkingTime,
   shortestRotation,
 } from '@/lib/geo'
-import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 /** Close enough that pointing an arrow stops being useful. */
 const ARRIVED_METRES = 20
 
 export default function ArGuideScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const params = useLocalSearchParams<{ lat: string; lng: string; name: string }>()
   const [cameraPermission, requestCameraPermission] = useCameraPermissions()
 
@@ -102,7 +106,7 @@ export default function ArGuideScreen() {
         <Stack.Screen options={{ title: 'Guide me' }} />
         <View style={styles.gate}>
           <View style={styles.gateIcon}>
-            <Compass size={26} color={colors.saffron} />
+            <Compass size={26} color={t.colors.accent} />
           </View>
           <Text style={styles.gateTitle}>Camera access needed</Text>
           <Text style={styles.gateBody}>
@@ -126,11 +130,11 @@ export default function ArGuideScreen() {
         <View style={styles.centre} pointerEvents="none">
           {arrived ? (
             <View style={styles.arrived}>
-              <MapPin size={44} color={colors.white} />
+              <MapPin size={44} color={t.colors.onBrand} />
             </View>
           ) : desired !== null ? (
             <Animated.View style={[styles.arrow, { transform: [{ rotate: spin }] }]}>
-              <Navigation2 size={72} color={colors.white} fill={colors.saffron} />
+              <Navigation2 size={72} color={t.colors.onBrand} fill={t.colors.accent} />
             </Animated.View>
           ) : null}
         </View>
@@ -138,7 +142,7 @@ export default function ArGuideScreen() {
         <SafeAreaView style={styles.bottom} edges={['bottom']} pointerEvents="box-none">
           {locationDenied ? (
             <Panel tone="error">
-              <TriangleAlert size={16} color={colors.white} />
+              <TriangleAlert size={16} color={t.colors.onBrand} />
               <Text style={styles.panelText}>
                 Location is off, so the arrow cannot point anywhere. Turn it on in Android
                 settings and reopen this screen.
@@ -146,7 +150,7 @@ export default function ArGuideScreen() {
             </Panel>
           ) : position === null || heading === null ? (
             <Panel>
-              <Compass size={16} color={colors.white} />
+              <Compass size={16} color={t.colors.onBrand} />
               <Text style={styles.panelText}>
                 Finding your position — step outside if you are indoors, and move the phone in a
                 figure of eight to settle the compass.
@@ -154,7 +158,7 @@ export default function ArGuideScreen() {
             </Panel>
           ) : arrived ? (
             <Panel tone="success">
-              <MapPin size={16} color={colors.white} />
+              <MapPin size={16} color={t.colors.onBrand} />
               <Text style={styles.panelText}>
                 You have arrived at {params.name}.
               </Text>
@@ -186,13 +190,15 @@ function Panel({
   children: React.ReactNode
   tone?: 'neutral' | 'error' | 'success'
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const background =
-    tone === 'error' ? colors.clay : tone === 'success' ? colors.teal : 'rgba(0,0,0,0.65)'
+    tone === 'error' ? t.colors.danger : tone === 'success' ? t.colors.success : 'rgba(0,0,0,0.65)'
 
   return <View style={[styles.panel, { backgroundColor: background }]}>{children}</View>
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   centre: {
     position: 'absolute',
@@ -215,7 +221,7 @@ const styles = StyleSheet.create({
     width: 104,
     height: 104,
     borderRadius: 52,
-    backgroundColor: colors.teal,
+    backgroundColor: t.colors.success,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -239,7 +245,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 13,
     lineHeight: 18,
-    color: colors.white,
+    color: t.colors.onBrand,
   },
   readout: {
     backgroundColor: 'rgba(0,0,0,0.65)',
@@ -249,7 +255,7 @@ const styles = StyleSheet.create({
   distance: {
     fontFamily: fonts.heading,
     fontSize: 34,
-    color: colors.white,
+    color: t.colors.onBrand,
   },
   subline: {
     fontFamily: fonts.body,
@@ -269,36 +275,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
   },
   gateIcon: {
     width: 56,
     height: 56,
     borderRadius: radius.lg,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   gateTitle: {
     fontFamily: fonts.heading,
     fontSize: 19,
-    color: colors.ink,
+    color: t.colors.text,
     marginTop: spacing.lg,
   },
   gateBody: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 21,
-    color: colors.muted,
+    color: t.colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.sm,
   },
   gateButton: {
-    backgroundColor: colors.indigo,
+    backgroundColor: t.colors.brandDeep,
     borderRadius: radius.md,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
     marginTop: spacing.xl,
   },
-  gateButtonText: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.white },
+  gateButtonText: { fontFamily: fonts.bodyMedium, fontSize: 15, color: t.colors.onBrand },
 })

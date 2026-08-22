@@ -12,7 +12,9 @@ import {
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { colors, fonts, gradients, shadow, spacing, type Gradient } from '@/lib/theme'
+import { fonts, spacing, type GradientName } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientView } from '@/components/ui/Gradient'
 import { Button } from '@/components/ui/Button'
 
@@ -20,22 +22,22 @@ export const ONBOARDING_KEY = 'dsvv-gps.onboarding-seen'
 
 const { width } = Dimensions.get('window')
 
-const CARDS: { glyph: string; tint: Gradient; title: string; body: string }[] = [
+const CARDS: { glyph: string; tint: GradientName; title: string; body: string }[] = [
   {
     glyph: '🗺️',
-    tint: gradients.brand,
+    tint: 'brand',
     title: 'Navigate with ease',
     body: 'Find any building on DSVV’s 93-acre campus in seconds, and get walked there step by step.',
   },
   {
     glyph: '🔊',
-    tint: gradients.saffron,
+    tint: 'saffron',
     title: 'Listen as you walk',
     body: 'Every place has an audio guide in English, Hindi and Sanskrit — it starts by itself when you arrive.',
   },
   {
     glyph: '📷',
-    tint: gradients.teal,
+    tint: 'teal',
     title: 'Scan any signboard',
     body: 'Point your camera at the QR code on a campus sign to open that place instantly.',
   },
@@ -48,6 +50,8 @@ const CARDS: { glyph: string; tint: Gradient; title: string; body: string }[] = 
  * the map, not a tour of the app.
  */
 export default function OnboardingScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const scrollRef = useRef<ScrollView>(null)
   const [index, setIndex] = useState(0)
@@ -86,7 +90,7 @@ export default function OnboardingScreen() {
       >
         {CARDS.map((card) => (
           <View key={card.title} style={styles.page}>
-            <GradientView colors={card.tint} style={styles.art}>
+            <GradientView colors={t.gradients[card.tint]} style={styles.art}>
               <Text style={styles.glyph}>{card.glyph}</Text>
             </GradientView>
             <Text style={styles.title}>{card.title}</Text>
@@ -117,10 +121,10 @@ export default function OnboardingScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
+const makeStyles = (t: Theme) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.colors.surface },
   skip: { alignSelf: 'flex-end', padding: spacing.lg },
-  skipText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.muted },
+  skipText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: t.colors.textMuted },
   page: {
     width,
     alignItems: 'center',
@@ -134,13 +138,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    ...shadow.lift,
+    ...t.shadow.lift,
   },
   glyph: { fontSize: 72 },
   title: {
     fontFamily: fonts.heading,
     fontSize: 27,
-    color: colors.ink,
+    color: t.colors.text,
     textAlign: 'center',
     marginTop: spacing.xxl,
   },
@@ -148,7 +152,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 23,
-    color: colors.muted,
+    color: t.colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.md,
   },
@@ -162,8 +166,8 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.line,
+    backgroundColor: t.colors.border,
   },
-  dotActive: { width: 22, backgroundColor: colors.indigo },
+  dotActive: { width: 22, backgroundColor: t.colors.brandDeep },
   buttonWrap: { marginHorizontal: spacing.xl, marginBottom: spacing.xl },
 })

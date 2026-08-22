@@ -14,7 +14,9 @@ import {
 import { fetchBuildingBySlug, logBuildingView } from '@/lib/details'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { useAudioGuide } from '@/hooks/useAudioGuide'
-import { colors, fonts, markerColorFor, radius, shadow, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import type { Building } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
@@ -45,6 +47,8 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 export default function BuildingDetailScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const router = useRouter()
   const [tab, setTab] = useState<DetailTab>('info')
@@ -82,7 +86,7 @@ export default function BuildingDetailScreen() {
   const opens = formatTime(building.opens_at)
   const closes = formatTime(building.closes_at)
   const hours = opens && closes ? `${opens} – ${closes}` : opens
-  const tone = markerColorFor(building.category)
+  const tone = t.categoryColor(building.category)
 
   return (
     <>
@@ -110,7 +114,7 @@ export default function BuildingDetailScreen() {
             <Button
               label="Navigate"
               variant="primary"
-              icon={<Navigation size={16} color={colors.white} />}
+              icon={<Navigation size={16} color={t.colors.onBrand} />}
               onPress={() =>
                 router.push({
                   pathname: '/navigate',
@@ -126,7 +130,7 @@ export default function BuildingDetailScreen() {
             <Button
               label="Point me"
               variant="secondary"
-              icon={<Compass size={16} color={colors.ink} />}
+              icon={<Compass size={16} color={t.colors.text} />}
               onPress={() =>
                 router.push({
                   pathname: '/ar',
@@ -154,7 +158,7 @@ export default function BuildingDetailScreen() {
             <View>
               {building.is_accessible && (
                 <View style={styles.accessible}>
-                  <Accessibility size={16} color={colors.teal} />
+                  <Accessibility size={16} color={t.colors.success} />
                   <Text style={styles.accessibleText}>Step-free access available</Text>
                 </View>
               )}
@@ -192,15 +196,15 @@ export default function BuildingDetailScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+const makeStyles = (t: Theme) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.colors.bg },
   content: { paddingBottom: spacing.xxl },
   body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   lede: {
     fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 22,
-    color: colors.muted,
+    color: t.colors.textMuted,
     marginBottom: spacing.lg,
   },
   flex: { flex: 1 },
@@ -209,17 +213,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     alignSelf: 'flex-start',
-    backgroundColor: '#0F7A5F1A',
+    backgroundColor: t.colors.successSoft,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     marginTop: spacing.lg,
   },
-  accessibleText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.teal },
+  accessibleText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.success },
   facts: {
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     paddingHorizontal: spacing.lg,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
 })

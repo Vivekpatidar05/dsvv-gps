@@ -1,17 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { ArrowRight, Clock, X } from 'lucide-react-native'
-import {
-  colors,
-  fonts,
-  glyphFor,
-  markerColorFor,
-  radius,
-  shadow,
-  spacing,
-  tintFor,
-  touristSpotColor,
-} from '@/lib/theme'
+import { fonts, glyphFor, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { Pill } from '@/components/ui/Chips'
 import { CoverImage } from '@/components/ui/CoverImage'
 import { formatDistance } from '@/lib/geo'
@@ -34,8 +26,10 @@ export function PlaceCard({
   metres: number | null
   onClose: () => void
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const router = useRouter()
-  const tone = place.kind === 'building' ? markerColorFor(place.category ?? '') : touristSpotColor
+  const tone = place.kind === 'building' ? t.categoryColor(place.category ?? '') : t.spotColor
   const hasDetail = place.slug !== null
 
   function openDetail() {
@@ -62,10 +56,10 @@ export function PlaceCard({
       <View style={styles.grabber} />
 
       <Pressable style={styles.close} onPress={onClose} hitSlop={10} accessibilityLabel="Close">
-        <X size={18} color={colors.muted} />
+        <X size={18} color={t.colors.textMuted} />
       </Pressable>
 
-      <View style={[styles.banner, { backgroundColor: tintFor(place.category) }]}>
+      <View style={[styles.banner, { backgroundColor: t.categoryTint(place.category) }]}>
         {place.coverPhoto ? (
           <CoverImage uri={place.coverPhoto} />
         ) : (
@@ -81,7 +75,7 @@ export function PlaceCard({
         <Pill label={place.category ?? 'Place'} tone={tone} />
         {metres !== null && (
           <View style={styles.meta}>
-            <Clock size={12} color={colors.muted} />
+            <Clock size={12} color={t.colors.textMuted} />
             <Text style={styles.metaText}>{formatDistance(metres)} away</Text>
           </View>
         )}
@@ -101,29 +95,29 @@ export function PlaceCard({
         )}
         <Pressable style={[styles.primary, !hasDetail && styles.primaryWide]} onPress={navigate}>
           <Text style={styles.primaryText}>Navigate</Text>
-          <ArrowRight size={16} color={colors.white} />
+          <ArrowRight size={16} color={t.colors.onBrand} />
         </Pressable>
       </View>
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.lg,
-    ...shadow.lift,
+    ...t.shadow.lift,
   },
   grabber: {
     alignSelf: 'center',
     width: 42,
     height: 5,
     borderRadius: radius.pill,
-    backgroundColor: colors.line,
+    backgroundColor: t.colors.border,
     marginBottom: spacing.md,
   },
   close: {
@@ -134,7 +128,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -149,7 +143,7 @@ const styles = StyleSheet.create({
   name: {
     fontFamily: fonts.heading,
     fontSize: 20,
-    color: colors.ink,
+    color: t.colors.text,
     marginTop: spacing.md,
   },
   metaRow: {
@@ -159,12 +153,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+  metaText: { fontFamily: fonts.body, fontSize: 12, color: t.colors.textMuted },
   desc: {
     fontFamily: fonts.body,
     fontSize: 13,
     lineHeight: 19,
-    color: colors.muted,
+    color: t.colors.textMuted,
     marginTop: spacing.sm,
   },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
@@ -173,11 +167,11 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: radius.md,
     borderWidth: 1.5,
-    borderColor: colors.line,
+    borderColor: t.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink },
+  secondaryText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: t.colors.text },
   primary: {
     flex: 1,
     flexDirection: 'row',
@@ -186,8 +180,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     height: 48,
     borderRadius: radius.md,
-    backgroundColor: colors.indigo,
+    backgroundColor: t.colors.brandDeep,
   },
   primaryWide: { flex: 1 },
-  primaryText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.white },
+  primaryText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: t.colors.onBrand },
 })

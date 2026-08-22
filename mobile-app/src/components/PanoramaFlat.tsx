@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Dimensions, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import { MoveHorizontal, View as View360 } from 'lucide-react-native'
-import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 const VIEWPORT_HEIGHT = 220
 
@@ -18,6 +20,8 @@ const VIEWPORT_HEIGHT = 220
  * from the height rather than being measured.
  */
 export function PanoramaFlat({ url }: { url: string }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const scrollRef = useRef<ScrollView>(null)
   const [viewportWidth, setViewportWidth] = useState(Dimensions.get('window').width)
 
@@ -37,7 +41,7 @@ export function PanoramaFlat({ url }: { url: string }) {
   return (
     <View style={styles.wrapper}>
       <View style={styles.header}>
-        <View360 size={16} color={colors.teal} />
+        <View360 size={16} color={t.colors.success} />
         <Text style={styles.title}>360° view</Text>
       </View>
 
@@ -62,7 +66,7 @@ export function PanoramaFlat({ url }: { url: string }) {
         </ScrollView>
 
         <View style={styles.hint} pointerEvents="none">
-          <MoveHorizontal size={13} color={colors.white} />
+          <MoveHorizontal size={13} color={t.colors.onBrand} />
           <Text style={styles.hintText}>Drag to look around</Text>
         </View>
       </View>
@@ -70,7 +74,7 @@ export function PanoramaFlat({ url }: { url: string }) {
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   wrapper: {
     marginTop: spacing.lg,
   },
@@ -83,13 +87,13 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.heading,
     fontSize: 15,
-    color: colors.ink,
+    color: t.colors.text,
   },
   frame: {
     height: VIEWPORT_HEIGHT,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    backgroundColor: colors.line,
+    backgroundColor: t.colors.border,
   },
   hint: {
     position: 'absolute',
@@ -106,6 +110,6 @@ const styles = StyleSheet.create({
   hintText: {
     fontFamily: fonts.body,
     fontSize: 12,
-    color: colors.white,
+    color: t.colors.onBrand,
   },
 })

@@ -10,7 +10,9 @@ import {
   downloadCampusPack,
   getCampusPack,
 } from '@/lib/offlineMap'
-import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 type MapState =
   | { status: 'checking' }
@@ -26,6 +28,8 @@ function formatBytes(bytes: number): string {
 }
 
 export default function OfflineScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const { places } = usePlaces()
   const [mapState, setMapState] = useState<MapState>({ status: 'checking' })
   const [summary, setSummary] = useState<{ entries: number; bytes: number } | null>(null)
@@ -84,7 +88,7 @@ export default function OfflineScreen() {
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <View style={styles.icon}>
-              <Map size={20} color={colors.indigo} />
+              <Map size={20} color={t.colors.brand} />
             </View>
             <View style={styles.cardText}>
               <Text style={styles.cardTitle}>Campus map</Text>
@@ -97,7 +101,7 @@ export default function OfflineScreen() {
           </View>
 
           {mapState.status === 'checking' && (
-            <ActivityIndicator style={styles.spinner} color={colors.indigo} />
+            <ActivityIndicator style={styles.spinner} color={t.colors.brand} />
           )}
 
           {mapState.status === 'downloading' && (
@@ -113,7 +117,7 @@ export default function OfflineScreen() {
 
           {mapState.status === 'failed' && (
             <View style={styles.failed}>
-              <TriangleAlert size={15} color={colors.clay} />
+              <TriangleAlert size={15} color={t.colors.danger} />
               <Text style={styles.failedText}>{mapState.message}</Text>
             </View>
           )}
@@ -121,11 +125,11 @@ export default function OfflineScreen() {
           {mapState.status === 'ready' ? (
             <View style={styles.readyRow}>
               <View style={styles.readyBadge}>
-                <CircleCheck size={15} color={colors.teal} />
+                <CircleCheck size={15} color={t.colors.success} />
                 <Text style={styles.readyText}>Saved on this phone</Text>
               </View>
               <Pressable onPress={handleDeleteMap} style={styles.linkButton}>
-                <Trash2 size={14} color={colors.clay} />
+                <Trash2 size={14} color={t.colors.danger} />
                 <Text style={styles.linkText}>Remove</Text>
               </Pressable>
             </View>
@@ -135,7 +139,7 @@ export default function OfflineScreen() {
               onPress={handleDownload}
               disabled={!bounds}
             >
-              <Download size={16} color={colors.white} />
+              <Download size={16} color={t.colors.onBrand} />
               <Text style={styles.buttonText}>
                 {bounds ? 'Download campus map' : 'No places to cover yet'}
               </Text>
@@ -146,7 +150,7 @@ export default function OfflineScreen() {
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <View style={styles.icon}>
-              <HardDrive size={20} color={colors.indigo} />
+              <HardDrive size={20} color={t.colors.brand} />
             </View>
             <View style={styles.cardText}>
               <Text style={styles.cardTitle}>Saved information</Text>
@@ -160,7 +164,7 @@ export default function OfflineScreen() {
 
           {summary && summary.entries > 0 && (
             <Pressable onPress={handleClearCache} style={styles.linkButtonWide}>
-              <Trash2 size={14} color={colors.clay} />
+              <Trash2 size={14} color={t.colors.danger} />
               <Text style={styles.linkText}>Clear saved information</Text>
             </Pressable>
           )}
@@ -170,38 +174,38 @@ export default function OfflineScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+const makeStyles = (t: Theme) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.colors.bg },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   lede: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 21,
-    color: colors.muted,
+    color: t.colors.textMuted,
   },
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     padding: spacing.lg,
     marginTop: spacing.lg,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   cardHead: { flexDirection: 'row', gap: spacing.md },
   icon: {
     width: 40,
     height: 40,
     borderRadius: radius.md,
-    backgroundColor: '#241E5C14',
+    backgroundColor: t.colors.brandSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardText: { flex: 1 },
-  cardTitle: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },
+  cardTitle: { fontFamily: fonts.heading, fontSize: 16, color: t.colors.text },
   cardBody: {
     fontFamily: fonts.body,
     fontSize: 13,
     lineHeight: 19,
-    color: colors.muted,
+    color: t.colors.textMuted,
     marginTop: 2,
   },
   spinner: { marginTop: spacing.lg },
@@ -212,23 +216,23 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     height: 46,
     borderRadius: radius.md,
-    backgroundColor: colors.indigo,
+    backgroundColor: t.colors.brandDeep,
     marginTop: spacing.lg,
   },
-  buttonDisabled: { backgroundColor: colors.muted },
-  buttonText: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.white },
+  buttonDisabled: { backgroundColor: t.colors.textMuted },
+  buttonText: { fontFamily: fonts.bodyMedium, fontSize: 15, color: t.colors.onBrand },
   progressWrap: { marginTop: spacing.lg },
   progressTrack: {
     height: 8,
     borderRadius: radius.pill,
-    backgroundColor: colors.line,
+    backgroundColor: t.colors.border,
     overflow: 'hidden',
   },
-  progressBar: { height: 8, backgroundColor: colors.saffron },
+  progressBar: { height: 8, backgroundColor: t.colors.accent },
   progressText: {
     fontFamily: fonts.body,
     fontSize: 12,
-    color: colors.muted,
+    color: t.colors.textMuted,
     marginTop: spacing.sm,
   },
   readyRow: {
@@ -238,7 +242,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   readyBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  readyText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.teal },
+  readyText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.success },
   linkButton: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   linkButtonWide: {
     flexDirection: 'row',
@@ -248,15 +252,15 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  linkText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.clay },
+  linkText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.danger },
   failed: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: '#B23B2E14',
+    backgroundColor: t.colors.dangerSoft,
     borderRadius: radius.md,
     padding: spacing.md,
     marginTop: spacing.lg,
   },
-  failedText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: colors.clay },
+  failedText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: t.colors.danger },
 })

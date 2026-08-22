@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 export type DetailTab = 'info' | 'photos' | 'panorama'
 
@@ -20,6 +22,7 @@ export function DetailTabs({
   photoCount: number
   hasPanorama: boolean
 }) {
+  const styles = useThemedStyles(makeStyles)
   const tabs: { key: DetailTab; label: string }[] = [
     { key: 'info', label: 'Info' },
     ...(photoCount > 0
@@ -54,10 +57,10 @@ export function DetailTabs({
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.md,
     padding: 4,
     gap: 4,
@@ -70,8 +73,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.sm,
   },
-  tabActive: { backgroundColor: colors.indigo },
+  tabActive: { backgroundColor: t.colors.brandDeep },
   pressed: { opacity: 0.8 },
-  label: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted },
-  labelActive: { color: colors.white },
+  label: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.textMuted },
+  labelActive: { color: t.colors.onBrand },
 })

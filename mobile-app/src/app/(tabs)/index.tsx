@@ -17,30 +17,23 @@ import {
 import { usePlaces } from '@/hooks/usePlaces'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import {
-  colors,
-  fonts,
-  glyphFor,
-  gradientFor,
-  gradients,
-  radius,
-  shadow,
-  spacing,
-  type Gradient,
-} from '@/lib/theme'
+import { fonts, glyphFor, radius, spacing, type Gradient } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientTile, GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
 import { FadeInUp, PressCard, Pulse } from '@/components/ui/Motion'
 import { Shimmer } from '@/components/ui/Shimmer'
+import { AppearanceButton } from '@/components/ui/AppearanceToggle'
 import type { Place } from '@/lib/places'
 
-const CATEGORIES: { value: string; label: string; gradient: Gradient }[] = [
-  { value: 'academic', label: 'Academic', gradient: gradients.teal },
-  { value: 'hostel', label: 'Hostels', gradient: gradients.hostel },
-  { value: 'temple', label: 'Temples', gradient: gradients.clay },
-  { value: 'admin', label: 'Admin', gradient: gradients.sky },
-  { value: 'sports', label: 'Sports', gradient: gradients.leaf },
-  { value: 'facility', label: 'Facilities', gradient: gradients.violet },
+const CATEGORIES: { value: string; label: string }[] = [
+  { value: 'academic', label: 'Academic' },
+  { value: 'hostel', label: 'Hostels' },
+  { value: 'temple', label: 'Temples' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'sports', label: 'Sports' },
+  { value: 'facility', label: 'Facilities' },
 ]
 
 /** Morning, afternoon or evening — a small sign the app knows you are here now. */
@@ -61,6 +54,8 @@ function greeting(): string {
  * visitor moves.
  */
 export default function HomeScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const { places, loading } = usePlaces()
   const [here, setHere] = useState<Location.LocationObject | null>(null)
@@ -119,9 +114,12 @@ export default function HomeScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <GradientView colors={gradients.brand} style={styles.hero}>
+        <GradientView colors={t.gradients.brand} style={styles.hero}>
           {/* Two soft discs behind the text. A flat gradient panel reads as a
               coloured rectangle; these give it depth without an image. */}
+          <View
+            style={[styles.blobThree, { backgroundColor: t.gradients.saffron[0] }]}
+          />
           <View style={[styles.blob, styles.blobOne]} />
           <View style={[styles.blob, styles.blobTwo]} />
 
@@ -137,13 +135,17 @@ export default function HomeScreen() {
                 </Text>
               </View>
 
-              <Pressable
-                style={styles.iconButton}
-                onPress={() => router.push('/about')}
-                accessibilityLabel="About this app"
-              >
-                <Info size={18} color={colors.white} />
-              </Pressable>
+              <View style={styles.heroActions}>
+                <AppearanceButton />
+                <Pressable
+                  style={styles.iconButton}
+                  onPress={() => router.push('/about')}
+                  accessibilityRole="button"
+                  accessibilityLabel="About this app"
+                >
+                  <Info size={18} color={t.colors.onBrand} />
+                </Pressable>
+              </View>
             </View>
 
             <Text style={styles.greeting}>{greeting()}</Text>
@@ -169,7 +171,7 @@ export default function HomeScreen() {
             accessibilityRole="search"
             accessibilityLabel="Search the campus"
           >
-            <Search size={18} color={colors.muted} />
+            <Search size={18} color={t.colors.textMuted} />
             <Text style={styles.searchText}>Search any building or temple…</Text>
           </Pressable>
         </View>
@@ -177,29 +179,29 @@ export default function HomeScreen() {
         <FadeInUp index={0}>
           <View style={styles.actions}>
             <Action
-              gradient={gradients.saffron}
-              icon={<MapIcon size={22} color={colors.white} />}
+              gradient={t.gradients.saffron}
+              icon={<MapIcon size={22} color={t.colors.onBrand} />}
               title="Campus map"
               body="Every place, pinned"
               onPress={() => router.push('/map')}
             />
             <Action
-              gradient={gradients.teal}
-              icon={<Landmark size={22} color={colors.white} />}
+              gradient={t.gradients.teal}
+              icon={<Landmark size={22} color={t.colors.onBrand} />}
               title="Tourist trail"
               body="Temples & heritage"
               onPress={() => router.push('/tourist')}
             />
             <Action
-              gradient={gradients.violet}
-              icon={<ScanLine size={22} color={colors.white} />}
+              gradient={t.gradients.violet}
+              icon={<ScanLine size={22} color={t.colors.onBrand} />}
               title="Scan a QR"
               body="Gates & signboards"
               onPress={() => router.push('/scan')}
             />
             <Action
-              gradient={gradients.sky}
-              icon={<CloudDownload size={22} color={colors.white} />}
+              gradient={t.gradients.sky}
+              icon={<CloudDownload size={22} color={t.colors.onBrand} />}
               title="Go offline"
               body="Save the map"
               onPress={() => router.push('/offline')}
@@ -266,7 +268,7 @@ export default function HomeScreen() {
                   })
                 }
               >
-                <GradientView colors={entry.gradient} style={styles.category}>
+                <GradientView colors={t.categoryGradient(entry.value)} style={styles.category}>
                   <Text style={styles.categoryGlyph}>{glyphFor(entry.value)}</Text>
                   <Text style={styles.categoryLabel}>{entry.label}</Text>
                   <Text style={styles.categoryCount}>
@@ -294,9 +296,9 @@ export default function HomeScreen() {
                 })
               }
             >
-              <GradientView colors={gradients.night} style={styles.bannerFill}>
+              <GradientView colors={t.gradients.night} style={styles.bannerFill}>
                 <View style={styles.bannerIcon}>
-                  <Navigation size={18} color={colors.white} />
+                  <Navigation size={18} color={t.colors.onBrand} />
                 </View>
                 <View style={styles.bannerBody}>
                   <Text style={styles.bannerLabel}>Closest to you right now</Text>
@@ -309,7 +311,7 @@ export default function HomeScreen() {
                   </Text>
                 </View>
                 <View style={styles.bannerArrow}>
-                  <ChevronRight size={20} color={colors.white} />
+                  <ChevronRight size={20} color={t.colors.onBrand} />
                 </View>
               </GradientView>
             </PressCard>
@@ -329,6 +331,7 @@ function Stat({
   label: string
   loading?: boolean
 }) {
+  const styles = useThemedStyles(makeStyles)
   return (
     <View style={styles.stat}>
       <Text style={styles.statValue}>{loading ? '—' : value}</Text>
@@ -346,13 +349,15 @@ function SectionHeader({
   action?: string
   onPress?: () => void
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {action && onPress ? (
         <Pressable onPress={onPress} hitSlop={10} style={styles.sectionAction}>
           <Text style={styles.sectionActionText}>{action}</Text>
-          <ChevronRight size={14} color={colors.indigo2} />
+          <ChevronRight size={14} color={t.colors.brand} />
         </Pressable>
       ) : null}
     </View>
@@ -372,6 +377,7 @@ function Action({
   body: string
   onPress: () => void
 }) {
+  const styles = useThemedStyles(makeStyles)
   return (
     <PressCard style={styles.actionCell} onPress={onPress}>
       <View style={styles.action}>
@@ -394,11 +400,13 @@ function NearCard({
   metres: number | null
   onPress: () => void
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   return (
     <PressCard onPress={onPress}>
       <View style={styles.nearCard}>
         <GradientView
-          colors={place.kind === 'spot' ? gradients.saffron : gradientFor(place.category)}
+          colors={place.kind === 'spot' ? t.gradients.saffron : t.categoryGradient(place.category)}
           style={styles.nearThumb}
         >
           {place.coverPhoto ? (
@@ -418,7 +426,7 @@ function NearCard({
 
         {metres !== null ? (
           <View style={styles.nearMeta}>
-            <Footprints size={12} color={colors.muted} />
+            <Footprints size={12} color={t.colors.textMuted} />
             <Text style={styles.nearMetaText}>{formatDistance(metres)}</Text>
           </View>
         ) : (
@@ -433,20 +441,35 @@ function NearCard({
 
 const NEAR_WIDTH = 158
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+const makeStyles = (t: Theme) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.colors.bg },
   content: { paddingBottom: spacing.xxl },
 
   hero: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl + spacing.lg,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
+    paddingBottom: spacing.xxl + spacing.xl,
+    borderBottomLeftRadius: radius.xxl,
+    borderBottomRightRadius: radius.xxl,
     overflow: 'hidden',
   },
+  /**
+   * Three discs behind the text. Two are white and lift the corners; the third
+   * is saffron, and it is the reason the panel reads as a lit surface rather
+   * than a rectangle of violet — a single second hue bent into a gradient is
+   * what separates a hero from a header.
+   */
   blob: { position: 'absolute', borderRadius: 999, backgroundColor: '#FFFFFF' },
-  blobOne: { width: 200, height: 200, top: -70, right: -50, opacity: 0.08 },
-  blobTwo: { width: 130, height: 130, bottom: -40, left: -30, opacity: 0.06 },
+  blobOne: { width: 230, height: 230, top: -84, right: -60, opacity: 0.1 },
+  blobTwo: { width: 150, height: 150, bottom: -50, left: -36, opacity: 0.06 },
+  blobThree: {
+    position: 'absolute',
+    width: 190,
+    height: 190,
+    borderRadius: 999,
+    top: -40,
+    left: -70,
+    opacity: 0.22,
+  },
 
   heroTop: {
     flexDirection: 'row',
@@ -472,6 +495,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: 'rgba(255,255,255,0.82)',
   },
+  heroActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   iconButton: {
     width: 36,
     height: 36,
@@ -482,55 +506,66 @@ const styles = StyleSheet.create({
   },
 
   greeting: {
-    fontFamily: fonts.body,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.72)',
-    marginTop: spacing.lg,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13.5,
+    color: 'rgba(255,255,255,0.74)',
+    marginTop: spacing.xl,
   },
   heroTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 30,
-    lineHeight: 36,
-    color: colors.white,
-    marginTop: 2,
+    fontFamily: fonts.display,
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -1,
+    color: t.colors.onBrand,
+    marginTop: 3,
   },
   heroSub: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: 'rgba(255,255,255,0.72)',
-    marginTop: 3,
+    color: 'rgba(255,255,255,0.68)',
+    marginTop: 5,
   },
 
   stats: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: spacing.xl,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.13)',
     borderRadius: radius.lg,
-    paddingVertical: spacing.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.18)',
+    paddingVertical: spacing.md + 2,
   },
   stat: { flex: 1, alignItems: 'center' },
-  statDivider: { width: 1, height: 26, backgroundColor: 'rgba(255,255,255,0.18)' },
-  statValue: { fontFamily: fonts.heading, fontSize: 20, color: colors.white },
+  statDivider: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.18)' },
+  statValue: {
+    fontFamily: fonts.display,
+    fontSize: 22,
+    letterSpacing: -0.5,
+    color: t.colors.onBrand,
+    // Numbers that change as data loads must not shift the labels under them.
+    fontVariant: ['tabular-nums'],
+  },
   statLabel: {
-    fontFamily: fonts.body,
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.7)',
-    marginTop: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 10.5,
+    letterSpacing: 0.2,
+    color: 'rgba(255,255,255,0.68)',
+    marginTop: 2,
   },
 
-  searchLift: { paddingHorizontal: spacing.lg, marginTop: -26 },
+  searchLift: { paddingHorizontal: spacing.lg, marginTop: -28 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     height: 52,
     paddingHorizontal: spacing.lg,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
-    ...shadow.lift,
+    ...t.shadow.lift,
   },
-  searchText: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
+  searchText: { fontFamily: fonts.body, fontSize: 14, color: t.colors.textMuted },
 
   actions: {
     flexDirection: 'row',
@@ -541,14 +576,14 @@ const styles = StyleSheet.create({
   },
   actionCell: { width: '47.6%', flexGrow: 1 },
   action: {
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.sm,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
-  actionTitle: { fontFamily: fonts.heading, fontSize: 14.5, color: colors.ink },
-  actionBody: { fontFamily: fonts.body, fontSize: 11.5, color: colors.muted },
+  actionTitle: { fontFamily: fonts.heading, fontSize: 14.5, color: t.colors.text },
+  actionBody: { fontFamily: fonts.body, fontSize: 11.5, color: t.colors.textMuted },
 
   sectionHeader: {
     flexDirection: 'row',
@@ -558,9 +593,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
     marginBottom: spacing.md,
   },
-  sectionTitle: { fontFamily: fonts.heading, fontSize: 17, color: colors.ink },
+  sectionTitle: {
+    fontFamily: fonts.heading,
+    fontSize: 18,
+    letterSpacing: -0.3,
+    color: t.colors.text,
+  },
   sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  sectionActionText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.indigo2 },
+  sectionActionText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.brand },
 
   rail: { flexGrow: 0 },
   railInner: {
@@ -572,11 +612,11 @@ const styles = StyleSheet.create({
   },
   nearCard: {
     width: NEAR_WIDTH,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.sm,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   nearThumb: {
     height: 74,
@@ -586,20 +626,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   nearGlyph: { fontSize: 26 },
-  nearName: { fontFamily: fonts.bodyMedium, fontSize: 13.5, color: colors.ink, minHeight: 34 },
+  nearName: { fontFamily: fonts.bodyMedium, fontSize: 13.5, color: t.colors.text, minHeight: 34 },
   nearMeta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  nearMetaText: { fontFamily: fonts.body, fontSize: 11.5, color: colors.muted },
+  nearMetaText: { fontFamily: fonts.body, fontSize: 11.5, color: t.colors.textMuted },
   nearLine: { height: 11, borderRadius: 6 },
   nearLineShort: { width: '55%' },
 
   empty: {
     marginHorizontal: spacing.lg,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     padding: spacing.lg,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
-  emptyText: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.muted },
+  emptyText: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: t.colors.textMuted },
 
   grid: {
     flexDirection: 'row',
@@ -615,10 +655,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     alignItems: 'center',
     gap: 3,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   categoryGlyph: { fontSize: 22 },
-  categoryLabel: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.white },
+  categoryLabel: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: t.colors.onBrand },
   categoryCount: { fontFamily: fonts.body, fontSize: 10.5, color: 'rgba(255,255,255,0.78)' },
 
   banner: { marginHorizontal: spacing.lg, marginTop: spacing.xl },
@@ -629,7 +669,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     overflow: 'hidden',
     padding: spacing.lg,
-    ...shadow.lift,
+    ...t.shadow.lift,
   },
   bannerIcon: {
     width: 38,
@@ -647,7 +687,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: 'rgba(255,255,255,0.6)',
   },
-  bannerTitle: { fontFamily: fonts.heading, fontSize: 16, color: colors.white, marginTop: 1 },
+  bannerTitle: { fontFamily: fonts.heading, fontSize: 16, color: t.colors.onBrand, marginTop: 1 },
   bannerText: {
     fontFamily: fonts.body,
     fontSize: 12,

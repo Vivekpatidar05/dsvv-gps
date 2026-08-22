@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { Animated, Easing, StyleSheet, View, type ViewStyle } from 'react-native'
-import { colors, radius, shadow, spacing } from '@/lib/theme'
+import { radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 /**
  * A shimmering placeholder block.
@@ -11,6 +13,7 @@ import { colors, radius, shadow, spacing } from '@/lib/theme'
  * that makes an app feel considered while loading.
  */
 export function Shimmer({ style }: { style?: ViewStyle | ViewStyle[] }) {
+  const styles = useThemedStyles(makeStyles)
   const progress = useRef(new Animated.Value(0)).current
 
   useEffect(() => {
@@ -46,6 +49,7 @@ export function Shimmer({ style }: { style?: ViewStyle | ViewStyle[] }) {
 
 /** A placeholder shaped like one row of the buildings or tourist list. */
 export function ListRowSkeleton() {
+  const styles = useThemedStyles(makeStyles)
   return (
     <View style={styles.row}>
       <Shimmer style={styles.thumb} />
@@ -69,9 +73,9 @@ export function ListSkeleton({ count = 5 }: { count?: number }) {
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   base: {
-    backgroundColor: colors.line,
+    backgroundColor: t.colors.border,
     borderRadius: radius.sm,
     overflow: 'hidden',
   },
@@ -80,11 +84,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     padding: spacing.md,
     marginBottom: spacing.md,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   thumb: { width: 56, height: 56, borderRadius: 16 },
   rowBody: { flex: 1, gap: 7 },

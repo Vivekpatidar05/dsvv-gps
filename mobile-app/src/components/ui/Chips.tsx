@@ -1,8 +1,10 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { fonts, glow, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 /** Fixed so every chip is the same height whatever its label. */
-const CHIP_HEIGHT = 36
+const CHIP_HEIGHT = 38
 
 /**
  * The horizontal filter row under the search field.
@@ -21,6 +23,8 @@ export function FilterChips<T extends string>({
   value: T
   onChange: (value: T) => void
 }) {
+  const styles = useThemedStyles(makeStyles)
+
   return (
     <View style={styles.wrap}>
       <ScrollView
@@ -64,6 +68,7 @@ export function Pill({
   tone: string
   icon?: React.ReactNode
 }) {
+  const styles = useThemedStyles(makeStyles)
   return (
     <View style={[styles.pill, { backgroundColor: `${tone}1F` }]}>
       {icon}
@@ -74,7 +79,7 @@ export function Pill({
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   wrap: { height: CHIP_HEIGHT + spacing.md * 2, justifyContent: 'center' },
   row: {
     gap: spacing.sm,
@@ -85,28 +90,28 @@ const styles = StyleSheet.create({
     height: CHIP_HEIGHT,
     justifyContent: 'center',
     borderRadius: radius.pill,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: t.colors.border,
     paddingHorizontal: spacing.lg,
   },
   chipActive: {
-    backgroundColor: colors.indigo,
-    borderColor: colors.indigo,
-    ...shadow.soft,
+    backgroundColor: t.colors.brand,
+    borderColor: t.colors.brand,
+    ...glow(t.colors.brand, t.mode),
   },
-  pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
-  chipText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted },
-  chipTextActive: { color: colors.white },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },
+  chipText: { fontFamily: fonts.bodyMedium, fontSize: 13.5, color: t.colors.textMuted },
+  chipTextActive: { fontFamily: fonts.bodyBold, color: t.colors.onBrand },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     alignSelf: 'flex-start',
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm + 2,
-    height: 22,
+    paddingHorizontal: spacing.md,
+    height: 24,
     maxWidth: 200,
   },
-  pillText: { fontFamily: fonts.bodyMedium, fontSize: 11 },
+  pillText: { fontFamily: fonts.bodySemi, fontSize: 11, letterSpacing: 0.1 },
 })

@@ -5,9 +5,13 @@ import { CameraView, useCameraPermissions } from 'expo-camera'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Camera, Flashlight, FlashlightOff, QrCode, TriangleAlert } from 'lucide-react-native'
 import { parseScannedCode } from '@/lib/deeplink'
-import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 export default function ScanScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const [permission, requestPermission] = useCameraPermissions()
   const [torch, setTorch] = useState(false)
@@ -73,7 +77,7 @@ export default function ScanScreen() {
     return (
       <SafeAreaView style={styles.permission} edges={['top']}>
           <View style={styles.permIcon}>
-            <Camera size={26} color={colors.saffron} />
+            <Camera size={26} color={t.colors.accent} />
           </View>
           <Text style={styles.permTitle}>Camera access needed</Text>
           <Text style={styles.permBody}>
@@ -118,14 +122,14 @@ export default function ScanScreen() {
         <SafeAreaView style={styles.bottom} edges={['bottom']}>
           {rejected ? (
             <View style={styles.rejected}>
-              <TriangleAlert size={16} color={colors.white} />
+              <TriangleAlert size={16} color={t.colors.onBrand} />
               <Text style={styles.rejectedText} numberOfLines={2}>
                 That is not a DSVV GPS code. Look for the saffron and indigo signboard.
               </Text>
             </View>
           ) : (
             <View style={styles.hint}>
-              <QrCode size={16} color={colors.white} />
+              <QrCode size={16} color={t.colors.onBrand} />
               <Text style={styles.hintText}>
                 Point the camera at the code on a campus signboard
               </Text>
@@ -138,9 +142,9 @@ export default function ScanScreen() {
             accessibilityLabel={torch ? 'Turn off torch' : 'Turn on torch'}
           >
             {torch ? (
-              <FlashlightOff size={20} color={colors.ink} />
+              <FlashlightOff size={20} color={t.colors.text} />
             ) : (
-              <Flashlight size={20} color={colors.ink} />
+              <Flashlight size={20} color={t.colors.text} />
             )}
             <Text style={styles.torchText}>{torch ? 'Torch off' : 'Torch'}</Text>
           </Pressable>
@@ -163,6 +167,7 @@ const FRAME = 240
  * which is the whole message this screen needs to deliver.
  */
 function ScanFrame() {
+  const styles = useThemedStyles(makeStyles)
   const travel = useRef(new Animated.Value(0)).current
 
   useEffect(() => {
@@ -216,7 +221,7 @@ function ScanFrame() {
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   black: {
     flex: 1,
     backgroundColor: '#000',
@@ -231,7 +236,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.heading,
     fontSize: 17,
-    color: colors.white,
+    color: t.colors.onBrand,
     backgroundColor: 'rgba(0,0,0,0.45)',
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
@@ -253,7 +258,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 40,
     height: 40,
-    borderColor: colors.saffron,
+    borderColor: t.colors.accent,
     borderWidth: 4,
   },
   cornerTopLeft: { top: 0, left: 0, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: radius.xl },
@@ -266,8 +271,8 @@ const styles = StyleSheet.create({
     right: 6,
     height: 3,
     borderRadius: 2,
-    backgroundColor: colors.saffron,
-    shadowColor: colors.saffron,
+    backgroundColor: t.colors.accent,
+    shadowColor: t.colors.accent,
     shadowOpacity: 0.9,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },
@@ -295,13 +300,13 @@ const styles = StyleSheet.create({
   hintText: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.white,
+    color: t.colors.onBrand,
   },
   rejected: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.clay,
+    backgroundColor: t.colors.danger,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -310,13 +315,13 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.white,
+    color: t.colors.onBrand,
   },
   torch: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -324,39 +329,39 @@ const styles = StyleSheet.create({
   torchText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
-    color: colors.ink,
+    color: t.colors.text,
   },
   permission: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
   },
   permIcon: {
     width: 56,
     height: 56,
     borderRadius: radius.lg,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   permTitle: {
     fontFamily: fonts.heading,
     fontSize: 19,
-    color: colors.ink,
+    color: t.colors.text,
     marginTop: spacing.lg,
   },
   permBody: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 21,
-    color: colors.muted,
+    color: t.colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.sm,
   },
   permButton: {
-    backgroundColor: colors.indigo,
+    backgroundColor: t.colors.brandDeep,
     borderRadius: radius.md,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
@@ -365,12 +370,12 @@ const styles = StyleSheet.create({
   permButtonText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 15,
-    color: colors.white,
+    color: t.colors.onBrand,
   },
   permHint: {
     fontFamily: fonts.body,
     fontSize: 12,
-    color: colors.muted,
+    color: t.colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.md,
   },

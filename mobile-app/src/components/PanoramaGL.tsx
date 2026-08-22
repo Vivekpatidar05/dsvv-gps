@@ -3,7 +3,9 @@ import { PanResponder, StyleSheet, Text, View } from 'react-native'
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl'
 import { Asset } from 'expo-asset'
 import { PanoramaFlat } from './PanoramaFlat'
-import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 /**
  * A perspective-correct 360° viewer.
@@ -73,6 +75,7 @@ function compile(gl: ExpoWebGLRenderingContext, type: number, source: string) {
 }
 
 export function PanoramaGL({ url }: { url: string }) {
+  const styles = useThemedStyles(makeStyles)
   const [failure, setFailure] = useState<string | null>(null)
 
   const yaw = useRef(0)
@@ -282,7 +285,7 @@ export function PanoramaGL({ url }: { url: string }) {
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   frame: {
     height: 260,
     borderRadius: radius.lg,
@@ -298,12 +301,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
-  hintText: { fontFamily: fonts.body, fontSize: 12, color: colors.white },
+  hintText: { fontFamily: fonts.body, fontSize: 12, color: t.colors.onBrand },
   notice: {
     fontFamily: fonts.body,
     fontSize: 11,
     lineHeight: 15,
-    color: colors.muted,
+    color: t.colors.textMuted,
     marginTop: spacing.sm,
   },
 })

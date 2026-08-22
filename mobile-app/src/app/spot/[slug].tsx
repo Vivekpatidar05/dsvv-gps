@@ -15,7 +15,9 @@ import { fetchTouristSpotBySlug } from '@/lib/details'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { useAudioGuide } from '@/hooks/useAudioGuide'
 import { touristCategoryLabel } from '@/lib/tourist'
-import { colors, fonts, radius, shadow, spacing, touristSpotColor } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import type { TouristSpot } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
@@ -27,6 +29,8 @@ import { DetailState, Fact, Paragraph, SectionTitle } from '@/components/DetailS
 import { Button, ButtonRow } from '@/components/ui/Button'
 
 export default function TouristSpotDetailScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const router = useRouter()
   const [tab, setTab] = useState<DetailTab>('info')
@@ -66,7 +70,7 @@ export default function TouristSpotDetailScreen() {
           name={spot.name}
           category={spot.category}
           categoryLabel={touristCategoryLabel(spot.category)}
-          tone={touristSpotColor}
+          tone={t.spotColor}
           coverPhoto={spot.cover_photo}
           meta={spot.best_visit_time ? `Best: ${spot.best_visit_time}` : null}
         />
@@ -80,7 +84,7 @@ export default function TouristSpotDetailScreen() {
               the rules, not the history. */}
           {spot.dress_code ? (
             <View style={styles.notice}>
-              <Shirt size={16} color={colors.saffron} />
+              <Shirt size={16} color={t.colors.accent} />
               <View style={styles.noticeBody}>
                 <Text style={styles.noticeLabel}>Dress code</Text>
                 <Text style={styles.noticeText}>{spot.dress_code}</Text>
@@ -90,7 +94,7 @@ export default function TouristSpotDetailScreen() {
 
           {!spot.photography_allowed && (
             <View style={styles.warning}>
-              <CameraOff size={16} color={colors.clay} />
+              <CameraOff size={16} color={t.colors.danger} />
               <Text style={styles.warningText}>Photography is not permitted here</Text>
             </View>
           )}
@@ -99,7 +103,7 @@ export default function TouristSpotDetailScreen() {
             <Button
               label="Navigate"
               variant="primary"
-              icon={<Navigation size={16} color={colors.white} />}
+              icon={<Navigation size={16} color={t.colors.onBrand} />}
               onPress={() =>
                 router.push({
                   pathname: '/navigate',
@@ -115,7 +119,7 @@ export default function TouristSpotDetailScreen() {
             <Button
               label="Point me"
               variant="secondary"
-              icon={<Compass size={16} color={colors.ink} />}
+              icon={<Compass size={16} color={t.colors.text} />}
               onPress={() =>
                 router.push({
                   pathname: '/ar',
@@ -185,22 +189,22 @@ export default function TouristSpotDetailScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+const makeStyles = (t: Theme) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.colors.bg },
   content: { paddingBottom: spacing.xxl },
   body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   lede: {
     fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 22,
-    color: colors.muted,
+    color: t.colors.textMuted,
     marginBottom: spacing.lg,
   },
   flex: { flex: 1 },
   notice: {
     flexDirection: 'row',
     gap: spacing.md,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     borderRadius: radius.lg,
     padding: spacing.md,
     marginBottom: spacing.md,
@@ -209,14 +213,14 @@ const styles = StyleSheet.create({
   noticeLabel: {
     fontFamily: fonts.body,
     fontSize: 11,
-    color: colors.saffron,
+    color: t.colors.accent,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   noticeText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
-    color: colors.ink,
+    color: t.colors.text,
     marginTop: 1,
   },
   warning: {
@@ -224,17 +228,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     alignSelf: 'flex-start',
-    backgroundColor: '#B23B2E1A',
+    backgroundColor: t.colors.dangerSoft,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     marginBottom: spacing.md,
   },
-  warningText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.clay },
+  warningText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.danger },
   facts: {
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     paddingHorizontal: spacing.lg,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
 })

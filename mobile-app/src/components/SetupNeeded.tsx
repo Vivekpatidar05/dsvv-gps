@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native'
 import { TriangleAlert } from 'lucide-react-native'
-import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 /**
  * Shown in place of the whole app when required configuration is missing.
@@ -10,10 +12,12 @@ import { colors, fonts, radius, spacing } from '@/lib/theme'
  * to a building, which never touches the map.
  */
 export function SetupNeeded({ missing }: { missing: string[] }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   return (
     <View style={styles.screen}>
       <View style={styles.icon}>
-        <TriangleAlert size={26} color={colors.saffron} />
+        <TriangleAlert size={26} color={t.colors.accent} />
       </View>
 
       <Text style={styles.title}>Setup needed</Text>
@@ -32,41 +36,41 @@ export function SetupNeeded({ missing }: { missing: string[] }) {
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   screen: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
   },
   icon: {
     width: 56,
     height: 56,
     borderRadius: radius.lg,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontFamily: fonts.heading,
     fontSize: 20,
-    color: colors.ink,
+    color: t.colors.text,
     marginTop: spacing.lg,
   },
   body: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 21,
-    color: colors.muted,
+    color: t.colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.sm,
   },
   code: {
     fontFamily: 'monospace',
     fontSize: 12,
-    color: colors.ink,
-    backgroundColor: colors.white,
+    color: t.colors.text,
+    backgroundColor: t.colors.surface,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.sm,

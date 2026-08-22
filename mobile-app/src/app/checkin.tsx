@@ -3,7 +3,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Stack, useRouter } from 'expo-router'
 import { CircleCheck, MapPin, TriangleAlert } from 'lucide-react-native'
 import { recordCheckin, type CheckinResult } from '@/lib/checkin'
-import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 type State =
   | { status: 'working' }
@@ -15,6 +17,8 @@ type State =
  * out of the way — a visitor standing at the gate wants the map, not a form.
  */
 export default function CheckinScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const [state, setState] = useState<State>({ status: 'working' })
 
@@ -47,7 +51,7 @@ export default function CheckinScreen() {
         <View style={styles.card}>
           {state.status === 'working' && (
             <>
-              <ActivityIndicator color={colors.indigo} />
+              <ActivityIndicator color={t.colors.brand} />
               <Text style={styles.title}>Checking you in…</Text>
             </>
           )}
@@ -55,7 +59,7 @@ export default function CheckinScreen() {
           {state.status === 'done' && (
             <>
               <View style={styles.icon}>
-                <CircleCheck size={30} color={colors.teal} />
+                <CircleCheck size={30} color={t.colors.success} />
               </View>
               <Text style={styles.title}>
                 {state.result === 'recorded'
@@ -72,8 +76,8 @@ export default function CheckinScreen() {
 
           {state.status === 'failed' && (
             <>
-              <View style={[styles.icon, { backgroundColor: '#B23B2E1A' }]}>
-                <TriangleAlert size={28} color={colors.clay} />
+              <View style={[styles.icon, { backgroundColor: t.colors.dangerSoft }]}>
+                <TriangleAlert size={28} color={t.colors.danger} />
               </View>
               <Text style={styles.title}>Could not check you in</Text>
               <Text style={styles.body}>
@@ -83,7 +87,7 @@ export default function CheckinScreen() {
           )}
 
           <Pressable style={styles.button} onPress={() => router.replace('/')}>
-            <MapPin size={16} color={colors.white} />
+            <MapPin size={16} color={t.colors.onBrand} />
             <Text style={styles.buttonText}>Explore the campus</Text>
           </Pressable>
         </View>
@@ -92,25 +96,25 @@ export default function CheckinScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   screen: {
     flex: 1,
     justifyContent: 'center',
     padding: spacing.lg,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
   },
   card: {
     alignItems: 'center',
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.xl,
     padding: spacing.xl,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   icon: {
     width: 56,
     height: 56,
     borderRadius: radius.lg,
-    backgroundColor: '#0F7A5F1A',
+    backgroundColor: t.colors.successSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -118,7 +122,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: 19,
     lineHeight: 26,
-    color: colors.ink,
+    color: t.colors.text,
     textAlign: 'center',
     marginTop: spacing.lg,
   },
@@ -126,7 +130,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 21,
-    color: colors.muted,
+    color: t.colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.sm,
   },
@@ -138,12 +142,12 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     height: 48,
     borderRadius: radius.md,
-    backgroundColor: colors.indigo,
+    backgroundColor: t.colors.brandDeep,
     marginTop: spacing.xl,
   },
   buttonText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 15,
-    color: colors.white,
+    color: t.colors.onBrand,
   },
 })

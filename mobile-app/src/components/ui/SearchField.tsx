@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { Search, X } from 'lucide-react-native'
-import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 /** The rounded search bar used at the top of the map, buildings and tourist tabs. */
 export function SearchField({
@@ -14,15 +16,17 @@ export function SearchField({
   placeholder: string
   onFocus?: () => void
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   return (
     <View style={styles.field}>
-      <Search size={18} color={colors.muted} />
+      <Search size={18} color={t.colors.textMuted} />
       <TextInput
         value={value}
         onChangeText={onChange}
         onFocus={onFocus}
         placeholder={placeholder}
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={t.colors.textMuted}
         style={styles.input}
         returnKeyType="search"
         autoCorrect={false}
@@ -30,30 +34,34 @@ export function SearchField({
       />
       {value.length > 0 && (
         <Pressable onPress={() => onChange('')} hitSlop={10} accessibilityLabel="Clear search">
-          <X size={18} color={colors.muted} />
+          <X size={18} color={t.colors.textMuted} />
         </Pressable>
       )}
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   field: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.white,
+    gap: spacing.md,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
-    height: 48,
+    height: 52,
     marginHorizontal: spacing.lg,
-    ...shadow.soft,
+    // The hairline does the work in dark mode, where a shadow on a dark card
+    // against a dark ground is invisible.
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.colors.border,
+    ...t.shadow.soft,
   },
   input: {
     flex: 1,
-    fontFamily: fonts.body,
+    fontFamily: fonts.bodyMedium,
     fontSize: 15,
-    color: colors.ink,
+    color: t.colors.text,
     padding: 0,
   },
 })

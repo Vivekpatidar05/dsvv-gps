@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native'
 import { CloudOff } from 'lucide-react-native'
-import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
 function describeAge(cachedAt: number | null): string {
   if (!cachedAt) return 'saved earlier'
@@ -31,9 +33,11 @@ export function OfflineNotice({
   cachedAt?: number | null
   compact?: boolean
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   return (
     <View style={[styles.bar, compact && styles.compact]}>
-      <CloudOff size={14} color={colors.saffron} />
+      <CloudOff size={14} color={t.colors.accent} />
       <Text style={styles.text} numberOfLines={2}>
         Offline — showing campus information {describeAge(cachedAt ?? null)}.
       </Text>
@@ -41,12 +45,12 @@ export function OfflineNotice({
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
@@ -58,6 +62,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.body,
     fontSize: 12,
-    color: colors.ink,
+    color: t.colors.text,
   },
 })

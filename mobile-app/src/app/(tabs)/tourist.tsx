@@ -24,17 +24,9 @@ import { useTouristSpots } from '@/hooks/useTouristSpots'
 import { touristCategoryLabel } from '@/lib/tourist'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import {
-  colors,
-  fonts,
-  glyphFor,
-  gradientFor,
-  gradients,
-  radius,
-  shadow,
-  spacing,
-  touristSpotColor,
-} from '@/lib/theme'
+import { fonts, glyphFor, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
 import type { TouristSpot } from '@/types/database'
@@ -43,6 +35,8 @@ import { FadeInUp, PressCard } from '@/components/ui/Motion'
 import { ListSkeleton } from '@/components/ui/Shimmer'
 
 export default function TouristModeScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const { spots, loading, error, reload } = useTouristSpots()
   const [category, setCategory] = useState<string>('all')
@@ -84,9 +78,9 @@ export default function TouristModeScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <GradientView colors={gradients.saffron} style={styles.header}>
+      <GradientView colors={t.gradients.saffron} style={styles.header}>
         <View style={styles.headerRow}>
-          <Landmark size={20} color={colors.white} />
+          <Landmark size={20} color={t.colors.onBrand} />
           <Text style={styles.headerTitle}>Tourist Mode</Text>
         </View>
         <Text style={styles.headerSub}>
@@ -110,7 +104,7 @@ export default function TouristModeScreen() {
 
         {error && (
           <Pressable style={styles.error} onPress={reload}>
-            <TriangleAlert size={16} color={colors.clay} />
+            <TriangleAlert size={16} color={t.colors.danger} />
             <Text style={styles.errorText}>{error} Tap to retry.</Text>
           </Pressable>
         )}
@@ -118,7 +112,7 @@ export default function TouristModeScreen() {
         {!loading && !error && spots.length === 0 && (
           <View style={styles.empty}>
             <View style={styles.emptyIcon}>
-              <Landmark size={24} color={colors.saffron} />
+              <Landmark size={24} color={t.colors.accent} />
             </View>
             <Text style={styles.emptyTitle}>Nothing published yet</Text>
             <Text style={styles.emptyBody}>
@@ -152,9 +146,11 @@ function SpotCard({
   metres: number | null
   onPress: () => void
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   return (
     <PressCard style={styles.card} onPress={onPress}>
-      <GradientView colors={gradientFor(spot.category)} style={styles.thumb}>
+      <GradientView colors={t.categoryGradient(spot.category)} style={styles.thumb}>
         {spot.cover_photo ? (
           <CoverImage uri={toThumbnailUrl(spot.cover_photo)} fallbackUri={spot.cover_photo} />
         ) : (
@@ -168,10 +164,10 @@ function SpotCard({
         </Text>
 
         <View style={styles.pills}>
-          <Pill label={touristCategoryLabel(spot.category)} tone={touristSpotColor} />
+          <Pill label={touristCategoryLabel(spot.category)} tone={t.spotColor} />
           {metres !== null && (
             <View style={styles.distance}>
-              <Footprints size={12} color={colors.muted} />
+              <Footprints size={12} color={t.colors.textMuted} />
               <Text style={styles.distanceText}>{formatDistance(metres)} away</Text>
             </View>
           )}
@@ -179,26 +175,27 @@ function SpotCard({
 
         <View style={styles.badges}>
           {spot.best_visit_time ? (
-            <Badge icon={<Clock size={11} color={colors.saffron} />} text={spot.best_visit_time} />
+            <Badge icon={<Clock size={11} color={t.colors.accent} />} text={spot.best_visit_time} />
           ) : null}
           {spot.dress_code ? (
-            <Badge icon={<Shirt size={11} color={colors.indigo} />} text={spot.dress_code} />
+            <Badge icon={<Shirt size={11} color={t.colors.brand} />} text={spot.dress_code} />
           ) : null}
           {!spot.photography_allowed && (
-            <Badge icon={<CameraOff size={11} color={colors.clay} />} text="No photos" />
+            <Badge icon={<CameraOff size={11} color={t.colors.danger} />} text="No photos" />
           )}
           {spot.panorama_url ? (
-            <Badge icon={<View360 size={11} color={colors.teal} />} text="360°" />
+            <Badge icon={<View360 size={11} color={t.colors.success} />} text="360°" />
           ) : null}
         </View>
       </View>
 
-      <ChevronRight size={20} color={colors.muted} />
+      <ChevronRight size={20} color={t.colors.textMuted} />
     </PressCard>
   )
 }
 
 function Badge({ icon, text }: { icon: React.ReactNode; text: string }) {
+  const styles = useThemedStyles(makeStyles)
   return (
     <View style={styles.badge}>
       {icon}
@@ -209,8 +206,8 @@ function Badge({ icon, text }: { icon: React.ReactNode; text: string }) {
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+const makeStyles = (t: Theme) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.colors.bg },
   header: {
     overflow: 'hidden',
     paddingHorizontal: spacing.lg,
@@ -220,7 +217,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: radius.xl,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  headerTitle: { fontFamily: fonts.heading, fontSize: 20, color: colors.white },
+  headerTitle: { fontFamily: fonts.heading, fontSize: 20, color: t.colors.onBrand },
   headerSub: {
     fontFamily: fonts.body,
     fontSize: 13,
@@ -232,11 +229,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     padding: spacing.md,
     marginBottom: spacing.md,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   thumb: {
     width: 72,
@@ -248,7 +245,7 @@ const styles = StyleSheet.create({
   },
   glyph: { fontSize: 30 },
   cardBody: { flex: 1 },
-  name: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },
+  name: { fontFamily: fonts.heading, fontSize: 16, color: t.colors.text },
   pills: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -256,48 +253,48 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   distance: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  distanceText: { fontFamily: fonts.body, fontSize: 11, color: colors.muted },
+  distanceText: { fontFamily: fonts.body, fontSize: 11, color: t.colors.textMuted },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 6 },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     maxWidth: 140,
   },
-  badgeText: { fontFamily: fonts.body, fontSize: 10, color: colors.muted },
+  badgeText: { fontFamily: fonts.body, fontSize: 10, color: t.colors.textMuted },
   error: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: '#B23B2E14',
+    backgroundColor: t.colors.dangerSoft,
     borderRadius: radius.md,
     padding: spacing.md,
   },
-  errorText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: colors.clay },
+  errorText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: t.colors.danger },
   empty: { alignItems: 'center', paddingVertical: spacing.xxl },
   emptyIcon: {
     width: 52,
     height: 52,
     borderRadius: radius.lg,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyTitle: {
     fontFamily: fonts.heading,
     fontSize: 17,
-    color: colors.ink,
+    color: t.colors.text,
     marginTop: spacing.md,
   },
   emptyBody: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
-    color: colors.muted,
+    color: t.colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.xs,
   },

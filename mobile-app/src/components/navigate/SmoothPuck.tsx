@@ -2,7 +2,8 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Mapbox from '@/lib/mapbox'
 import { snapToLine, type Position } from '@/lib/route-progress'
-import { colors, shadow } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import type { LatLng } from '@/lib/geo'
 
 /** How long the puck takes to glide from one fix to the next. */
@@ -35,6 +36,7 @@ export const SmoothPuck = memo(function SmoothPuck({
   position: LatLng | null
   routeLine: Position[]
 }) {
+  const styles = useThemedStyles(makeStyles)
   const [drawn, setDrawn] = useState<Position | null>(null)
 
   const fromRef = useRef<Position | null>(null)
@@ -105,7 +107,7 @@ export const SmoothPuck = memo(function SmoothPuck({
   )
 })
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   halo: {
     width: 34,
     height: 34,
@@ -118,9 +120,9 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: colors.indigo,
+    backgroundColor: t.colors.brandDeep,
     borderWidth: 3,
-    borderColor: colors.white,
-    ...shadow.soft,
+    borderColor: t.colors.onBrand,
+    ...t.shadow.soft,
   },
 })

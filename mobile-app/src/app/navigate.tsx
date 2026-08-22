@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import * as Location from 'expo-location'
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
   Compass,
@@ -19,7 +20,9 @@ import { distanceMetres, formatDistance, formatWalkingTime } from '@/lib/geo'
 import { isOffRoute, nextStepIndex, type Position } from '@/lib/route-progress'
 import { buildCampusSteps } from '@/lib/campus-steps'
 import { SmoothPuck } from '@/components/navigate/SmoothPuck'
-import { colors, fonts, radius, shadow, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { Button, IconButton } from '@/components/ui/Button'
 import { ManeuverBadge, ManeuverIcon } from '@/components/navigate/ManeuverIcon'
 
@@ -45,7 +48,12 @@ const NETWORK_REACH_METRES = 60
 
 type Mode = 'preview' | 'navigating'
 
+/** Named so the lock can be released precisely, without touching other holds. */
+const KEEP_AWAKE_TAG = 'dsvv-gps-navigation'
+
 export default function NavigateScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const params = useLocalSearchParams<{ lat: string; lng: string; name: string }>()
   const cameraRef = useRef<Mapbox.Camera>(null)
@@ -229,6 +237,29 @@ export default function NavigateScreen() {
 
   const navigating = mode === 'navigating'
 
+  /**
+   * Hold the screen on while walking, and only while walking.
+   *
+   * Android sleeps the display after fifteen or thirty seconds. Without this a
+   * visitor following turn-by-turn directions across a 93-acre campus has to
+   * wake the phone before every junction, which is worse than no directions at
+   * all — they end up watching the lock screen instead of the path.
+   *
+   * `useKeepAwake` is not used here because it has no off switch: it activates
+   * for as long as the component is mounted, which would hold the screen on
+   * through the route preview and any time the visitor stops to read. The lock
+   * is released on unmount as well as on leaving navigation, so backing out
+   * mid-route cannot strand the phone awake in someone's pocket.
+   */
+  useEffect(() => {
+    if (!navigating) return
+
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined)
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined)
+    }
+  }, [navigating])
+
   return (
     <>
       <Stack.Screen
@@ -238,7 +269,10 @@ export default function NavigateScreen() {
       <View style={styles.screen}>
         <Mapbox.MapView
           style={StyleSheet.absoluteFill}
-          styleURL={Mapbox.StyleURL.Street}
+          // Navigation at night is the main reason dark mode exists on this
+          // app: a white map at full brightness on a dark campus path ruins
+          // the walker's night vision for the next minute.
+          styleURL={t.mode === 'dark' ? Mapbox.StyleURL.Dark : Mapbox.StyleURL.Light}
           scaleBarEnabled={false}
           logoEnabled
           attributionEnabled
@@ -276,11 +310,11 @@ export default function NavigateScreen() {
             <Mapbox.ShapeSource id="route" shape={routeGeoJson}>
               <Mapbox.LineLayer
                 id="route-casing"
-                style={{ lineColor: colors.white, lineWidth: 11, lineCap: 'round', lineJoin: 'round' }}
+                style={{ lineColor: t.colors.onBrand, lineWidth: 11, lineCap: 'round', lineJoin: 'round' }}
               />
               <Mapbox.LineLayer
                 id="route-line"
-                style={{ lineColor: colors.indigo, lineWidth: 6, lineCap: 'round', lineJoin: 'round' }}
+                style={{ lineColor: t.colors.brandDeep, lineWidth: 6, lineCap: 'round', lineJoin: 'round' }}
               />
             </Mapbox.ShapeSource>
           )}
@@ -313,13 +347,13 @@ export default function NavigateScreen() {
                 label="Stop navigating"
                 size={38}
               >
-                <X size={18} color={colors.ink} />
+                <X size={18} color={t.colors.text} />
               </IconButton>
             </View>
 
             {rerouting && (
               <View style={styles.reroute}>
-                <ActivityIndicator size="small" color={colors.white} />
+                <ActivityIndicator size="small" color={t.colors.onBrand} />
                 <Text style={styles.rerouteText}>You have left the route — replanning…</Text>
               </View>
             )}
@@ -330,7 +364,7 @@ export default function NavigateScreen() {
           <View style={styles.sheet}>
             {loading ? (
               <View style={styles.centreRow}>
-                <ActivityIndicator color={colors.indigo} />
+                <ActivityIndicator color={t.colors.brand} />
                 <Text style={styles.muted}>Planning your walk…</Text>
               </View>
             ) : arrived ? (
@@ -348,7 +382,7 @@ export default function NavigateScreen() {
             ) : error ? (
               <>
                 <View style={styles.errorRow}>
-                  <TriangleAlert size={18} color={colors.clay} />
+                  <TriangleAlert size={18} color={t.colors.danger} />
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
                 <Button
@@ -374,13 +408,13 @@ export default function NavigateScreen() {
                     </Text>
                   </View>
                   <View style={styles.walkBadge}>
-                    <Footprints size={20} color={colors.teal} />
+                    <Footprints size={20} color={t.colors.success} />
                   </View>
                 </View>
 
                 {source === 'campus' && !navigating && (
                   <View style={styles.campusBadge}>
-                    <Footprints size={14} color={colors.teal} />
+                    <Footprints size={14} color={t.colors.success} />
                     <Text style={styles.campusBadgeText}>
                       Following DSVV campus paths
                     </Text>
@@ -389,7 +423,7 @@ export default function NavigateScreen() {
 
                 {route.detoursOffCampus && source === 'roads' && !navigating && (
                   <View style={styles.notice}>
-                    <TriangleAlert size={14} color={colors.saffron} />
+                    <TriangleAlert size={14} color={t.colors.accent} />
                     <Text style={styles.noticeText}>
                       This route follows mapped roads. Campus footpaths are not in the map data,
                       so the direct walk is shorter — the compass guide may serve you better.
@@ -406,7 +440,7 @@ export default function NavigateScreen() {
                             type={entry.type}
                             modifier={entry.modifier}
                             size={16}
-                            color={colors.muted}
+                            color={t.colors.textMuted}
                           />
                           <Text style={styles.stepText}>{entry.instruction}</Text>
                           <Text style={styles.stepDistance}>
@@ -421,7 +455,7 @@ export default function NavigateScreen() {
                         label="Start"
                         variant="primary"
                         size="lg"
-                        icon={<Navigation size={18} color={colors.white} />}
+                        icon={<Navigation size={18} color={t.colors.onBrand} />}
                         onPress={() => setMode('navigating')}
                         style={styles.grow}
                       />
@@ -429,7 +463,7 @@ export default function NavigateScreen() {
                         label="Compass"
                         variant="secondary"
                         size="lg"
-                        icon={<Compass size={18} color={colors.ink} />}
+                        icon={<Compass size={18} color={t.colors.text} />}
                         onPress={() =>
                           router.replace({
                             pathname: '/ar',
@@ -462,7 +496,7 @@ export default function NavigateScreen() {
             }}
             accessibilityLabel="Centre on me"
           >
-            <Locate size={20} color={colors.indigo} />
+            <Locate size={20} color={t.colors.brand} />
           </Pressable>
         )}
       </View>
@@ -470,29 +504,29 @@ export default function NavigateScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+const makeStyles = (t: Theme) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.colors.bg },
   destination: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: colors.clay,
+    backgroundColor: t.colors.danger,
     borderWidth: 3,
-    borderColor: colors.white,
-    ...shadow.soft,
+    borderColor: t.colors.onBrand,
+    ...t.shadow.soft,
   },
   bannerWrap: { position: 'absolute', top: 0, left: 0, right: 0, padding: spacing.md },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.indigo,
+    backgroundColor: t.colors.brandDeep,
     borderRadius: radius.lg,
     padding: spacing.md,
-    ...shadow.lift,
+    ...t.shadow.lift,
   },
   bannerText: { flex: 1 },
-  bannerDistance: { fontFamily: fonts.heading, fontSize: 24, color: colors.white },
+  bannerDistance: { fontFamily: fonts.heading, fontSize: 24, color: t.colors.onBrand },
   bannerInstruction: {
     fontFamily: fonts.body,
     fontSize: 14,
@@ -505,32 +539,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     alignSelf: 'center',
-    backgroundColor: colors.clay,
+    backgroundColor: t.colors.danger,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     marginTop: spacing.sm,
   },
-  rerouteText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.white },
+  rerouteText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.onBrand },
   sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   sheet: {
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     padding: spacing.lg,
-    ...shadow.lift,
+    ...t.shadow.lift,
   },
   centreRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   summaryText: { flex: 1 },
-  headline: { fontFamily: fonts.heading, fontSize: 26, color: colors.ink },
-  muted: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 2 },
+  headline: { fontFamily: fonts.heading, fontSize: 26, color: t.colors.text },
+  muted: { fontFamily: fonts.body, fontSize: 13, color: t.colors.textMuted, marginTop: 2 },
   spaced: { marginTop: spacing.lg },
   walkBadge: {
     width: 46,
     height: 46,
     borderRadius: radius.md,
-    backgroundColor: '#0F7A5F1A',
+    backgroundColor: t.colors.successSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -539,22 +573,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     alignSelf: 'flex-start',
-    backgroundColor: '#0F7A5F1A',
+    backgroundColor: t.colors.successSoft,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     marginTop: spacing.md,
   },
-  campusBadgeText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.teal },
+  campusBadgeText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.success },
   notice: {
     flexDirection: 'row',
     gap: spacing.sm,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     borderRadius: radius.md,
     padding: spacing.md,
     marginTop: spacing.md,
   },
-  noticeText: { flex: 1, fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.ink },
+  noticeText: { flex: 1, fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: t.colors.text },
   steps: { maxHeight: 132, marginTop: spacing.md },
   step: {
     flexDirection: 'row',
@@ -562,14 +596,14 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    borderBottomColor: t.colors.border,
   },
-  stepText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: colors.ink },
-  stepDistance: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+  stepText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: t.colors.text },
+  stepDistance: { fontFamily: fonts.body, fontSize: 12, color: t.colors.textMuted },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
   grow: { flex: 1 },
   errorRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
-  errorText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: colors.clay },
+  errorText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: t.colors.danger },
   locate: {
     position: 'absolute',
     right: spacing.lg,
@@ -577,9 +611,9 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: radius.md,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
 })

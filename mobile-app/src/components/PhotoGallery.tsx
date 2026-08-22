@@ -13,7 +13,9 @@ import {
 import { Image } from 'expo-image'
 import { ImageOff, X } from 'lucide-react-native'
 import { toThumbnailUrl } from '@/lib/details'
-import { colors, fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { IconButton } from '@/components/ui/Button'
 import { CoverImage } from '@/components/ui/CoverImage'
 
@@ -28,6 +30,8 @@ const { width, height } = Dimensions.get('window')
  * for at full quality.
  */
 export function PhotoGallery({ photos }: { photos: string[] }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const [openAt, setOpenAt] = useState<number | null>(null)
   const [page, setPage] = useState(0)
 
@@ -35,7 +39,7 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
     return (
       <View style={styles.empty}>
         <View style={styles.emptyIcon}>
-          <ImageOff size={22} color={colors.muted} />
+          <ImageOff size={22} color={t.colors.textMuted} />
         </View>
         <Text style={styles.emptyText}>No photos yet for this place.</Text>
       </View>
@@ -91,7 +95,7 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
 
           <View style={styles.viewerBar}>
             <IconButton onPress={() => setOpenAt(null)} tone="blur" label="Close photos">
-              <X size={20} color={colors.ink} />
+              <X size={20} color={t.colors.text} />
             </IconButton>
             <View style={styles.counter}>
               <Text style={styles.counterText}>
@@ -108,7 +112,7 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
 const GAP = spacing.sm
 const CELL = (width - spacing.lg * 2 - GAP) / 2
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -120,7 +124,7 @@ const styles = StyleSheet.create({
     height: CELL * 0.78,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    backgroundColor: colors.line,
+    backgroundColor: t.colors.border,
   },
   pressed: { opacity: 0.85 },
   empty: { alignItems: 'center', paddingVertical: spacing.xxl },
@@ -128,14 +132,14 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: radius.lg,
-    backgroundColor: colors.paper,
+    backgroundColor: t.colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyText: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.muted,
+    color: t.colors.textMuted,
     marginTop: spacing.md,
   },
   viewer: { flex: 1, backgroundColor: '#000' },
@@ -150,11 +154,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  /**
+   * The viewer's ground is always black, in either mode, so this pill is
+   * always light with dark text on it — reading the mode here would give a
+   * dark pill on a black screen.
+   */
   counter: {
     backgroundColor: 'rgba(255,255,255,0.92)',
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
-  counterText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink },
+  counterText: { fontFamily: fonts.bodySemi, fontSize: 13, color: '#12102B' },
 })

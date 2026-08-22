@@ -14,17 +14,9 @@ import { useEffect } from 'react'
 import { usePlaces } from '@/hooks/usePlaces'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import {
-  colors,
-  fonts,
-  glyphFor,
-  gradientFor,
-  gradients,
-  markerColorFor,
-  radius,
-  shadow,
-  spacing,
-} from '@/lib/theme'
+import { fonts, glyphFor, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientTile, GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
 import type { Place } from '@/lib/places'
@@ -54,6 +46,8 @@ const FILTERS: { value: CategoryFilter; label: string }[] = [
  * alphabetical order is useless when you do not know what anything is called.
  */
 export default function BuildingsScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const { places, loading, error, stale, cachedAt, reload } = usePlaces()
   // Home's category tiles open this screen already filtered.
@@ -111,7 +105,7 @@ export default function BuildingsScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <GradientView colors={gradients.brand} style={styles.header}>
+      <GradientView colors={t.gradients.brand} style={styles.header}>
         <Text style={styles.title}>Campus buildings</Text>
         <Text style={styles.subtitle}>
           {loading
@@ -149,7 +143,7 @@ export default function BuildingsScreen() {
         {!loading && visible.length === 0 && (
           <View style={styles.empty}>
             <View style={styles.emptyIcon}>
-              <Building2 size={24} color={colors.saffron} />
+              <Building2 size={24} color={t.colors.accent} />
             </View>
             <Text style={styles.emptyTitle}>
               {buildings.length === 0 ? 'No buildings yet' : 'Nothing matches'}
@@ -187,7 +181,9 @@ function BuildingRow({
   metres: number | null
   onPress: () => void
 }) {
-  const tone = markerColorFor(place.category ?? '')
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
+  const tone = t.categoryColor(place.category ?? '')
 
   return (
     <PressCard style={styles.row} onPress={onPress}>
@@ -195,7 +191,7 @@ function BuildingRow({
           identical category emoji tells a visitor nothing they cannot get
           from the category pill below; a photograph is how someone
           recognises the place they walked past this morning. */}
-      <GradientTile colors={gradientFor(place.category)} size={56} radius={16}>
+      <GradientTile colors={t.categoryGradient(place.category)} size={56} radius={16}>
         {place.coverPhoto ? (
           <CoverImage
             uri={toThumbnailUrl(place.coverPhoto)}
@@ -221,20 +217,20 @@ function BuildingRow({
           <Pill label={place.category ?? 'Place'} tone={tone} />
           {metres !== null && (
             <View style={styles.distance}>
-              <Footprints size={12} color={colors.muted} />
+              <Footprints size={12} color={t.colors.textMuted} />
               <Text style={styles.distanceText}>{formatDistance(metres)} away</Text>
             </View>
           )}
         </View>
       </View>
 
-      <ChevronRight size={20} color={colors.muted} />
+      <ChevronRight size={20} color={t.colors.textMuted} />
     </PressCard>
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+const makeStyles = (t: Theme) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.colors.bg },
   header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
@@ -243,7 +239,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 26,
     overflow: 'hidden',
   },
-  title: { fontFamily: fonts.heading, fontSize: 26, color: colors.white },
+  title: { fontFamily: fonts.heading, fontSize: 26, color: t.colors.onBrand },
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 13,
@@ -257,23 +253,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
     padding: spacing.md,
     marginBottom: spacing.md,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   glyph: { fontSize: 26 },
   rowBody: { flex: 1 },
-  rowName: { fontFamily: fonts.heading, fontSize: 16, color: colors.ink },
-  rowDesc: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 1 },
+  rowName: { fontFamily: fonts.heading, fontSize: 16, color: t.colors.text },
+  rowDesc: { fontFamily: fonts.body, fontSize: 13, color: t.colors.textMuted, marginTop: 1 },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   distance: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  distanceText: { fontFamily: fonts.body, fontSize: 11, color: colors.muted },
+  distanceText: { fontFamily: fonts.body, fontSize: 11, color: t.colors.textMuted },
   error: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.clay,
+    color: t.colors.danger,
     textAlign: 'center',
     marginTop: spacing.xl,
   },
@@ -282,21 +278,21 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: radius.lg,
-    backgroundColor: colors.saffronLight,
+    backgroundColor: t.colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyTitle: {
     fontFamily: fonts.heading,
     fontSize: 17,
-    color: colors.ink,
+    color: t.colors.text,
     marginTop: spacing.md,
   },
   emptyBody: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
-    color: colors.muted,
+    color: t.colors.textMuted,
     textAlign: 'center',
     marginTop: spacing.xs,
     paddingHorizontal: spacing.lg,

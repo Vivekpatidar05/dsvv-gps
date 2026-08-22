@@ -1,14 +1,24 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Stack, useRouter } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useFonts } from 'expo-font'
-import { Outfit_500Medium, Outfit_600SemiBold } from '@expo-google-fonts/outfit'
-import { Inter_400Regular, Inter_500Medium } from '@expo-google-fonts/inter'
-import { colors } from '@/lib/theme'
+// Imported from the per-weight subpaths, not the package root. The root
+// re-exports every weight, and Metro bundles whatever is reachable — the
+// previous build shipped eighteen weights of Inter, about six megabytes of
+// font nobody could see. These six are the six the app actually uses.
+import { Sora_600SemiBold } from '@expo-google-fonts/sora/600SemiBold'
+import { Sora_700Bold } from '@expo-google-fonts/sora/700Bold'
+import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular'
+import { Manrope_500Medium } from '@expo-google-fonts/manrope/500Medium'
+import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold'
+import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { ThemeProvider, useTheme } from '@/lib/ThemeContext'
+import { fonts } from '@/lib/theme'
 import { isConfigured, missingEnv } from '@/lib/env'
 import { SetupNeeded } from '@/components/SetupNeeded'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ONBOARDING_KEY } from './onboarding'
 
 // Hold the splash until the fonts are ready, so the first frame is not drawn in
@@ -16,15 +26,13 @@ import { ONBOARDING_KEY } from './onboarding'
 SplashScreen.preventAutoHideAsync()
 
 export default function RootLayout() {
-  const router = useRouter()
-  // Guards against a second redirect if fonts resolve in two passes.
-  const redirected = useRef(false)
-
   const [fontsLoaded, fontError] = useFonts({
-    Outfit_500Medium,
-    Outfit_600SemiBold,
-    Inter_400Regular,
-    Inter_500Medium,
+    Sora_600SemiBold,
+    Sora_700Bold,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
   })
 
   useEffect(() => {
@@ -35,10 +43,31 @@ export default function RootLayout() {
     }
   }, [fontsLoaded, fontError])
 
-  // Send first-time visitors through the intro once. Checked after fonts so
-  // the redirect does not race the splash screen.
+  if (!fontsLoaded && !fontError) return null
+
+  return (
+    <ThemeProvider>
+      <ErrorBoundary>
+        <Chrome />
+      </ErrorBoundary>
+    </ThemeProvider>
+  )
+}
+
+/**
+ * Everything that needs the theme, which is why it sits below the provider
+ * rather than in RootLayout: navigation chrome and the status bar have to
+ * repaint when the mode changes, and a hook cannot read a context supplied by
+ * its own component.
+ */
+function Chrome(): ReactNode {
+  const t = useTheme()
+  const router = useRouter()
+  // Guards against a second redirect if fonts resolve in two passes.
+  const redirected = useRef(false)
+
+  // Send first-time visitors through the intro once.
   useEffect(() => {
-    if (!fontsLoaded && !fontError) return
     let cancelled = false
 
     AsyncStorage.getItem(ONBOARDING_KEY)
@@ -52,16 +81,14 @@ export default function RootLayout() {
     return () => {
       cancelled = true
     }
-  }, [fontsLoaded, fontError, router])
+  }, [router])
 
-  if (!fontsLoaded && !fontError) return null
-
-  // Before any screen mounts: a build without keys explains itself rather
-  // than failing somewhere deeper with a network error.
+  // Before any screen mounts: a build without keys explains itself rather than
+  // failing somewhere deeper with a network error.
   if (!isConfigured) {
     return (
       <>
-        <StatusBar style="dark" />
+        <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
         <SetupNeeded missing={missingEnv} />
       </>
     )
@@ -69,14 +96,17 @@ export default function RootLayout() {
 
   return (
     <>
-      {/* Light content over the indigo header bars. */}
-      <StatusBar style="light" />
+      {/* Light glyphs in dark mode, dark in light — the status bar sits on the
+          page ground, not on the old indigo header. */}
+      <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.indigo },
-          headerTintColor: colors.white,
-          headerTitleStyle: { fontFamily: 'Outfit_600SemiBold', fontSize: 18 },
-          contentStyle: { backgroundColor: colors.paper },
+          headerStyle: { backgroundColor: t.colors.bg },
+          headerTintColor: t.colors.text,
+          headerTitleStyle: { fontFamily: fonts.heading, fontSize: 17 },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: t.colors.bg },
+          animation: 'slide_from_right',
         }}
       >
         {/* The tab group draws its own chrome. */}

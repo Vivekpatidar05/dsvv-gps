@@ -2,7 +2,8 @@ import { memo } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Building2, Camera, Landmark } from 'lucide-react-native'
 import Mapbox from '@/lib/mapbox'
-import { colors, gradientFor, gradients, shadow } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientView } from '@/components/ui/Gradient'
 import { Pulse } from '@/components/ui/Motion'
 import type { Place } from '@/lib/places'
@@ -31,6 +32,8 @@ export const PlaceMarker = memo(function PlaceMarker({
   selected: boolean
   onPress: (place: Place) => void
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const Icon = ICONS[place.kind]
   const size = selected ? 42 : 32
 
@@ -58,10 +61,10 @@ export const PlaceMarker = memo(function PlaceMarker({
         <GradientView
           colors={
             place.kind === 'building'
-              ? gradientFor(place.category)
+              ? t.categoryGradient(place.category)
               : place.kind === 'spot'
-                ? gradients.saffron
-                : gradients.violet
+                ? t.gradients.saffron
+                : t.gradients.violet
           }
           style={[
             styles.pin,
@@ -73,14 +76,14 @@ export const PlaceMarker = memo(function PlaceMarker({
             },
           ]}
         >
-          <Icon size={selected ? 20 : 16} color={colors.white} strokeWidth={2.6} />
+          <Icon size={selected ? 20 : 16} color={t.colors.onBrand} strokeWidth={2.6} />
         </GradientView>
       </Pressable>
     </Mapbox.MarkerView>
   )
 })
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   pulse: {
     position: 'absolute',
     top: 0,
@@ -94,8 +97,8 @@ const styles = StyleSheet.create({
   pin: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderColor: colors.white,
+    borderColor: t.colors.onBrand,
     overflow: 'hidden',
-    ...shadow.lift,
+    ...t.shadow.lift,
   },
 })

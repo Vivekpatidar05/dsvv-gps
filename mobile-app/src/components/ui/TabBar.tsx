@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 // structurally different enough that TypeScript rejects the swap.
 import type { BottomTabBarProps } from 'expo-router/tabs'
 import { Building2, House, Landmark, Map, ScanLine } from 'lucide-react-native'
-import { colors, fonts, gradients, radius, shadow, spacing } from '@/lib/theme'
+import { fonts, glow, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientView } from './Gradient'
 
 const ICONS: Record<string, typeof Map> = {
@@ -38,6 +40,7 @@ const LABELS: Record<string, string> = {
  * underneath it.
  */
 export function TabBar({ state, navigation }: BottomTabBarProps) {
+  const styles = useThemedStyles(makeStyles)
   const insets = useSafeAreaInsets()
 
   return (
@@ -77,6 +80,8 @@ function TabButton({
   focused: boolean
   onPress: () => void
 }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const Icon = ICONS[name] ?? Map
   const progress = useRef(new Animated.Value(focused ? 1 : 0)).current
 
@@ -101,6 +106,7 @@ function TabButton({
         <Animated.View
           style={[
             styles.pill,
+            glow(t.gradients.brand[0], t.mode),
             {
               opacity: progress,
               transform: [
@@ -110,12 +116,12 @@ function TabButton({
           ]}
           pointerEvents="none"
         >
-          <GradientView colors={gradients.brand} style={styles.pillFill} />
+          <GradientView colors={t.gradients.brand} style={styles.pillFill} />
         </Animated.View>
 
         <Icon
           size={21}
-          color={focused ? colors.white : colors.muted}
+          color={focused ? t.colors.onBrand : t.colors.textMuted}
           strokeWidth={focused ? 2.4 : 2}
         />
       </View>
@@ -127,19 +133,24 @@ function TabButton({
   )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Theme) => StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    paddingTop: 8,
-    ...shadow.lift,
+    backgroundColor: t.colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    paddingTop: 10,
+    // A hairline along the top edge. In dark mode the bar and the page ground
+    // are both dark and the shadow does nothing, so this line is the only
+    // thing separating them.
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: t.colors.border,
+    ...t.shadow.lift,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   pillWrap: {
-    width: 52,
-    height: 30,
+    width: 56,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -154,9 +165,10 @@ const styles = StyleSheet.create({
   },
   pillFill: { flex: 1 },
   label: {
-    fontFamily: fonts.body,
+    fontFamily: fonts.bodyMedium,
     fontSize: 10.5,
-    color: colors.muted,
+    letterSpacing: 0.1,
+    color: t.colors.textSubtle,
   },
-  labelActive: { fontFamily: fonts.bodyMedium, color: colors.indigo },
+  labelActive: { fontFamily: fonts.bodyBold, color: t.colors.brand },
 })

@@ -7,7 +7,9 @@ import Mapbox from '@/lib/mapbox'
 import { usePlaces } from '@/hooks/usePlaces'
 import { env } from '@/lib/env'
 import { distanceMetres } from '@/lib/geo'
-import { colors, fonts, gradients, radius, shadow, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import type { Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import type { Place, PlaceKind } from '@/lib/places'
 import { PlaceMarker } from '@/components/PlaceMarker'
 import { PlaceCard } from '@/components/PlaceCard'
@@ -32,6 +34,8 @@ const FILTERS: { value: MapFilter; label: string }[] = [
 ]
 
 export default function CampusMapScreen() {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
   const { places, loading, error, stale, cachedAt, reload } = usePlaces()
   const cameraRef = useRef<Mapbox.Camera>(null)
 
@@ -127,7 +131,13 @@ export default function CampusMapScreen() {
         // Light basemap rather than the default streets style: the markers
         // are the information here, and a busy grey-and-yellow map competes
         // with them for attention.
-        styleURL={satellite ? Mapbox.StyleURL.SatelliteStreet : Mapbox.StyleURL.Light}
+        styleURL={
+          satellite
+            ? Mapbox.StyleURL.SatelliteStreet
+            : t.mode === 'dark'
+              ? Mapbox.StyleURL.Dark
+              : Mapbox.StyleURL.Light
+        }
         scaleBarEnabled={false}
         logoEnabled
         attributionEnabled
@@ -167,15 +177,15 @@ export default function CampusMapScreen() {
 
         {loading && places.length === 0 && (
           <View style={styles.pill}>
-            <ActivityIndicator size="small" color={colors.indigo} />
+            <ActivityIndicator size="small" color={t.colors.brand} />
             <Text style={styles.pillText}>Loading campus…</Text>
           </View>
         )}
 
         {error && (
           <Pressable style={[styles.pill, styles.wide]} onPress={reload}>
-            <TriangleAlert size={16} color={colors.clay} />
-            <Text style={[styles.pillText, { color: colors.clay }]} numberOfLines={2}>
+            <TriangleAlert size={16} color={t.colors.danger} />
+            <Text style={[styles.pillText, { color: t.colors.danger }]} numberOfLines={2}>
               {error} Tap to retry.
             </Text>
           </Pressable>
@@ -183,8 +193,8 @@ export default function CampusMapScreen() {
 
         {mapFailed && (
           <View style={[styles.pill, styles.wide]}>
-            <TriangleAlert size={16} color={colors.clay} />
-            <Text style={[styles.pillText, { color: colors.clay }]}>
+            <TriangleAlert size={16} color={t.colors.danger} />
+            <Text style={[styles.pillText, { color: t.colors.danger }]}>
               Map tiles failed to load — check EXPO_PUBLIC_MAPBOX_TOKEN.
             </Text>
           </View>
@@ -201,7 +211,7 @@ export default function CampusMapScreen() {
         {!selected && (
           <View style={styles.controls}>
             <Pressable style={styles.fab} onPress={reload} accessibilityLabel="Reload">
-              <RefreshCw size={19} color={colors.indigo} />
+              <RefreshCw size={19} color={t.colors.brand} />
             </Pressable>
 
             <Pressable
@@ -210,14 +220,14 @@ export default function CampusMapScreen() {
               accessibilityLabel={satellite ? 'Switch to plain map' : 'Switch to satellite'}
               accessibilityState={{ selected: satellite }}
             >
-              <Layers size={19} color={satellite ? colors.saffron : colors.indigo} />
+              <Layers size={19} color={satellite ? t.colors.accent : t.colors.brandDeep} />
             </Pressable>
 
             {/* The one control a visitor reaches for while walking, so it is
                 the only one painted in the brand gradient. */}
             <Pressable onPress={goToMyLocation} accessibilityLabel="My location">
-              <GradientView colors={gradients.brand} style={styles.fabPrimary}>
-                <Locate size={20} color={colors.white} />
+              <GradientView colors={t.gradients.brand} style={styles.fabPrimary}>
+                <Locate size={20} color={t.colors.onBrand} />
               </GradientView>
             </Pressable>
           </View>
@@ -237,8 +247,8 @@ export default function CampusMapScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.paper },
+const makeStyles = (t: Theme) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: t.colors.bg },
   top: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: spacing.sm },
   noticeWrap: { paddingHorizontal: spacing.lg, marginTop: spacing.xs },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
@@ -252,10 +262,10 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: radius.md,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
   pill: {
     flexDirection: 'row',
@@ -264,13 +274,13 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     marginTop: spacing.xs,
     marginHorizontal: spacing.lg,
-    backgroundColor: colors.white,
+    backgroundColor: t.colors.surface,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
-    ...shadow.soft,
+    ...t.shadow.soft,
   },
-  fabOn: { backgroundColor: colors.saffronLight },
+  fabOn: { backgroundColor: t.colors.accentSoft },
   fabPrimary: {
     width: 52,
     height: 52,
@@ -278,8 +288,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow.lift,
+    ...t.shadow.lift,
   },
   wide: { alignSelf: 'stretch' },
-  pillText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  pillText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: t.colors.textMuted },
 })
