@@ -1,0 +1,96 @@
+{
+  "date": "2026-08-22",
+  "title": "Interface rebuilt: light and dark themes, new typography, premium controls",
+
+  "summary": "Following feedback that the application's appearance did not yet feel finished, the whole interface was audited and rebuilt. The app now supports both a light and a dark theme with a switch in Settings, uses a new pair of typefaces, and has redesigned buttons and controls throughout. The audit also uncovered four defects, all of which have been fixed — including one that made the screen switch itself off while a visitor was following walking directions. Everything was delivered to the installed test build over the air.",
+
+  "completed": [
+    {
+      "heading": "Light and dark themes across the entire application.",
+      "detail": "Every one of the app's thirty-two screens and components was rebuilt to support both appearances. The setting offers Auto, Light and Dark; Auto follows the phone's own setting, which is the sensible default for a campus guide used walking around after dark. The choice is remembered between visits."
+    },
+    {
+      "heading": "New typography throughout.",
+      "detail": "The previous typefaces were replaced with Sora for headings and Manrope for body text. Headings are now larger and more tightly set, and figures in the statistics panel are aligned so they do not shift as data loads."
+    },
+    {
+      "heading": "Redesigned buttons and controls.",
+      "detail": "Buttons are now filled with a gradient, carry a shadow tinted with their own colour, and press inwards with a spring rather than simply dimming. The same treatment was applied to the bottom navigation bar, the filter chips and the search field, and corner rounding was increased across the whole app."
+    },
+    {
+      "heading": "The map now follows the theme.",
+      "detail": "In dark mode the campus map and the navigation map both switch to a dark style. This is a practical matter rather than a cosmetic one: a white map at full brightness on an unlit path spoils the walker's night vision."
+    },
+    {
+      "heading": "Delivered to the test build.",
+      "detail": "Published over the air as the third such update. No reinstallation was required, and the redesign was on the test phone within two launches of the application."
+    }
+  ],
+
+  "technical": [
+    {
+      "heading": "Why the rebuild touched every screen.",
+      "detail": "React Native computes a screen's styling once when the application starts, so a screen written the previous way could not repaint when the theme changed. Each screen was converted to build its styling from whichever theme is active, cached so the work is done at most twice in a session. The conversion was largely automated and then checked screen by screen; the project compiles with no type errors and the Android bundle builds cleanly."
+    },
+    {
+      "heading": "Defect: the screen slept during navigation.",
+      "detail": "Android switches the display off after about fifteen seconds of inactivity. A visitor following turn-by-turn directions across the campus therefore had to wake the phone at every junction. The screen is now held awake, but only while directions are actually being followed, and the hold is released the moment navigation ends so the phone cannot be left awake in a pocket. The component required was already present inside the installed application, so no new build was needed."
+    },
+    {
+      "heading": "Defect: no recovery from an unexpected error.",
+      "detail": "A single fault in drawing any screen would previously blank the entire application with no way back — which, on a phone being passed around at a demonstration, is indistinguishable from a crash. A safety net now catches such faults, explains what happened and offers to try again."
+    },
+    {
+      "heading": "Defect: seven megabytes of unused fonts were being shipped.",
+      "detail": "The application was bundling all eighteen weights of each typeface when only a few were in use. Corrected to load only the six weights actually needed, which reduces both the size of the application and the time each over-the-air update takes to download."
+    },
+    {
+      "heading": "Defect: unused code removed.",
+      "detail": "One component was found to be unreferenced anywhere in the application and was deleted."
+    }
+  ],
+
+  "deployed": [
+    {
+      "what": "Themes, typography and redesigned controls",
+      "where": "Test build, over the air",
+      "reference": "Update group b8d5f553"
+    }
+  ],
+
+  "metrics": [
+    { "label": "Screens rebuilt for theming", "value": "32", "note": "Whole application, verified compiling" },
+    { "label": "Defects found and fixed", "value": "4", "note": "See technical detail" },
+    { "label": "Font files shipped", "value": "6 (was 33)", "note": "Roughly seven megabytes saved" },
+    { "label": "Over-the-air updates published", "value": "3", "note": "Third delivered today" },
+    { "label": "Buildings published", "value": "8", "note": "Unchanged today" },
+    { "label": "Hindi narrations", "value": "0 of 8", "note": "Outstanding — see blockers" },
+    { "label": "Sanskrit narrations", "value": "0 of 8", "note": "Outstanding — see blockers" },
+    { "label": "Photographs at usable resolution", "value": "2 of 9", "note": "Outstanding — see blockers" }
+  ],
+
+  "blockers": [
+    {
+      "item": "Trilingual audio guide content is still not written.",
+      "impact": "Carried over from yesterday, and no progress was made today because the interface work was given priority. English narration is complete for all eight buildings; Hindi and Sanskrit remain empty, so two of the three advertised languages still produce no audio. This is now the single largest gap between what the application promises and what it does.",
+      "needs": "About one paragraph per building in each language. Content authoring, not development. Beginning tomorrow and treated as the first task of the day."
+    },
+    {
+      "item": "Seven campus photographs remain too low in resolution.",
+      "impact": "Also carried over. The photographs concerned are between 243 and 328 pixels wide and appear soft wherever they are shown. The redesign has made photographs considerably more prominent in the interface, so the effect is now more noticeable than it was.",
+      "needs": "Replacement photographs taken on campus. The dashboard already rejects undersized images, so replacements cannot repeat the problem."
+    }
+  ],
+
+  "next": [
+    "Write the Hindi narration text for all eight published buildings",
+    "Write the Sanskrit narration text for the same eight buildings",
+    "Photograph the seven buildings whose current images are below the quality threshold",
+    "Test both light and dark appearance on the device and correct anything that reads poorly",
+    "Add further tourist spots so the Tourist Mode section represents the campus"
+  ],
+
+  "commits": [
+    { "hash": "57a9a24", "message": "Light and dark themes, new typography, redesigned controls, four defect fixes" }
+  ]
+}
