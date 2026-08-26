@@ -1,15 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import * as Location from 'expo-location'
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
+  Accessibility,
+  ChevronDown,
+  ChevronUp,
   Compass,
+  Crosshair,
   Footprints,
-  Locate,
+  Map as MapIcon,
   Navigation,
   TriangleAlert,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react-native'
 import Mapbox from '@/lib/mapbox'
@@ -17,8 +30,17 @@ import { fetchWalkingRoute, type WalkingRoute } from '@/lib/directions'
 import { useCampusGraph } from '@/hooks/useCampusGraph'
 import { distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
 import { distanceMetres, formatDistance, formatWalkingTime } from '@/lib/geo'
-import { isOffRoute, nextStepIndex, type Position } from '@/lib/route-progress'
+import { isOffRoute, type Position } from '@/lib/route-progress'
+import {
+  arrivalClock,
+  buildRouteGeometry,
+  courseAtFix,
+  locateOnRoute,
+  metresAlongTo,
+  splitAtFix,
+} from '@/lib/route-tracker'
 import { buildCampusSteps } from '@/lib/campus-steps'
+import { useNavigationVoice } from '@/hooks/useNavigationVoice'
 import { SmoothPuck } from '@/components/navigate/SmoothPuck'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
@@ -46,6 +68,9 @@ const OFF_ROUTE_STRIKES = 3
  */
 const NETWORK_REACH_METRES = 60
 
+/** A fix worse than this is too vague to navigate on; say so rather than lie. */
+const POOR_ACCURACY_METRES = 30
+
 type Mode = 'preview' | 'navigating'
 
 /** Named so the lock can be released precisely, without touching other holds. */
@@ -66,6 +91,12 @@ export default function NavigateScreen() {
   const [loading, setLoading] = useState(true)
   const [rerouting, setRerouting] = useState(false)
   const [source, setSource] = useState<'campus' | 'roads'>('roads')
+  /** Step-free routing, for a wheelchair or anyone avoiding stairs. */
+  const [accessible, setAccessible] = useState(false)
+  /** False once the walker drags the map — the camera stops chasing them. */
+  const [following, setFollowing] = useState(true)
+  /** The upcoming-turns list, collapsed by default while walking. */
+  const [stepsOpen, setStepsOpen] = useState(false)
 
   const { graph } = useCampusGraph()
   const graphRef = useRef(graph)
@@ -75,10 +106,15 @@ export default function NavigateScreen() {
   const routeRef = useRef<WalkingRoute | null>(null)
   routeRef.current = route
 
+  const destination = params.name ?? 'your destination'
+
   const target = useMemo(
     () => ({ latitude: Number(params.lat), longitude: Number(params.lng) }),
     [params.lat, params.lng],
   )
+
+  const accessibleRef = useRef(accessible)
+  accessibleRef.current = accessible
 
   const plan = useCallback(
     async (origin: Location.LocationObject) => {
@@ -96,27 +132,35 @@ export default function NavigateScreen() {
         const endsOnNetwork = distanceToNetwork(campus, target) <= NETWORK_REACH_METRES
 
         if (startsOnNetwork && endsOnNetwork) {
-          const walk = findCampusRoute(campus, origin.coords, target)
+          const walk = findCampusRoute(campus, origin.coords, target, {
+            requireAccessible: accessibleRef.current,
+          })
           if (walk && walk.coordinates.length > 1) {
             setRoute({
               coordinates: walk.coordinates,
               distanceMetres: walk.metres,
               // 1.35 m/s, the usual average walking pace.
               durationSeconds: walk.metres / 1.35,
-              // Read the turns out of the geometry. The graph always knew
-              // where the bends were; it simply had no way to say so, which
-              // left our own network sounding less capable than the road
-              // fallback it exists to replace.
-              steps: buildCampusSteps(
-                walk.coordinates,
-                params.name ?? 'your destination',
-              ),
+              steps: buildCampusSteps(walk.coordinates, destination),
               detoursOffCampus: false,
             })
             setSource('campus')
             setStepIndex(0)
             offRouteStrikes.current = 0
             setError(null)
+            setLoading(false)
+            setRerouting(false)
+            return
+          }
+
+          if (accessibleRef.current) {
+            // Asked for step-free and the network cannot provide it. Saying so
+            // is the only honest answer; silently routing over steps would put
+            // a wheelchair user in front of a staircase.
+            setError(
+              'No step-free route to this place has been mapped yet. Turn off step-free to see the ordinary walk.',
+            )
+            setRoute(null)
             setLoading(false)
             setRerouting(false)
             return
@@ -138,7 +182,7 @@ export default function NavigateScreen() {
         setRerouting(false)
       }
     },
-    [target, params.name],
+    [target, destination],
   )
 
   // Location. Navigation mode asks for tighter fixes because the instruction
@@ -184,13 +228,68 @@ export default function NavigateScreen() {
     // interval differ between browsing a route and walking it.
   }, [mode, plan])
 
+  // ---------------------------------------------------------------- tracking
+
+  /** Cumulative lengths, rebuilt only when the route itself changes. */
+  const geometry = useMemo(
+    () => (route && route.coordinates.length > 1 ? buildRouteGeometry(route.coordinates) : null),
+    [route],
+  )
+
+  /** Where the walker is along the line, rather than how far as the crow flies. */
+  const fix = useMemo(
+    () => (geometry && position ? locateOnRoute(geometry, position.coords) : null),
+    [geometry, position],
+  )
+
+  const navigating = mode === 'navigating'
+
+  const remainingMetres = fix ? fix.remainingMetres : (route?.distanceMetres ?? null)
+  const straightLine = position ? distanceMetres(position.coords, target) : null
+  const arrived = straightLine !== null && straightLine <= ARRIVED_METRES
+
+  const step = route?.steps[stepIndex] ?? null
+
+  /** Distance to the turn, measured along the route rather than through walls. */
+  const metresToTurn = useMemo(() => {
+    if (!geometry || !fix || !step) return null
+    return metresAlongTo(geometry, fix, step.location as Position)
+  }, [geometry, fix, step])
+
+  const course = useMemo(
+    () => (geometry && fix ? courseAtFix(geometry, fix) : null),
+    [geometry, fix],
+  )
+
+  /**
+   * The line behind the walker and the line ahead, drawn as two layers.
+   *
+   * This is what makes the route look consumed as it is walked, and it is the
+   * detail that tells a visitor the app is tracking them rather than showing a
+   * picture.
+   */
+  const split = useMemo(() => {
+    if (!geometry || !fix || !navigating) return null
+    return splitAtFix(geometry, fix)
+  }, [geometry, fix, navigating])
+
   // Advance the instruction, and re-plan if the walker has genuinely left it.
   useEffect(() => {
     const current = routeRef.current
-    if (!position || !current || mode !== 'navigating') return
+    if (!position || !current || !navigating || !geometry || !fix) return
 
-    const maneuvers: Position[] = current.steps.map((step) => step.location)
-    setStepIndex((index) => nextStepIndex(position.coords, maneuvers, index))
+    // Advance by progress along the line, not by proximity to the manoeuvre: a
+    // walker who cuts a corner passes the turn without ever coming close to
+    // the exact point, and a proximity test leaves the banner stuck behind.
+    setStepIndex((index) => {
+      let next = index
+      while (next < current.steps.length - 1) {
+        const ahead = metresAlongTo(geometry, fix, current.steps[next].location as Position)
+        if (ahead > 4) break
+        next += 1
+      }
+      return next
+    })
 
     if (isOffRoute(position.coords, current.coordinates)) {
       offRouteStrikes.current += 1
@@ -201,55 +300,51 @@ export default function NavigateScreen() {
     } else {
       offRouteStrikes.current = 0
     }
-  }, [position, mode, plan, rerouting])
+  }, [position, navigating, plan, rerouting, geometry, fix])
 
-  // Frame the whole walk while previewing.
-  useEffect(() => {
-    if (mode !== 'preview' || !route || route.coordinates.length === 0) return
-    const lngs = route.coordinates.map((c) => c[0])
-    const lats = route.coordinates.map((c) => c[1])
+  // ------------------------------------------------------------------- voice
 
+  const voice = useNavigationVoice({
+    active: navigating,
+    step,
+    stepIndex,
+    metresToTurn,
+    arrived,
+    rerouting,
+    destination,
+  })
+
+  // ------------------------------------------------------------------ camera
+
+  const frameWholeRoute = useCallback(() => {
+    const line = routeRef.current?.coordinates
+    if (!line || line.length === 0) return
+
+    const lngs = line.map((c) => c[0])
+    const lats = line.map((c) => c[1])
     cameraRef.current?.fitBounds(
       [Math.max(...lngs), Math.max(...lats)],
       [Math.min(...lngs), Math.min(...lats)],
-      [90, 60, 300, 60],
+      [90, 60, 320, 60],
       800,
     )
-  }, [route, mode])
+  }, [])
 
-  const remaining = position ? distanceMetres(position.coords, target) : null
-  const arrived = remaining !== null && remaining <= ARRIVED_METRES
-  const step = route?.steps[stepIndex] ?? null
-  const metresToTurn =
-    position && step ? distanceMetres(position.coords, {
-      latitude: step.location[1],
-      longitude: step.location[0],
-    }) : null
-
-  const routeGeoJson = useMemo(
-    () => ({
-      type: 'Feature' as const,
-      properties: {},
-      geometry: { type: 'LineString' as const, coordinates: route?.coordinates ?? [] },
-    }),
-    [route],
-  )
-
-  const navigating = mode === 'navigating'
+  // Frame the whole walk while previewing.
+  useEffect(() => {
+    if (navigating || !route || route.coordinates.length === 0) return
+    frameWholeRoute()
+  }, [route, navigating, frameWholeRoute])
 
   /**
    * Hold the screen on while walking, and only while walking.
    *
    * Android sleeps the display after fifteen or thirty seconds. Without this a
    * visitor following turn-by-turn directions across a 93-acre campus has to
-   * wake the phone before every junction, which is worse than no directions at
-   * all — they end up watching the lock screen instead of the path.
-   *
-   * `useKeepAwake` is not used here because it has no off switch: it activates
-   * for as long as the component is mounted, which would hold the screen on
-   * through the route preview and any time the visitor stops to read. The lock
-   * is released on unmount as well as on leaving navigation, so backing out
-   * mid-route cannot strand the phone awake in someone's pocket.
+   * wake the phone before every junction — they end up watching the lock
+   * screen instead of the path. The lock is released on unmount as well as on
+   * leaving navigation, so backing out mid-route cannot strand the phone awake
+   * in someone's pocket.
    */
   useEffect(() => {
     if (!navigating) return
@@ -260,11 +355,38 @@ export default function NavigateScreen() {
     }
   }, [navigating])
 
+  const startNavigating = useCallback(() => {
+    setFollowing(true)
+    setStepsOpen(false)
+    setMode('navigating')
+  }, [])
+
+  const stopNavigating = useCallback(() => {
+    setMode('preview')
+    setFollowing(true)
+  }, [])
+
+  // ---------------------------------------------------------------- derived
+
+  const progress =
+    geometry && fix && geometry.totalMetres > 0
+      ? Math.min(1, fix.travelledMetres / geometry.totalMetres)
+      : 0
+
+  const shownMetres = navigating && remainingMetres !== null
+    ? remainingMetres
+    : (route?.distanceMetres ?? 0)
+
+  const eta = arrivalClock(shownMetres)
+  const nextStep = route?.steps[stepIndex + 1] ?? null
+  const poorSignal =
+    navigating &&
+    position?.coords.accuracy != null &&
+    position.coords.accuracy > POOR_ACCURACY_METRES
+
   return (
     <>
-      <Stack.Screen
-        options={{ headerShown: !navigating, title: params.name ?? 'Directions' }}
-      />
+      <Stack.Screen options={{ headerShown: !navigating, title: destination }} />
 
       <View style={styles.screen}>
         <Mapbox.MapView
@@ -276,45 +398,98 @@ export default function NavigateScreen() {
           scaleBarEnabled={false}
           logoEnabled
           attributionEnabled
+          onCameraChanged={(state) => {
+            // A drag means the walker wants to look somewhere else. Stop
+            // chasing them and offer the way back rather than fighting the
+            // gesture, which is the thing that makes a map feel broken.
+            if (navigating && state.gestures?.isGestureActive) setFollowing(false)
+          }}
         >
-          {navigating ? (
-            /* Course-up and tilted, so the map turns as the walker turns and
-               the road ahead occupies most of the screen. */
-            <Mapbox.Camera
-              followUserLocation
-              followUserMode={Mapbox.UserTrackingMode.FollowWithCourse}
-              followZoomLevel={18}
-              followPitch={55}
-            />
-          ) : (
-            <Mapbox.Camera
-              ref={cameraRef}
-              defaultSettings={{
-                centerCoordinate: [target.longitude, target.latitude],
-                zoomLevel: 16,
-              }}
-            />
-          )}
+          {/*
+            One camera for both modes, toggled rather than swapped. Rendering a
+            different Camera element per mode remounts it, and a remounted
+            camera reapplies `defaultSettings` — so dragging the map during
+            navigation would fling the view back to the destination instead of
+            simply letting go. Course-up and tilted while following, so the map
+            turns as the walker turns and the path ahead fills the screen.
+          */}
+          <Mapbox.Camera
+            ref={cameraRef}
+            followUserLocation={navigating && following}
+            followUserMode={Mapbox.UserTrackingMode.FollowWithCourse}
+            followZoomLevel={18.5}
+            followPitch={55}
+            defaultSettings={{
+              centerCoordinate: [target.longitude, target.latitude],
+              zoomLevel: 16,
+            }}
+          />
 
-          {/* Raw GPS while browsing; a snapped, gliding puck while walking. */}
+          {/* Raw GPS while browsing; a snapped, gliding arrow while walking. */}
           {navigating ? (
             <SmoothPuck
               position={position?.coords ?? null}
               routeLine={route?.coordinates ?? []}
+              course={course}
             />
           ) : (
             <Mapbox.UserLocation visible androidRenderMode="normal" showsUserHeadingIndicator />
           )}
 
+          {/* The part already walked, drawn faint and beneath. */}
+          {split && split.travelled.length > 1 && (
+            <Mapbox.ShapeSource
+              id="route-done"
+              shape={{
+                type: 'Feature',
+                properties: {},
+                geometry: { type: 'LineString', coordinates: split.travelled },
+              }}
+            >
+              <Mapbox.LineLayer
+                id="route-done-line"
+                style={{
+                  lineColor: t.colors.textSubtle,
+                  lineWidth: 7,
+                  lineOpacity: 0.45,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                }}
+              />
+            </Mapbox.ShapeSource>
+          )}
+
+          {/* The part still to walk. */}
           {route && route.coordinates.length > 1 && (
-            <Mapbox.ShapeSource id="route" shape={routeGeoJson}>
+            <Mapbox.ShapeSource
+              id="route"
+              shape={{
+                type: 'Feature',
+                properties: {},
+                geometry: {
+                  type: 'LineString',
+                  coordinates: split ? split.remaining : route.coordinates,
+                },
+              }}
+            >
               <Mapbox.LineLayer
                 id="route-casing"
-                style={{ lineColor: t.colors.onBrand, lineWidth: 11, lineCap: 'round', lineJoin: 'round' }}
+                style={{
+                  lineColor: t.colors.onBrand,
+                  lineWidth: 12,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                  lineOpacity: t.mode === 'dark' ? 0.25 : 0.9,
+                }}
               />
               <Mapbox.LineLayer
                 id="route-line"
-                style={{ lineColor: t.colors.brandDeep, lineWidth: 6, lineCap: 'round', lineJoin: 'round' }}
+                style={{
+                  lineColor: t.colors.brand,
+                  lineWidth: 6.5,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                }}
               />
             </Mapbox.ShapeSource>
           )}
@@ -324,44 +499,156 @@ export default function NavigateScreen() {
             coordinate={[target.longitude, target.latitude]}
             anchor={{ x: 0.5, y: 0.5 }}
           >
-            <View style={styles.destination} />
+            <View style={styles.destinationWrap}>
+              <View style={styles.destinationRing}>
+                <View style={styles.destinationCore} />
+              </View>
+            </View>
           </Mapbox.MarkerView>
         </Mapbox.MapView>
 
-        {/* Instruction banner — only while walking. */}
+        {/* ---------------------------------------------- instruction banner */}
         {navigating && !arrived && step && (
-          <SafeAreaView style={styles.bannerWrap} edges={['top']}>
+          <SafeAreaView style={styles.bannerWrap} edges={['top']} pointerEvents="box-none">
             <View style={styles.banner}>
-              <ManeuverBadge type={step.type} modifier={step.modifier} />
-              <View style={styles.bannerText}>
-                {metresToTurn !== null && (
-                  <Text style={styles.bannerDistance}>{formatDistance(metresToTurn)}</Text>
-                )}
-                <Text style={styles.bannerInstruction} numberOfLines={2}>
-                  {step.instruction}
-                </Text>
+              <View style={styles.bannerMain}>
+                <ManeuverBadge type={step.type} modifier={step.modifier} />
+                <View style={styles.bannerText}>
+                  {metresToTurn !== null && (
+                    <Text style={styles.bannerDistance}>{formatDistance(metresToTurn)}</Text>
+                  )}
+                  <Text style={styles.bannerInstruction} numberOfLines={2}>
+                    {step.instruction}
+                  </Text>
+                </View>
+                <View style={styles.bannerActions}>
+                  <Pressable
+                    onPress={voice.toggleMuted}
+                    hitSlop={8}
+                    style={styles.bannerButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={voice.muted ? 'Turn voice on' : 'Turn voice off'}
+                  >
+                    {voice.muted ? (
+                      <VolumeX size={18} color={t.colors.onBrand} />
+                    ) : (
+                      <Volume2 size={18} color={t.colors.onBrand} />
+                    )}
+                  </Pressable>
+                  <Pressable
+                    onPress={stopNavigating}
+                    hitSlop={8}
+                    style={styles.bannerButton}
+                    accessibilityRole="button"
+                    accessibilityLabel="Stop navigating"
+                  >
+                    <X size={18} color={t.colors.onBrand} />
+                  </Pressable>
+                </View>
               </View>
-              <IconButton
-                onPress={() => setMode('preview')}
-                tone="blur"
-                label="Stop navigating"
-                size={38}
-              >
-                <X size={18} color={t.colors.text} />
-              </IconButton>
+
+              {/* What comes after this turn, so a junction is never a surprise. */}
+              {nextStep && (
+                <Pressable
+                  style={styles.thenRow}
+                  onPress={() => setStepsOpen((open) => !open)}
+                  accessibilityRole="button"
+                  accessibilityLabel="All upcoming turns"
+                >
+                  <Text style={styles.thenLabel}>Then</Text>
+                  <ManeuverIcon
+                    type={nextStep.type}
+                    modifier={nextStep.modifier}
+                    size={14}
+                    color={t.colors.onBrand}
+                  />
+                  <Text style={styles.thenText} numberOfLines={1}>
+                    {nextStep.instruction}
+                  </Text>
+                  {stepsOpen ? (
+                    <ChevronUp size={15} color={t.colors.onBrand} />
+                  ) : (
+                    <ChevronDown size={15} color={t.colors.onBrand} />
+                  )}
+                </Pressable>
+              )}
+
+              {stepsOpen && route && (
+                <ScrollView style={styles.stepsInline} nestedScrollEnabled>
+                  {route.steps.slice(stepIndex).map((entry, offset) => (
+                    <View key={stepIndex + offset} style={styles.stepInline}>
+                      <ManeuverIcon
+                        type={entry.type}
+                        modifier={entry.modifier}
+                        size={14}
+                        color={t.colors.onBrand}
+                      />
+                      <Text style={styles.stepInlineText} numberOfLines={1}>
+                        {entry.instruction}
+                      </Text>
+                      <Text style={styles.stepInlineDistance}>
+                        {formatDistance(entry.distanceMetres)}
+                      </Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
             </View>
 
             {rerouting && (
-              <View style={styles.reroute}>
+              <View style={styles.strip}>
                 <ActivityIndicator size="small" color={t.colors.onBrand} />
-                <Text style={styles.rerouteText}>You have left the route — replanning…</Text>
+                <Text style={styles.stripText}>You have left the route — replanning…</Text>
+              </View>
+            )}
+
+            {!rerouting && poorSignal && (
+              <View style={[styles.strip, styles.stripWarn]}>
+                <TriangleAlert size={15} color={t.colors.onBrand} />
+                <Text style={styles.stripText}>
+                  Weak GPS signal — directions may lag. Move away from buildings.
+                </Text>
               </View>
             )}
           </SafeAreaView>
         )}
 
+        {/* ---------------------------------------------------- map controls */}
+        {navigating && !arrived && (
+          <View style={styles.mapControls} pointerEvents="box-none">
+            {!following && (
+              <IconButton
+                onPress={() => setFollowing(true)}
+                tone="blur"
+                label="Recentre on me"
+                size={46}
+              >
+                <Crosshair size={19} color={t.colors.text} />
+              </IconButton>
+            )}
+            <IconButton
+              onPress={() => {
+                setFollowing(false)
+                frameWholeRoute()
+              }}
+              tone="blur"
+              label="See the whole route"
+              size={46}
+            >
+              <MapIcon size={19} color={t.colors.text} />
+            </IconButton>
+          </View>
+        )}
+
+        {/* ------------------------------------------------------ bottom sheet */}
         <SafeAreaView style={styles.sheetWrap} edges={['bottom']} pointerEvents="box-none">
           <View style={styles.sheet}>
+            {navigating && !arrived && route && (
+              <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
+              </View>
+            )}
+
             {loading ? (
               <View style={styles.centreRow}>
                 <ActivityIndicator color={t.colors.brand} />
@@ -369,11 +656,19 @@ export default function NavigateScreen() {
               </View>
             ) : arrived ? (
               <>
-                <Text style={styles.headline}>You have arrived</Text>
-                <Text style={styles.muted}>{params.name} is right here.</Text>
+                <View style={styles.arrivedRow}>
+                  <View style={styles.arrivedBadge}>
+                    <Footprints size={22} color={t.colors.onBrand} />
+                  </View>
+                  <View style={styles.summaryText}>
+                    <Text style={styles.headline}>You have arrived</Text>
+                    <Text style={styles.muted}>{destination} is right here.</Text>
+                  </View>
+                </View>
                 <Button
                   label="Done"
                   variant="primary"
+                  size="lg"
                   fullWidth
                   onPress={() => router.back()}
                   style={styles.spaced}
@@ -385,39 +680,59 @@ export default function NavigateScreen() {
                   <TriangleAlert size={18} color={t.colors.danger} />
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
-                <Button
-                  label="Try again"
-                  variant="secondary"
-                  fullWidth
-                  onPress={() => position && plan(position)}
-                  style={styles.spaced}
-                />
+                <View style={styles.actions}>
+                  <Button
+                    label="Try again"
+                    variant="secondary"
+                    fullWidth
+                    onPress={() => position && plan(position)}
+                    style={styles.grow}
+                  />
+                  {accessible && (
+                    <Button
+                      label="Any route"
+                      variant="primary"
+                      onPress={() => {
+                        setAccessible(false)
+                        accessibleRef.current = false
+                        setError(null)
+                        setLoading(true)
+                        if (position) void plan(position)
+                      }}
+                      style={styles.grow}
+                    />
+                  )}
+                </View>
               </>
             ) : route ? (
               <>
                 <View style={styles.summaryRow}>
                   <View style={styles.summaryText}>
-                    <Text style={styles.headline}>
-                      {formatDistance(navigating && remaining !== null ? remaining : route.distanceMetres)}
-                    </Text>
+                    <Text style={styles.headline}>{formatDistance(shownMetres)}</Text>
                     <Text style={styles.muted}>
-                      {formatWalkingTime(
-                        navigating && remaining !== null ? remaining : route.distanceMetres,
-                      )}{' '}
-                      · {params.name}
+                      {formatWalkingTime(shownMetres)} · arrive {eta}
                     </Text>
                   </View>
-                  <View style={styles.walkBadge}>
-                    <Footprints size={20} color={t.colors.success} />
-                  </View>
+                  {navigating ? (
+                    <Pressable
+                      onPress={voice.repeat}
+                      style={styles.walkBadge}
+                      accessibilityRole="button"
+                      accessibilityLabel="Repeat the instruction"
+                    >
+                      <Volume2 size={20} color={t.colors.success} />
+                    </Pressable>
+                  ) : (
+                    <View style={styles.walkBadge}>
+                      <Footprints size={20} color={t.colors.success} />
+                    </View>
+                  )}
                 </View>
 
                 {source === 'campus' && !navigating && (
                   <View style={styles.campusBadge}>
                     <Footprints size={14} color={t.colors.success} />
-                    <Text style={styles.campusBadgeText}>
-                      Following DSVV campus paths
-                    </Text>
+                    <Text style={styles.campusBadgeText}>Following DSVV campus paths</Text>
                   </View>
                 )}
 
@@ -433,6 +748,27 @@ export default function NavigateScreen() {
 
                 {!navigating && (
                   <>
+                    <Pressable
+                      style={[styles.option, accessible && styles.optionOn]}
+                      onPress={() => {
+                        const next = !accessible
+                        setAccessible(next)
+                        accessibleRef.current = next
+                        setLoading(true)
+                        if (position) void plan(position)
+                      }}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: accessible }}
+                    >
+                      <Accessibility
+                        size={17}
+                        color={accessible ? t.colors.onBrand : t.colors.textMuted}
+                      />
+                      <Text style={[styles.optionText, accessible && styles.optionTextOn]}>
+                        Step-free route
+                      </Text>
+                    </Pressable>
+
                     <ScrollView style={styles.steps} nestedScrollEnabled>
                       {route.steps.map((entry, index) => (
                         <View key={index} style={styles.step}>
@@ -456,7 +792,7 @@ export default function NavigateScreen() {
                         variant="primary"
                         size="lg"
                         icon={<Navigation size={18} color={t.colors.onBrand} />}
-                        onPress={() => setMode('navigating')}
+                        onPress={startNavigating}
                         style={styles.grow}
                       />
                       <Button
@@ -468,12 +804,13 @@ export default function NavigateScreen() {
                           router.replace({
                             pathname: '/ar',
                             params: {
-                              name: params.name,
+                              name: destination,
                               lat: params.lat,
                               lng: params.lng,
                             },
                           })
                         }
+                        style={styles.grow}
                       />
                     </View>
                   </>
@@ -482,23 +819,6 @@ export default function NavigateScreen() {
             ) : null}
           </View>
         </SafeAreaView>
-
-        {!navigating && (
-          <Pressable
-            style={styles.locate}
-            onPress={() => {
-              if (!position) return
-              cameraRef.current?.setCamera({
-                centerCoordinate: [position.coords.longitude, position.coords.latitude],
-                zoomLevel: 17,
-                animationDuration: 600,
-              })
-            }}
-            accessibilityLabel="Centre on me"
-          >
-            <Locate size={20} color={t.colors.brand} />
-          </Pressable>
-        )}
       </View>
     </>
   )
@@ -506,60 +826,159 @@ export default function NavigateScreen() {
 
 const makeStyles = (t: Theme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.colors.bg },
-  destination: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: t.colors.danger,
-    borderWidth: 3,
-    borderColor: t.colors.onBrand,
-    ...t.shadow.soft,
-  },
+
+  // ------------------------------------------------------------------ banner
   bannerWrap: { position: 'absolute', top: 0, left: 0, right: 0, padding: spacing.md },
   banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
     backgroundColor: t.colors.brandDeep,
     borderRadius: radius.lg,
     padding: spacing.md,
-    ...t.shadow.lift,
+    ...t.shadow.hero,
   },
+  bannerMain: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   bannerText: { flex: 1 },
-  bannerDistance: { fontFamily: fonts.heading, fontSize: 24, color: t.colors.onBrand },
+  bannerDistance: {
+    fontFamily: fonts.display,
+    fontSize: 26,
+    letterSpacing: -0.8,
+    color: t.colors.onBrand,
+    fontVariant: ['tabular-nums'],
+  },
   bannerInstruction: {
-    fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 19,
-    color: 'rgba(255,255,255,0.9)',
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: 'rgba(255,255,255,0.82)',
     marginTop: 1,
   },
-  reroute: {
+  bannerActions: { gap: spacing.sm },
+  bannerButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thenRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    alignSelf: 'center',
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.2)',
+  },
+  thenLabel: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.55)',
+  },
+  thenText: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.82)',
+  },
+  stepsInline: { maxHeight: 148, marginTop: spacing.sm },
+  stepInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: 7,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.13)',
+  },
+  stepInlineText: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.86)',
+  },
+  stepInlineDistance: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.55)',
+    fontVariant: ['tabular-nums'],
+  },
+
+  strip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     backgroundColor: t.colors.danger,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     marginTop: spacing.sm,
   },
-  rerouteText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.onBrand },
-  sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  sheet: {
-    backgroundColor: t.colors.surface,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: spacing.lg,
+  stripWarn: { backgroundColor: t.colors.warning },
+  stripText: {
+    flex: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 12.5,
+    color: t.colors.onBrand,
+  },
+
+  // ---------------------------------------------------------- map controls
+  mapControls: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: 260,
+    gap: spacing.sm,
+    alignItems: 'flex-end',
+  },
+
+  // ------------------------------------------------------------- destination
+  destinationWrap: { alignItems: 'center', justifyContent: 'center' },
+  destinationRing: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: t.colors.onBrand,
+    alignItems: 'center',
+    justifyContent: 'center',
     ...t.shadow.lift,
   },
-  centreRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  destinationCore: {
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    backgroundColor: t.colors.accent,
+  },
+
+  // ------------------------------------------------------------------- sheet
+  sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  sheet: {
+    backgroundColor: t.colors.raised,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    padding: spacing.lg,
+    gap: spacing.sm,
+    ...t.shadow.hero,
+  },
+  progressTrack: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: t.colors.sunken,
+    overflow: 'hidden',
+    marginBottom: spacing.sm,
+  },
+  progressFill: { height: '100%', borderRadius: 3, backgroundColor: t.colors.success },
+
+  centreRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   summaryText: { flex: 1 },
-  headline: { fontFamily: fonts.heading, fontSize: 26, color: t.colors.text },
-  muted: { fontFamily: fonts.body, fontSize: 13, color: t.colors.textMuted, marginTop: 2 },
-  spaced: { marginTop: spacing.lg },
+  headline: {
+    fontFamily: fonts.display,
+    fontSize: 25,
+    letterSpacing: -0.7,
+    color: t.colors.text,
+    fontVariant: ['tabular-nums'],
+  },
+  muted: { fontFamily: fonts.body, fontSize: 13.5, color: t.colors.textMuted, marginTop: 2 },
   walkBadge: {
     width: 46,
     height: 46,
@@ -568,6 +987,16 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  arrivedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  arrivedBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: t.colors.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
   campusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -577,43 +1006,60 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
-    marginTop: spacing.md,
   },
-  campusBadgeText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.success },
+  campusBadgeText: { fontFamily: fonts.bodySemi, fontSize: 12, color: t.colors.success },
+
   notice: {
     flexDirection: 'row',
     gap: spacing.sm,
     backgroundColor: t.colors.accentSoft,
     borderRadius: radius.md,
     padding: spacing.md,
-    marginTop: spacing.md,
   },
-  noticeText: { flex: 1, fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: t.colors.text },
-  steps: { maxHeight: 132, marginTop: spacing.md },
+  noticeText: {
+    flex: 1,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    color: t.colors.text,
+  },
+
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    paddingHorizontal: spacing.md,
+    height: 36,
+  },
+  optionOn: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
+  optionText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.textMuted },
+  optionTextOn: { fontFamily: fonts.bodySemi, color: t.colors.onBrand },
+
+  steps: { maxHeight: 132 },
   step: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: t.colors.border,
   },
   stepText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: t.colors.text },
-  stepDistance: { fontFamily: fonts.body, fontSize: 12, color: t.colors.textMuted },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
-  grow: { flex: 1 },
-  errorRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
-  errorText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: t.colors.danger },
-  locate: {
-    position: 'absolute',
-    right: spacing.lg,
-    top: spacing.lg,
-    width: 46,
-    height: 46,
-    borderRadius: radius.md,
-    backgroundColor: t.colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...t.shadow.soft,
+  stepDistance: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 12,
+    color: t.colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
+
+  errorRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+  errorText: { flex: 1, fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19, color: t.colors.text },
+
+  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  grow: { flex: 1 },
+  spaced: { marginTop: spacing.md },
 })

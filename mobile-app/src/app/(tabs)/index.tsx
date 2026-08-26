@@ -17,10 +17,12 @@ import {
 import { usePlaces } from '@/hooks/usePlaces'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import { fonts, glyphFor, radius, spacing, type Gradient } from '@/lib/theme'
+import { fonts, glow, glyphFor, radius, spacing, type Gradient } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { GradientTile, GradientView } from '@/components/ui/Gradient'
+import { GradientView } from '@/components/ui/Gradient'
+import { MeshGradient } from '@/components/ui/Mesh'
+import { BlurView } from 'expo-blur'
 import { CoverImage } from '@/components/ui/CoverImage'
 import { FadeInUp, PressCard, Pulse } from '@/components/ui/Motion'
 import { Shimmer } from '@/components/ui/Shimmer'
@@ -114,14 +116,9 @@ export default function HomeScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <GradientView colors={t.gradients.brand} style={styles.hero}>
-          {/* Two soft discs behind the text. A flat gradient panel reads as a
-              coloured rectangle; these give it depth without an image. */}
-          <View
-            style={[styles.blobThree, { backgroundColor: t.gradients.saffron[0] }]}
-          />
-          <View style={[styles.blob, styles.blobOne]} />
-          <View style={[styles.blob, styles.blobTwo]} />
+        {/* Four hues bleeding into one another rather than a two-stop fill —
+            see MeshGradient for why that is the whole point. */}
+        <MeshGradient style={styles.hero}>
 
           <SafeAreaView edges={['top']}>
             <View style={styles.heroTop}>
@@ -154,15 +151,23 @@ export default function HomeScreen() {
               Dev Sanskriti Vishwavidyalaya · Haridwar
             </Text>
 
-            <View style={styles.stats}>
+            {/* Real frosted glass over the mesh. The colours behind it stay
+                readable through the blur, which a flat translucent panel
+                cannot do — it just greys them. */}
+            <BlurView
+              intensity={28}
+              tint="light"
+              experimentalBlurMethod="dimezisBlurView"
+              style={styles.stats}
+            >
               <Stat value={buildings.length} label="Buildings" loading={loading} />
               <View style={styles.statDivider} />
               <Stat value={spots.length} label="Heritage sites" loading={loading} />
               <View style={styles.statDivider} />
               <Stat value={93} label="Acres" />
-            </View>
+            </BlurView>
           </SafeAreaView>
-        </GradientView>
+        </MeshGradient>
 
         <View style={styles.searchLift}>
           <Pressable
@@ -377,16 +382,21 @@ function Action({
   body: string
   onPress: () => void
 }) {
+  const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+
   return (
     <PressCard style={styles.actionCell} onPress={onPress}>
-      <View style={styles.action}>
-        <GradientTile colors={gradient} size={44} radius={15}>
-          {icon}
-        </GradientTile>
+      {/* The whole tile is the colour, not a small swatch on a white card, and
+          the shadow under it is that colour too. Four tiles in four hues is
+          what makes the screen read as colourful rather than as one brand
+          colour applied politely. */}
+      <GradientView colors={gradient} style={[styles.action, glow(gradient[0], t.mode)]}>
+        <View style={styles.actionSheen} />
+        {icon}
         <Text style={styles.actionTitle}>{title}</Text>
         <Text style={styles.actionBody}>{body}</Text>
-      </View>
+      </GradientView>
     </PressCard>
   )
 }
@@ -458,18 +468,6 @@ const makeStyles = (t: Theme) => StyleSheet.create({
    * than a rectangle of violet — a single second hue bent into a gradient is
    * what separates a hero from a header.
    */
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: '#FFFFFF' },
-  blobOne: { width: 230, height: 230, top: -84, right: -60, opacity: 0.1 },
-  blobTwo: { width: 150, height: 150, bottom: -50, left: -36, opacity: 0.06 },
-  blobThree: {
-    position: 'absolute',
-    width: 190,
-    height: 190,
-    borderRadius: 999,
-    top: -40,
-    left: -70,
-    opacity: 0.22,
-  },
 
   heroTop: {
     flexDirection: 'row',
@@ -530,10 +528,10 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: spacing.xl,
-    backgroundColor: 'rgba(255,255,255,0.13)',
     borderRadius: radius.lg,
+    overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(255,255,255,0.24)',
     paddingVertical: spacing.md + 2,
   },
   stat: { flex: 1, alignItems: 'center' },
@@ -576,14 +574,31 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   },
   actionCell: { width: '47.6%', flexGrow: 1 },
   action: {
-    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
+    overflow: 'hidden',
     padding: spacing.md,
-    gap: spacing.sm,
-    ...t.shadow.soft,
+    paddingTop: spacing.lg,
+    gap: 5,
+    minHeight: 104,
+    justifyContent: 'flex-end',
   },
-  actionTitle: { fontFamily: fonts.heading, fontSize: 14.5, color: t.colors.text },
-  actionBody: { fontFamily: fonts.body, fontSize: 11.5, color: t.colors.textMuted },
+  /** The lit top edge that stops a filled tile looking printed on. */
+  actionSheen: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1.5,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  actionTitle: {
+    fontFamily: fonts.heading,
+    fontSize: 14.5,
+    letterSpacing: -0.2,
+    color: t.colors.onBrand,
+    marginTop: spacing.sm,
+  },
+  actionBody: { fontFamily: fonts.body, fontSize: 11.5, color: 'rgba(255,255,255,0.8)' },
 
   sectionHeader: {
     flexDirection: 'row',

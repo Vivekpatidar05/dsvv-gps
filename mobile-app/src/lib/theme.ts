@@ -155,10 +155,10 @@ export interface Palette {
 }
 
 const LIGHT: Palette = {
-  bg: '#F2F2F9',
+  bg: '#F7F6FE',
   surface: '#FFFFFF',
-  surfaceAlt: '#F7F7FC',
-  sunken: '#E9E8F3',
+  surfaceAlt: '#F3F1FD',
+  sunken: '#EAE7FA',
   raised: '#FFFFFF',
 
   text: '#12102B',
@@ -169,9 +169,9 @@ const LIGHT: Palette = {
   border: '#E6E4F0',
   borderStrong: '#D4D1E4',
 
-  brand: '#3A2FA0',
-  brandDeep: '#241E5C',
-  brandSoft: '#EBE9F8',
+  brand: '#5B3FE8',
+  brandDeep: '#2B1B72',
+  brandSoft: '#EDE9FE',
 
   accent: '#E8760C',
   accentSoft: '#FFF1E2',
@@ -201,11 +201,11 @@ const LIGHT: Palette = {
  * on a dark ground, so elevation is carried by surface value and a hairline.
  */
 const DARK: Palette = {
-  bg: '#0C0A1C',
-  surface: '#171433',
-  surfaceAlt: '#1E1A40',
-  sunken: '#110E28',
-  raised: '#211C4A',
+  bg: '#0B0820',
+  surface: '#171136',
+  surfaceAlt: '#1F1848',
+  sunken: '#110C2B',
+  raised: '#221A52',
 
   text: '#F3F1FF',
   textMuted: '#A9A4C8',
@@ -215,9 +215,9 @@ const DARK: Palette = {
   border: '#292352',
   borderStrong: '#3A3470',
 
-  brand: '#8B7BFF',
-  brandDeep: '#4B3FC4',
-  brandSoft: '#231E4E',
+  brand: '#9B84FF',
+  brandDeep: '#3B2A9E',
+  brandSoft: '#241B55',
 
   accent: '#FFA23A',
   accentSoft: '#38271A',
@@ -279,32 +279,51 @@ const CATEGORY_COLORS: Record<Mode, Record<string, string>> = {
  */
 const GRADIENTS: Record<Mode, Record<GradientName, Gradient>> = {
   light: {
-    brand: ['#5B4EE0', '#2A2270'],
-    brandSoft: ['#7A6CF5', '#4B3FC4'],
-    saffron: ['#FFB055', '#E06A00'],
-    teal: ['#3FE0BA', '#0B7157'],
+    brand: ['#7C5CFF', '#4C2FD6'],
+    brandSoft: ['#9B84FF', '#5B3FE8'],
+    saffron: ['#FFC24A', '#E08300'],
+    teal: ['#37D2F0', '#0E86B8'],
     hostel: ['#FFD166', '#C97C12'],
-    clay: ['#FF9C82', '#A63327'],
+    clay: ['#FF6FA8', '#E0246F'],
     sky: ['#6EBAF7', '#12569C'],
-    leaf: ['#8FE0A2', '#357F44'],
-    violet: ['#B49CFF', '#4B3FC4'],
-    rose: ['#FF9DBE', '#C22F68'],
+    leaf: ['#7BE3A8', '#1E8F5E'],
+    violet: ['#B49CFF', '#5B3FE8'],
+    rose: ['#FF6FA8', '#C22F68'],
     night: ['#2F2960', '#141130'],
     dawn: ['#FF9A6B', '#8B4DD6'],
   },
   dark: {
-    brand: ['#7A6CF5', '#3A2FA0'],
-    brandSoft: ['#8B7BFF', '#5B4EE0'],
-    saffron: ['#FFB055', '#D96C0A'],
-    teal: ['#4CE8C4', '#12876A'],
+    brand: ['#9B84FF', '#5B3FE8'],
+    brandSoft: ['#B49CFF', '#7C5CFF'],
+    saffron: ['#FFCE6A', '#E08300'],
+    teal: ['#5CDDF5', '#1197CC'],
     hostel: ['#FFD97A', '#C9871F'],
-    clay: ['#FFA894', '#B8483A'],
+    clay: ['#FF8CBE', '#D1357F'],
     sky: ['#7CC6FF', '#1E6BB8'],
-    leaf: ['#9BE8AD', '#3F9A52'],
-    violet: ['#C0AAFF', '#5B4EE0'],
-    rose: ['#FFAECB', '#D14A7E'],
+    leaf: ['#8DEBBB', '#25A06D'],
+    violet: ['#C0AAFF', '#7C5CFF'],
+    rose: ['#FF8CBE', '#D14A7E'],
     night: ['#241F52', '#0E0B24'],
     dawn: ['#FF9A6B', '#8B4DD6'],
+  },
+}
+
+/**
+ * The four hues the Aurora header is built from.
+ *
+ * Not a gradient pair but a set of centres, each painted as its own soft disc
+ * and allowed to overlap. Two stops of one hue is a coloured rectangle; four
+ * hues bleeding into each other is the thing that reads as designed, and it is
+ * the whole visual argument of this direction.
+ */
+export const MESH: Record<Mode, { base: Gradient; blooms: string[] }> = {
+  light: {
+    base: ['#5B3FE8', '#2B1B72'],
+    blooms: ['#7C5CFF', '#FF4D9D', '#FFB020', '#37D2F0'],
+  },
+  dark: {
+    base: ['#3B2A9E', '#140E33'],
+    blooms: ['#7C5CFF', '#D93A82', '#C98A1F', '#2196C4'],
   },
 }
 

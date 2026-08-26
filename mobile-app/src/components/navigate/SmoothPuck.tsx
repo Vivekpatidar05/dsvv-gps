@@ -1,7 +1,9 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import Svg, { Path } from 'react-native-svg'
 import Mapbox from '@/lib/mapbox'
 import { snapToLine, type Position } from '@/lib/route-progress'
+import { shortestRotation } from '@/lib/geo'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import type { LatLng } from '@/lib/geo'
@@ -13,11 +15,11 @@ const GLIDE_MS = 950
 const FRAME_MS = 40
 
 /**
- * The moving dot during navigation.
+ * The moving arrow during navigation.
  *
  * Mapbox's built-in UserLocation draws exactly what the GPS chip reports, and
  * a chip reports a position several metres from the last one every second or
- * so. That is why the dot teleports. This does the two things a real
+ * so. That is why the dot teleports. This does the three things a real
  * navigation app does with that data:
  *
  * 1. Snaps the position onto the route line. Almost all GPS error on a
@@ -25,6 +27,10 @@ const FRAME_MS = 40
  *    projecting onto it removes most of the jitter outright.
  * 2. Glides between fixes instead of jumping to them. The data is still
  *    discrete; only the drawing is continuous.
+ * 3. Points along the route rather than showing a featureless dot, and turns
+ *    to the new course the same way it glides to the new position. A dot tells
+ *    you where you are; an arrow tells you which way you are facing, which is
+ *    the question someone standing at a junction is actually asking.
  *
  * Isolated in its own component on purpose: it re-renders about 25 times a
  * second, and the map, route sheet and instruction banner must not.
@@ -32,17 +38,26 @@ const FRAME_MS = 40
 export const SmoothPuck = memo(function SmoothPuck({
   position,
   routeLine,
+  course,
 }: {
   position: LatLng | null
   routeLine: Position[]
+  /** Bearing of the route under the walker, in degrees. */
+  course: number | null
 }) {
+  const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const [drawn, setDrawn] = useState<Position | null>(null)
+  const [heading, setHeading] = useState(0)
 
   const fromRef = useRef<Position | null>(null)
   const toRef = useRef<Position | null>(null)
   const startedRef = useRef(0)
   const frameRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  /** Accumulated so the arrow never sweeps the long way round through north. */
+  const turnRef = useRef(0)
+  const targetTurnRef = useRef(0)
 
   // A new fix becomes the target of a fresh glide from wherever we are now.
   useEffect(() => {
@@ -63,7 +78,13 @@ export const SmoothPuck = memo(function SmoothPuck({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position, routeLine])
 
-  // The glide itself.
+  useEffect(() => {
+    if (course === null) return
+    const normalised = ((targetTurnRef.current % 360) + 360) % 360
+    targetTurnRef.current += shortestRotation(normalised, course)
+  }, [course])
+
+  // The glide itself, position and rotation together.
   useEffect(() => {
     function tick() {
       const from = fromRef.current
@@ -80,6 +101,14 @@ export const SmoothPuck = memo(function SmoothPuck({
           from[0] + (to[0] - from[0]) * eased,
           from[1] + (to[1] - from[1]) * eased,
         ])
+      }
+
+      // Rotation chases its target continuously rather than in steps, so a
+      // bend reads as the arrow turning rather than snapping.
+      const gap = targetTurnRef.current - turnRef.current
+      if (Math.abs(gap) > 0.1) {
+        turnRef.current += gap * 0.18
+        setHeading(turnRef.current)
       }
 
       frameRef.current = setTimeout(tick, FRAME_MS)
@@ -101,7 +130,16 @@ export const SmoothPuck = memo(function SmoothPuck({
       allowOverlap
     >
       <View style={styles.halo}>
-        <View style={styles.dot} />
+        <View style={[styles.dot, { transform: [{ rotate: `${heading}deg` }] }]}>
+          <Svg width={17} height={17} viewBox="0 0 24 24">
+            {/* A chevron rather than a triangle: the notch at the base is what
+                makes the direction readable at 17 points across. */}
+            <Path
+              d="M12 3 L20.5 21 L12 16.4 L3.5 21 Z"
+              fill={t.colors.onBrand}
+            />
+          </Svg>
+        </View>
       </View>
     </Mapbox.MarkerView>
   )
@@ -109,20 +147,22 @@ export const SmoothPuck = memo(function SmoothPuck({
 
 const makeStyles = (t: Theme) => StyleSheet.create({
   halo: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(36,30,92,0.18)',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: t.mode === 'dark' ? 'rgba(139,123,255,0.22)' : 'rgba(91,78,224,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   dot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: t.colors.brandDeep,
-    borderWidth: 3,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: t.colors.brand,
+    borderWidth: 2.5,
     borderColor: t.colors.onBrand,
-    ...t.shadow.soft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...t.shadow.lift,
   },
 })
