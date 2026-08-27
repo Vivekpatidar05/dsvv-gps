@@ -71,3 +71,10 @@ src/
 - **Deep links** are `dsvvgps://building/{slug}`, `dsvvgps://spot/{slug}` and
   `dsvvgps://checkin`. These are printed on physical signs — the scheme and
   slugs cannot change without reprinting every board on campus.
+- **`preview` and `production` build for phones only.** `eas.json` sets
+  `ORG_GRADLE_PROJECT_reactNativeArchitectures` to `arm64-v8a,armeabi-v7a`,
+  which Gradle reads as the project property React Native's plugin looks for.
+  Without it the APK also carries `x86` and `x86_64` — 106 MB of libraries no
+  physical Android phone can execute, because those are emulator
+  architectures. The `development` profile deliberately keeps all four so the
+  app still runs in an emulator on a laptop.
