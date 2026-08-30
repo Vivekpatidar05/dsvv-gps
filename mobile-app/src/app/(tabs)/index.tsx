@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
@@ -59,7 +59,7 @@ export default function HomeScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
-  const { places, loading } = usePlaces()
+  const { places, loading, refreshing, reload } = usePlaces()
   const [here, setHere] = useState<Location.LocationObject | null>(null)
 
   useEffect(() => {
@@ -115,6 +115,14 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={reload}
+            colors={[t.colors.brand]}
+            tintColor={t.colors.brand}
+          />
+        }
       >
         {/* Four hues bleeding into one another rather than a two-stop fill —
             see MeshGradient for why that is the whole point. */}
@@ -180,6 +188,46 @@ export default function HomeScreen() {
             <Text style={styles.searchText}>Search any building or temple…</Text>
           </Pressable>
         </View>
+
+        {/* First card after the search, not last on the page: "walk me to the
+            nearest thing" is the likeliest task for someone standing on
+            campus, and burying it below the fold made it a secret. */}
+        {closest && (
+          <FadeInUp index={0}>
+            <PressCard
+              style={styles.banner}
+              onPress={() =>
+                router.push({
+                  pathname: '/navigate',
+                  params: {
+                    lat: String(closest.latitude),
+                    lng: String(closest.longitude),
+                    name: closest.name,
+                  },
+                })
+              }
+            >
+              <GradientView colors={t.gradients.night} style={styles.bannerFill}>
+                <View style={styles.bannerIcon}>
+                  <Navigation size={18} color={t.colors.onBrand} />
+                </View>
+                <View style={styles.bannerBody}>
+                  <Text style={styles.bannerLabel}>Closest to you right now</Text>
+                  <Text style={styles.bannerTitle} numberOfLines={1}>
+                    {closest.name}
+                  </Text>
+                  <Text style={styles.bannerText}>
+                    {formatDistance(distanceMetres(here!.coords, closest))} away · tap to walk
+                    there
+                  </Text>
+                </View>
+                <View style={styles.bannerArrow}>
+                  <ChevronRight size={20} color={t.colors.onBrand} />
+                </View>
+              </GradientView>
+            </PressCard>
+          </FadeInUp>
+        )}
 
         <FadeInUp index={0}>
           <View style={styles.actions}>
@@ -286,42 +334,6 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {closest && (
-          <FadeInUp index={3}>
-            <PressCard
-              style={styles.banner}
-              onPress={() =>
-                router.push({
-                  pathname: '/navigate',
-                  params: {
-                    lat: String(closest.latitude),
-                    lng: String(closest.longitude),
-                    name: closest.name,
-                  },
-                })
-              }
-            >
-              <GradientView colors={t.gradients.night} style={styles.bannerFill}>
-                <View style={styles.bannerIcon}>
-                  <Navigation size={18} color={t.colors.onBrand} />
-                </View>
-                <View style={styles.bannerBody}>
-                  <Text style={styles.bannerLabel}>Closest to you right now</Text>
-                  <Text style={styles.bannerTitle} numberOfLines={1}>
-                    {closest.name}
-                  </Text>
-                  <Text style={styles.bannerText}>
-                    {formatDistance(distanceMetres(here!.coords, closest))} away · tap to walk
-                    there
-                  </Text>
-                </View>
-                <View style={styles.bannerArrow}>
-                  <ChevronRight size={20} color={t.colors.onBrand} />
-                </View>
-              </GradientView>
-            </PressCard>
-          </FadeInUp>
-        )}
       </ScrollView>
     </View>
   )
@@ -676,7 +688,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   categoryLabel: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: t.colors.onBrand },
   categoryCount: { fontFamily: fonts.body, fontSize: 10.5, color: 'rgba(255,255,255,0.78)' },
 
-  banner: { marginHorizontal: spacing.lg, marginTop: spacing.xl },
+  banner: { marginHorizontal: spacing.lg, marginTop: spacing.lg },
   bannerFill: {
     flexDirection: 'row',
     alignItems: 'center',

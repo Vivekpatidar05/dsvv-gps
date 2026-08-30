@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Stack, useRouter } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -19,6 +20,7 @@ import { fonts } from '@/lib/theme'
 import { isConfigured, missingEnv } from '@/lib/env'
 import { SetupNeeded } from '@/components/SetupNeeded'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { OfflineToast } from '@/components/ui/OfflineToast'
 import { ONBOARDING_KEY } from './onboarding'
 
 // Hold the splash until the fonts are ready, so the first frame is not drawn in
@@ -46,11 +48,15 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null
 
   return (
-    <ThemeProvider>
-      <ErrorBoundary>
-        <Chrome />
-      </ErrorBoundary>
-    </ThemeProvider>
+    // The gesture root must sit above every screen for the draggable place
+    // sheet and the pinch-to-zoom viewer to receive touches at all.
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider>
+        <ErrorBoundary>
+          <Chrome />
+        </ErrorBoundary>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   )
 }
 
@@ -113,6 +119,9 @@ function Chrome(): ReactNode {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       </Stack>
+
+      {/* Above every screen: connectivity changes are app-wide news. */}
+      <OfflineToast />
     </>
   )
 }

@@ -5,6 +5,7 @@ import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientView } from '@/components/ui/Gradient'
+import { SpeakingWave } from '@/components/ui/SpeakingWave'
 
 /** Compact codes for the language chips, as in the design. */
 const SHORT: Record<string, string> = { en: 'EN', hi: 'हिं', sa: 'सं' }
@@ -47,7 +48,13 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
             {guide.speaking ? 'Playing audio guide' : 'Play Audio Guide'}
           </Text>
           <View style={styles.sub}>
-            <Volume2 size={12} color={t.colors.textMuted} />
+            {/* A moving wave while it plays: the card should visibly be
+                speaking, not merely claim to be. */}
+            {guide.speaking ? (
+              <SpeakingWave playing color={t.colors.brand} height={12} />
+            ) : (
+              <Volume2 size={12} color={t.colors.textMuted} />
+            )}
             <Text style={styles.subText}>
               {guide.speaking ? `In ${guide.active.label}` : 'Listen while you walk'}
             </Text>

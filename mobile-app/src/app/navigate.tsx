@@ -41,6 +41,7 @@ import {
 } from '@/lib/route-tracker'
 import { buildCampusSteps } from '@/lib/campus-steps'
 import { useNavigationVoice } from '@/hooks/useNavigationVoice'
+import { useLineReveal } from '@/hooks/useLineReveal'
 import { SmoothPuck } from '@/components/navigate/SmoothPuck'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
@@ -273,6 +274,11 @@ export default function NavigateScreen() {
     return splitAtFix(geometry, fix)
   }, [geometry, fix, navigating])
 
+  // In preview, a newly planned route sweeps onto the map from the walker's
+  // end rather than snapping on whole. Once navigation starts the line is
+  // owned by the split above and this passes through untouched.
+  const sweptRoute = useLineReveal(!navigating && route ? route.coordinates : null, 900)
+
   // Advance the instruction, and re-plan if the walker has genuinely left it.
   useEffect(() => {
     const current = routeRef.current
@@ -433,7 +439,7 @@ export default function NavigateScreen() {
               course={course}
             />
           ) : (
-            <Mapbox.UserLocation visible androidRenderMode="normal" showsUserHeadingIndicator />
+            <Mapbox.UserLocation visible androidRenderMode="compass" showsUserHeadingIndicator />
           )}
 
           {/* The part already walked, drawn faint and beneath. */}
@@ -468,7 +474,7 @@ export default function NavigateScreen() {
                 properties: {},
                 geometry: {
                   type: 'LineString',
-                  coordinates: split ? split.remaining : route.coordinates,
+                  coordinates: split ? split.remaining : (sweptRoute ?? route.coordinates),
                 },
               }}
             >

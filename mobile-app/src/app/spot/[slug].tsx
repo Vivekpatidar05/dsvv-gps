@@ -1,13 +1,13 @@
-import { useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Animated, Share, StyleSheet, Text, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import * as Location from 'expo-location'
 import {
   Camera,
   CameraOff,
   Clock,
-  Compass,
+  Footprints,
   Landmark,
-  Navigation,
   Shirt,
   Sparkles,
 } from 'lucide-react-native'
@@ -15,6 +15,7 @@ import { fetchTouristSpotBySlug } from '@/lib/details'
 import { useCachedQuery } from '@/hooks/useCachedQuery'
 import { useAudioGuide } from '@/hooks/useAudioGuide'
 import { touristCategoryLabel } from '@/lib/tourist'
+import { distanceMetres, formatDistance } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -23,22 +24,42 @@ import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
 import { PanoramaViewer } from '@/components/PanoramaViewer'
 import { PhotoGallery } from '@/components/PhotoGallery'
-import { DetailHero } from '@/components/detail/DetailHero'
-import { DetailTabs, type DetailTab } from '@/components/detail/DetailTabs'
-import { DetailState, Fact, Paragraph, SectionTitle } from '@/components/DetailScaffold'
-import { Button, ButtonRow } from '@/components/ui/Button'
+import { ParallaxHero } from '@/components/detail/ParallaxHero'
+import { DetailActionBar } from '@/components/detail/DetailActionBar'
+import { MetaChip, MetaChipRow } from '@/components/detail/QuickFacts'
+import {
+  DetailState,
+  ExpandableParagraph,
+  Fact,
+  SectionTitle,
+} from '@/components/DetailScaffold'
+import { FadeInUp } from '@/components/ui/Motion'
 
 export default function TouristSpotDetailScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const router = useRouter()
-  const [tab, setTab] = useState<DetailTab>('info')
+  const scrollY = useRef(new Animated.Value(0)).current
+  const [here, setHere] = useState<Location.LocationObject | null>(null)
 
   const query = useCachedQuery(slug ? `spot:${slug}` : null, () =>
     fetchTouristSpotBySlug(slug!),
   )
   const spot: TouristSpot | null = query.data ?? null
+
+  useEffect(() => {
+    let cancelled = false
+    Location.getForegroundPermissionsAsync()
+      .then(({ granted }) => (granted ? Location.getLastKnownPositionAsync() : null))
+      .then((position) => {
+        if (!cancelled && position) setHere(position)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const guide = useAudioGuide({
     description: spot?.description ?? null,
@@ -46,6 +67,15 @@ export default function TouristSpotDetailScreen() {
     descriptionSa: spot?.description_sa ?? null,
     ready: spot !== null,
   })
+
+  const heroPhotos = useMemo(() => {
+    if (!spot) return []
+    const set = spot.cover_photo ? [spot.cover_photo] : []
+    for (const url of spot.photos) {
+      if (!set.includes(url)) set.push(url)
+    }
+    return set
+  }, [spot])
 
   if (query.loading || query.error || spot === null) {
     return (
@@ -60,105 +90,131 @@ export default function TouristSpotDetailScreen() {
     )
   }
 
+  const metres = here ? distanceMetres(here.coords, spot) : null
+
+  const goNavigate = () =>
+    router.push({
+      pathname: '/navigate',
+      params: {
+        name: spot.name,
+        lat: String(spot.latitude),
+        lng: String(spot.longitude),
+      },
+    })
+
+  const goPointMe = () =>
+    router.push({
+      pathname: '/ar',
+      params: {
+        name: spot.name,
+        lat: String(spot.latitude),
+        lng: String(spot.longitude),
+      },
+    })
+
+  const share = () =>
+    Share.share({
+      message: `${spot.name} — find it on the DSVV campus with the DSVV GPS app: dsvvgps://spot/${spot.slug}`,
+    }).catch(() => undefined)
+
   return (
     <>
       {/* The hero carries its own back button, so no native header. */}
       <Stack.Screen options={{ headerShown: false }} />
 
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <DetailHero
-          name={spot.name}
-          category={spot.category}
-          categoryLabel={touristCategoryLabel(spot.category)}
-          tone={t.spotColor}
-          coverPhoto={spot.cover_photo}
-          meta={spot.best_visit_time ? `Best: ${spot.best_visit_time}` : null}
-        />
-
-        <View style={styles.body}>
-          {query.stale && <OfflineNotice cachedAt={query.cachedAt} />}
-
-          {spot.short_desc ? <Text style={styles.lede}>{spot.short_desc}</Text> : null}
-
-          {/* Above anything else: someone deciding whether to walk over needs
-              the rules, not the history. */}
-          {spot.dress_code ? (
-            <View style={styles.notice}>
-              <Shirt size={16} color={t.colors.accent} />
-              <View style={styles.noticeBody}>
-                <Text style={styles.noticeLabel}>Dress code</Text>
-                <Text style={styles.noticeText}>{spot.dress_code}</Text>
-              </View>
-            </View>
-          ) : null}
-
-          {!spot.photography_allowed && (
-            <View style={styles.warning}>
-              <CameraOff size={16} color={t.colors.danger} />
-              <Text style={styles.warningText}>Photography is not permitted here</Text>
-            </View>
+      <View style={styles.screen}>
+        <Animated.ScrollView
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: true },
           )}
-
-          <ButtonRow>
-            <Button
-              label="Navigate"
-              variant="primary"
-              icon={<Navigation size={16} color={t.colors.onBrand} />}
-              onPress={() =>
-                router.push({
-                  pathname: '/navigate',
-                  params: {
-                    name: spot.name,
-                    lat: String(spot.latitude),
-                    lng: String(spot.longitude),
-                  },
-                })
-              }
-              style={styles.flex}
-            />
-            <Button
-              label="Point me"
-              variant="secondary"
-              icon={<Compass size={16} color={t.colors.text} />}
-              onPress={() =>
-                router.push({
-                  pathname: '/ar',
-                  params: {
-                    name: spot.name,
-                    lat: String(spot.latitude),
-                    lng: String(spot.longitude),
-                  },
-                })
-              }
-              style={styles.flex}
-            />
-          </ButtonRow>
-
-          <AudioGuide guide={guide} />
-
-          <DetailTabs
-            value={tab}
-            onChange={setTab}
-            photoCount={spot.photos.length}
-            hasPanorama={Boolean(spot.panorama_url)}
+          scrollEventThrottle={16}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <ParallaxHero
+            photos={heroPhotos}
+            category="heritage"
+            scrollY={scrollY}
+            onShare={share}
           />
 
-          {tab === 'info' && (
-            <View>
-              {spot.description ? (
-                <>
-                  <SectionTitle>About</SectionTitle>
-                  <Paragraph>{spot.description}</Paragraph>
-                </>
-              ) : null}
+          <View style={styles.card}>
+            <View style={[styles.categoryChip, { backgroundColor: `${t.spotColor}1F` }]}>
+              <View style={[styles.dot, { backgroundColor: t.spotColor }]} />
+              <Text style={[styles.categoryText, { color: t.spotColor }]}>
+                {touristCategoryLabel(spot.category)}
+              </Text>
+            </View>
 
-              {spot.spiritual_significance ? (
-                <>
-                  <SectionTitle>Spiritual significance</SectionTitle>
-                  <Paragraph>{spot.spiritual_significance}</Paragraph>
-                </>
-              ) : null}
+            <Text style={styles.name}>{spot.name}</Text>
 
+            <MetaChipRow>
+              {metres !== null && (
+                <MetaChip
+                  icon={<Footprints size={13} color={t.colors.brand} />}
+                  label={`${formatDistance(metres)} · ~${Math.max(1, Math.round(metres / 80))} min`}
+                />
+              )}
+              {spot.best_visit_time ? (
+                <MetaChip
+                  icon={<Clock size={13} color={t.colors.textMuted} />}
+                  label={`Best: ${spot.best_visit_time}`}
+                />
+              ) : null}
+              <MetaChip
+                icon={
+                  spot.photography_allowed ? (
+                    <Camera size={13} color={t.colors.success} />
+                  ) : (
+                    <CameraOff size={13} color={t.colors.danger} />
+                  )
+                }
+                label={spot.photography_allowed ? 'Photos allowed' : 'No photography'}
+                color={spot.photography_allowed ? t.colors.success : t.colors.danger}
+                background={
+                  spot.photography_allowed ? t.colors.successSoft : t.colors.dangerSoft
+                }
+              />
+            </MetaChipRow>
+
+            {query.stale && (
+              <View style={styles.noticeWrap}>
+                <OfflineNotice cachedAt={query.cachedAt} />
+              </View>
+            )}
+
+            {spot.short_desc ? <Text style={styles.lede}>{spot.short_desc}</Text> : null}
+
+            {/* Above anything else: someone deciding whether to walk over needs
+                the rules, not the history. */}
+            {spot.dress_code ? (
+              <View style={styles.notice}>
+                <Shirt size={16} color={t.colors.accent} />
+                <View style={styles.noticeBody}>
+                  <Text style={styles.noticeLabel}>Dress code</Text>
+                  <Text style={styles.noticeText}>{spot.dress_code}</Text>
+                </View>
+              </View>
+            ) : null}
+
+            <AudioGuide guide={guide} />
+
+            {spot.description ? (
+              <FadeInUp index={0}>
+                <SectionTitle>About</SectionTitle>
+                <ExpandableParagraph text={spot.description} />
+              </FadeInUp>
+            ) : null}
+
+            {spot.spiritual_significance ? (
+              <FadeInUp index={1}>
+                <SectionTitle>Spiritual significance</SectionTitle>
+                <ExpandableParagraph text={spot.spiritual_significance} />
+              </FadeInUp>
+            ) : null}
+
+            <FadeInUp index={2}>
               <SectionTitle>Visiting</SectionTitle>
               <View style={styles.facts}>
                 <Fact icon={Clock} label="Best time" value={spot.best_visit_time} />
@@ -175,39 +231,75 @@ export default function TouristSpotDetailScreen() {
                   value={touristCategoryLabel(spot.category)}
                 />
               </View>
-            </View>
-          )}
+            </FadeInUp>
 
-          {tab === 'photos' && <PhotoGallery photos={spot.photos} />}
+            {spot.photos.length > 0 && (
+              <FadeInUp index={3}>
+                <SectionTitle>Gallery</SectionTitle>
+                <PhotoGallery photos={spot.photos} />
+              </FadeInUp>
+            )}
 
-          {tab === 'panorama' && spot.panorama_url && (
-            <PanoramaViewer url={spot.panorama_url} />
-          )}
-        </View>
-      </ScrollView>
+            {spot.panorama_url && (
+              <FadeInUp index={4}>
+                <SectionTitle>Look around in 360°</SectionTitle>
+                <PanoramaViewer url={spot.panorama_url} />
+              </FadeInUp>
+            )}
+          </View>
+        </Animated.ScrollView>
+
+        <DetailActionBar onNavigate={goNavigate} onPointMe={goPointMe} audio={guide} />
+      </View>
     </>
   )
 }
 
 const makeStyles = (t: Theme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.colors.bg },
-  content: { paddingBottom: spacing.xxl },
-  body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  content: { paddingBottom: 132 },
+  card: {
+    backgroundColor: t.colors.bg,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    marginTop: -26,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+  },
+  categoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    height: 26,
+  },
+  dot: { width: 7, height: 7, borderRadius: 3.5 },
+  categoryText: { fontFamily: fonts.bodyMedium, fontSize: 12 },
+  name: {
+    fontFamily: fonts.heading,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.5,
+    color: t.colors.text,
+    marginTop: spacing.sm,
+  },
+  noticeWrap: { marginTop: spacing.md },
   lede: {
     fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 22,
     color: t.colors.textMuted,
-    marginBottom: spacing.lg,
+    marginTop: spacing.lg,
   },
-  flex: { flex: 1 },
   notice: {
     flexDirection: 'row',
     gap: spacing.md,
     backgroundColor: t.colors.accentSoft,
     borderRadius: radius.lg,
     padding: spacing.md,
-    marginBottom: spacing.md,
+    marginTop: spacing.lg,
   },
   noticeBody: { flex: 1 },
   noticeLabel: {
@@ -223,18 +315,6 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     color: t.colors.text,
     marginTop: 1,
   },
-  warning: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    alignSelf: 'flex-start',
-    backgroundColor: t.colors.dangerSoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  warningText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.danger },
   facts: {
     backgroundColor: t.colors.surface,
     borderRadius: radius.lg,

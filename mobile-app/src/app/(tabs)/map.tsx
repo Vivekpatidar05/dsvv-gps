@@ -2,9 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
-import { Layers, Locate, RefreshCw, TriangleAlert } from 'lucide-react-native'
+import * as Haptics from 'expo-haptics'
+import type BottomSheet from '@gorhom/bottom-sheet'
+import { Compass, Layers, Locate, RefreshCw, TriangleAlert } from 'lucide-react-native'
+import { useRouter } from 'expo-router'
 import Mapbox from '@/lib/mapbox'
 import { usePlaces } from '@/hooks/usePlaces'
+import { useCampusGraph } from '@/hooks/useCampusGraph'
+import { useLineReveal } from '@/hooks/useLineReveal'
+import { findCampusRoute } from '@/lib/campus-graph'
 import { env } from '@/lib/env'
 import { distanceMetres } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
@@ -12,11 +18,10 @@ import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import type { Place, PlaceKind } from '@/lib/places'
 import { PlaceMarker } from '@/components/PlaceMarker'
-import { PlaceCard } from '@/components/PlaceCard'
+import { PlaceSheet } from '@/components/map/PlaceSheet'
 import { OfflineNotice } from '@/components/OfflineNotice'
 import { FilterChips } from '@/components/ui/Chips'
 import { SearchField } from '@/components/ui/SearchField'
-import { SlideUp } from '@/components/ui/Motion'
 import { GradientView } from '@/components/ui/Gradient'
 
 /** Haridwar, used only if the campus centre is unset — see .env.example. */
@@ -36,8 +41,11 @@ const FILTERS: { value: MapFilter; label: string }[] = [
 export default function CampusMapScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const router = useRouter()
   const { places, loading, error, stale, cachedAt, reload } = usePlaces()
+  const { graph } = useCampusGraph()
   const cameraRef = useRef<Mapbox.Camera>(null)
+  const sheetRef = useRef<BottomSheet>(null)
 
   const [selected, setSelected] = useState<Place | null>(null)
   const [search, setSearch] = useState('')
@@ -49,6 +57,8 @@ export default function CampusMapScreen() {
   // every vector basemap, so the aerial view is the only way to see where the
   // paths actually run.
   const [satellite, setSatellite] = useState(false)
+  // True once the map has been rotated away from north — shows the reset.
+  const [rotated, setRotated] = useState(false)
 
   const hasCampusCentre = env.campus.lat !== 0 && env.campus.lng !== 0
   const center: [number, number] = hasCampusCentre
@@ -94,21 +104,82 @@ export default function CampusMapScreen() {
     })
   }, [places, search, filter])
 
-  const flyTo = useCallback((place: Place) => {
-    cameraRef.current?.setCamera({
-      centerCoordinate: [place.longitude, place.latitude],
-      zoomLevel: 18,
-      animationDuration: 700,
-    })
+  /**
+   * The walking route from the visitor to the selected pin, previewed before
+   * they commit to navigating — the map answers "how would I get there?" the
+   * moment the pin is tapped, which is what the big map apps taught everyone
+   * to expect.
+   *
+   * The origin is read through a ref and the memo keyed on the selection, so
+   * the preview is computed once per tap rather than re-planned on every GPS
+   * fix while the sheet is open.
+   */
+  const hereRef = useRef(here)
+  hereRef.current = here
+
+  const preview = useMemo(() => {
+    const origin = hereRef.current
+    if (!selected || !origin || !graph) return null
+
+    const route = findCampusRoute(graph, origin.coords, selected)
+    if (!route) return null
+
+    return {
+      metres:
+        route.metres +
+        distanceMetres(origin.coords, {
+          latitude: route.coordinates[0][1],
+          longitude: route.coordinates[0][0],
+        }) +
+        distanceMetres(selected, {
+          latitude: route.coordinates[route.coordinates.length - 1][1],
+          longitude: route.coordinates[route.coordinates.length - 1][0],
+        }),
+      // Touch both endpoints: the graph route runs node to node, and a dashed
+      // line that stops short of the pin reads as broken.
+      coordinates: [
+        [origin.coords.longitude, origin.coords.latitude] as [number, number],
+        ...route.coordinates,
+        [selected.longitude, selected.latitude] as [number, number],
+      ],
+    }
+  }, [selected, graph])
+
+  const revealed = useLineReveal(preview?.coordinates ?? null)
+
+  // Frame the selection: the whole route when one exists, otherwise the pin
+  // lifted above the sheet.
+  useEffect(() => {
+    if (!selected) return
+
+    if (preview && preview.coordinates.length > 1) {
+      const lngs = preview.coordinates.map((position) => position[0])
+      const lats = preview.coordinates.map((position) => position[1])
+      cameraRef.current?.fitBounds(
+        [Math.max(...lngs), Math.max(...lats)],
+        [Math.min(...lngs), Math.min(...lats)],
+        [110, 70, 380, 70],
+        800,
+      )
+    } else {
+      cameraRef.current?.setCamera({
+        centerCoordinate: [selected.longitude, selected.latitude],
+        zoomLevel: 17.6,
+        padding: { paddingTop: 0, paddingLeft: 0, paddingRight: 0, paddingBottom: 320 },
+        animationDuration: 700,
+      })
+    }
+  }, [selected, preview])
+
+  const selectPlace = useCallback((place: Place) => {
+    Haptics.selectionAsync().catch(() => undefined)
+    setSelected(place)
   }, [])
 
-  const selectPlace = useCallback(
-    (place: Place) => {
-      setSelected(place)
-      flyTo(place)
-    },
-    [flyTo],
-  )
+  const closeSheet = useCallback(() => {
+    // close() runs the exit animation; onClose then clears the selection.
+    sheetRef.current?.close()
+  }, [])
 
   const goToMyLocation = useCallback(async () => {
     try {
@@ -141,15 +212,50 @@ export default function CampusMapScreen() {
         scaleBarEnabled={false}
         logoEnabled
         attributionEnabled
-        onPress={() => setSelected(null)}
+        onPress={closeSheet}
         onDidFailLoadingMap={() => setMapFailed(true)}
+        onCameraChanged={(state) => {
+          const heading = ((state.properties.heading % 360) + 360) % 360
+          const away = Math.min(heading, 360 - heading)
+          // A boolean flip, not the raw heading: this fires on every frame of
+          // every gesture, and the screen must not re-render along with it.
+          setRotated((current) => (away > 5 ? true : current && away > 0.5))
+        }}
       >
         <Mapbox.Camera
           ref={cameraRef}
           defaultSettings={{ centerCoordinate: center, zoomLevel: env.campus.zoom }}
         />
 
-        {locationGranted && <Mapbox.UserLocation visible androidRenderMode="normal" />}
+        {/* Compass mode: the dot grows a heading arrow and turns with the
+            visitor, which is the difference between "you are here" and "you
+            are facing the library". */}
+        {locationGranted && (
+          <Mapbox.UserLocation visible androidRenderMode="compass" showsUserHeadingIndicator />
+        )}
+
+        {revealed && revealed.length > 1 && (
+          <Mapbox.ShapeSource
+            id="route-preview"
+            shape={{
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'LineString', coordinates: revealed },
+            }}
+          >
+            {/* Dotted, in the walking-directions grammar every map app uses. */}
+            <Mapbox.LineLayer
+              id="route-preview-line"
+              style={{
+                lineColor: t.colors.brand,
+                lineWidth: 4.5,
+                lineCap: 'round',
+                lineJoin: 'round',
+                lineDasharray: [0.1, 1.8],
+              }}
+            />
+          </Mapbox.ShapeSource>
+        )}
 
         {visible.map((place) => (
           <PlaceMarker
@@ -210,6 +316,18 @@ export default function CampusMapScreen() {
       <View style={styles.bottom} pointerEvents="box-none">
         {!selected && (
           <View style={styles.controls}>
+            {rotated && (
+              <Pressable
+                style={styles.fab}
+                onPress={() =>
+                  cameraRef.current?.setCamera({ heading: 0, animationDuration: 400 })
+                }
+                accessibilityLabel="Point the map north"
+              >
+                <Compass size={19} color={t.colors.danger} />
+              </Pressable>
+            )}
+
             <Pressable style={styles.fab} onPress={reload} accessibilityLabel="Reload">
               <RefreshCw size={19} color={t.colors.brand} />
             </Pressable>
@@ -232,17 +350,34 @@ export default function CampusMapScreen() {
             </Pressable>
           </View>
         )}
-
-        {selected && (
-          <SlideUp key={selected.id}>
-            <PlaceCard
-              place={selected}
-              metres={here ? distanceMetres(here.coords, selected) : null}
-              onClose={() => setSelected(null)}
-            />
-          </SlideUp>
-        )}
       </View>
+
+      {selected && (
+        <PlaceSheet
+          ref={sheetRef}
+          place={selected}
+          metres={here ? distanceMetres(here.coords, selected) : null}
+          routeMetres={preview?.metres ?? null}
+          onClose={() => setSelected(null)}
+          onNavigate={() =>
+            router.push({
+              pathname: '/navigate',
+              params: {
+                name: selected.name,
+                lat: String(selected.latitude),
+                lng: String(selected.longitude),
+              },
+            })
+          }
+          onDetails={() => {
+            if (!selected.slug) return
+            router.push({
+              pathname: selected.kind === 'building' ? '/building/[slug]' : '/spot/[slug]',
+              params: { slug: selected.slug },
+            })
+          }}
+        />
+      )}
     </View>
   )
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { readCache, writeCache } from '@/lib/cache'
+import { reportNetOutcome } from '@/lib/net-status'
 
 export interface CachedQuery<T> {
   data: T | null
@@ -63,6 +64,7 @@ export function useCachedQuery<T>(
 
       try {
         const fresh = await fetcherRef.current()
+        reportNetOutcome(true)
         if (cancelled) return
 
         setData(fresh)
@@ -70,6 +72,7 @@ export function useCachedQuery<T>(
         setCachedAt(Date.now())
         void writeCache(key!, fresh)
       } catch (caught) {
+        reportNetOutcome(false)
         if (cancelled) return
 
         if (cached) {

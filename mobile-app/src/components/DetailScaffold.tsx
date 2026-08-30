@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { useState, type ReactNode } from 'react'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { LucideIcon } from 'lucide-react-native'
 import { TriangleAlert } from 'lucide-react-native'
 import { fonts, radius, spacing } from '@/lib/theme'
@@ -81,6 +81,39 @@ export function Paragraph({ children }: { children: ReactNode }) {
   return <Text style={styles.paragraph}>{children}</Text>
 }
 
+/** Above this length a description starts folded behind "Read more". */
+const FOLD_AT = 320
+
+/**
+ * A long description folded to its first few lines.
+ *
+ * A wall of history text pushes the facts and photographs below the screen;
+ * folding keeps the page scannable while losing nothing — the choice to read
+ * everything stays one tap away, in the reader's hands.
+ */
+export function ExpandableParagraph({ text }: { text: string }) {
+  const styles = useThemedStyles(makeStyles)
+  const [expanded, setExpanded] = useState(false)
+  const foldable = text.length > FOLD_AT
+
+  return (
+    <View>
+      <Text style={styles.paragraph} numberOfLines={foldable && !expanded ? 5 : undefined}>
+        {text}
+      </Text>
+      {foldable && (
+        <Pressable
+          onPress={() => setExpanded((open) => !open)}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <Text style={styles.readMore}>{expanded ? 'Show less' : 'Read more'}</Text>
+        </Pressable>
+      )}
+    </View>
+  )
+}
+
 const makeStyles = (t: Theme) => StyleSheet.create({
   centered: {
     flex: 1,
@@ -119,6 +152,12 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     fontSize: 15,
     lineHeight: 24,
     color: t.colors.text,
+  },
+  readMore: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 13.5,
+    color: t.colors.brand,
+    marginTop: spacing.sm,
   },
   fact: {
     flexDirection: 'row',

@@ -10,7 +10,6 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native'
-import { Image } from 'expo-image'
 import { ImageOff, X } from 'lucide-react-native'
 import { toThumbnailUrl } from '@/lib/details'
 import { fonts, radius, spacing } from '@/lib/theme'
@@ -18,6 +17,7 @@ import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { IconButton } from '@/components/ui/Button'
 import { CoverImage } from '@/components/ui/CoverImage'
+import { ZoomableImage } from '@/components/ui/ZoomableImage'
 
 const { width, height } = Dimensions.get('window')
 
@@ -34,6 +34,8 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
   const styles = useThemedStyles(makeStyles)
   const [openAt, setOpenAt] = useState<number | null>(null)
   const [page, setPage] = useState(0)
+  // While a photo is zoomed the pager must not steal horizontal drags.
+  const [zoomed, setZoomed] = useState(false)
 
   if (photos.length === 0) {
     return (
@@ -73,28 +75,49 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
         visible={openAt !== null}
         transparent={false}
         animationType="fade"
-        onRequestClose={() => setOpenAt(null)}
+        onRequestClose={() => {
+          setOpenAt(null)
+          setZoomed(false)
+        }}
         statusBarTranslucent
       >
         <View style={styles.viewer}>
           <ScrollView
             horizontal
             pagingEnabled
+            scrollEnabled={!zoomed}
             showsHorizontalScrollIndicator={false}
             contentOffset={{ x: (openAt ?? 0) * width, y: 0 }}
-            onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) =>
+            onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
               setPage(Math.round(event.nativeEvent.contentOffset.x / width))
-            }
+              setZoomed(false)
+            }}
           >
-            {photos.map((url) => (
+            {photos.map((url, index) => (
               <View key={url} style={styles.slide}>
-                <Image source={{ uri: url }} style={styles.full} contentFit="contain" />
+                {/* Pinch, pan and double-tap — the grammar every phone
+                    gallery has taught. */}
+                <ZoomableImage
+                  uri={url}
+                  width={width}
+                  height={height * 0.8}
+                  active={openAt !== null && page === index}
+                  panEnabled={zoomed}
+                  onZoomChange={setZoomed}
+                />
               </View>
             ))}
           </ScrollView>
 
           <View style={styles.viewerBar}>
-            <IconButton onPress={() => setOpenAt(null)} tone="blur" label="Close photos">
+            <IconButton
+              onPress={() => {
+                setOpenAt(null)
+                setZoomed(false)
+              }}
+              tone="blur"
+              label="Close photos"
+            >
               <X size={20} color={t.colors.text} />
             </IconButton>
             <View style={styles.counter}>
@@ -144,7 +167,6 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   },
   viewer: { flex: 1, backgroundColor: '#000' },
   slide: { width, height, alignItems: 'center', justifyContent: 'center' },
-  full: { width, height: height * 0.8 },
   viewerBar: {
     position: 'absolute',
     top: 48,

@@ -4,6 +4,8 @@ import { fetchPlaces, type Place } from '@/lib/places'
 interface UsePlaces {
   places: Place[]
   loading: boolean
+  /** A background refresh is running while cached data is on screen. */
+  refreshing: boolean
   error: string | null
   /** Showing saved data because the network is unreachable. */
   stale: boolean
@@ -21,6 +23,7 @@ export function usePlaces(): UsePlaces {
   return {
     places: query.data ?? [],
     loading: query.loading,
+    refreshing: query.refreshing,
     error: query.error,
     stale: query.stale,
     cachedAt: query.cachedAt,
