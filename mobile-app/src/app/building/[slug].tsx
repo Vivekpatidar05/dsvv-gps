@@ -18,6 +18,7 @@ import { distanceMetres, formatDistance } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { categoryKey, useI18n } from '@/lib/i18n'
 import type { Building } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
@@ -44,18 +45,10 @@ function formatTime(value: string | null): string | null {
   return `${display}:${minute} ${suffix}`
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  academic: 'Academic',
-  hostel: 'Hostel',
-  temple: 'Temple',
-  admin: 'Administration',
-  sports: 'Sports',
-  facility: 'Facility',
-}
-
 export default function BuildingDetailScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const router = useRouter()
   const scrollY = useRef(new Animated.Value(0)).current
@@ -111,7 +104,7 @@ export default function BuildingDetailScreen() {
   if (query.loading || query.error || building === null) {
     return (
       <>
-        <Stack.Screen options={{ headerShown: true, title: 'Building' }} />
+        <Stack.Screen options={{ headerShown: true, title: tr('buildingTitle') }} />
         <DetailState
           loading={query.loading}
           error={query.error}
@@ -127,6 +120,8 @@ export default function BuildingDetailScreen() {
   const tone = t.categoryColor(building.category)
   const status = openInfo(building.opens_at, building.closes_at)
   const metres = here ? distanceMetres(here.coords, building) : null
+  const catKey = categoryKey(building.category)
+  const categoryName = catKey ? tr(catKey) : building.category
 
   const goNavigate = () =>
     router.push({
@@ -150,7 +145,10 @@ export default function BuildingDetailScreen() {
 
   const share = () =>
     Share.share({
-      message: `${building.name} — find it on the DSVV campus with the DSVV GPS app: dsvvgps://building/${building.slug}`,
+      message: tr('shareMessage', {
+        name: building.name,
+        link: `dsvvgps://building/${building.slug}`,
+      }),
     }).catch(() => undefined)
 
   return (
@@ -178,9 +176,7 @@ export default function BuildingDetailScreen() {
           <View style={styles.card}>
             <View style={[styles.categoryChip, { backgroundColor: `${tone}1F` }]}>
               <View style={[styles.dot, { backgroundColor: tone }]} />
-              <Text style={[styles.categoryText, { color: tone }]}>
-                {CATEGORY_LABELS[building.category] ?? building.category}
-              </Text>
+              <Text style={[styles.categoryText, { color: tone }]}>{categoryName}</Text>
             </View>
 
             <Text style={styles.name}>{building.name}</Text>
@@ -207,7 +203,11 @@ export default function BuildingDetailScreen() {
                       />
                     </View>
                   }
-                  label={status.label}
+                  label={
+                    status.open
+                      ? tr('openTill', { time: status.time })
+                      : tr('closedOpens', { time: status.time })
+                  }
                   color={status.open ? t.colors.success : t.colors.danger}
                   background={status.open ? t.colors.successSoft : t.colors.dangerSoft}
                 />
@@ -215,19 +215,26 @@ export default function BuildingDetailScreen() {
               {metres !== null && (
                 <MetaChip
                   icon={<Footprints size={13} color={t.colors.brand} />}
-                  label={`${formatDistance(metres)} · ~${Math.max(1, Math.round(metres / 80))} min`}
+                  label={tr('distMins', {
+                    distance: formatDistance(metres),
+                    mins: Math.max(1, Math.round(metres / 80)),
+                  })}
                 />
               )}
               {building.floor_count ? (
                 <MetaChip
                   icon={<Layers size={13} color={t.colors.textMuted} />}
-                  label={`${building.floor_count} floor${building.floor_count === 1 ? '' : 's'}`}
+                  label={
+                    building.floor_count === 1
+                      ? tr('floorOne')
+                      : tr('floorMany', { n: building.floor_count })
+                  }
                 />
               ) : null}
               {building.is_accessible && (
                 <MetaChip
                   icon={<Accessibility size={13} color={t.colors.success} />}
-                  label="Step-free"
+                  label={tr('stepFree')}
                   color={t.colors.success}
                   background={t.colors.successSoft}
                 />
@@ -248,36 +255,32 @@ export default function BuildingDetailScreen() {
 
             {building.description ? (
               <FadeInUp index={0}>
-                <SectionTitle>About</SectionTitle>
+                <SectionTitle>{tr('about')}</SectionTitle>
                 <ExpandableParagraph text={building.description} />
               </FadeInUp>
             ) : null}
 
             <FadeInUp index={1}>
-              <SectionTitle>Details</SectionTitle>
+              <SectionTitle>{tr('details')}</SectionTitle>
               <View style={styles.facts}>
-                <Fact icon={Clock} label="Hours" value={hours} />
-                <Fact icon={Layers} label="Floors" value={building.floor_count?.toString()} />
-                <Fact icon={Users} label="Capacity" value={building.capacity} />
-                <Fact icon={Phone} label="Contact" value={building.contact} />
-                <Fact
-                  icon={Building2}
-                  label="Category"
-                  value={CATEGORY_LABELS[building.category] ?? building.category}
-                />
+                <Fact icon={Clock} label={tr('hours')} value={hours} />
+                <Fact icon={Layers} label={tr('floors')} value={building.floor_count?.toString()} />
+                <Fact icon={Users} label={tr('capacity')} value={building.capacity} />
+                <Fact icon={Phone} label={tr('contact')} value={building.contact} />
+                <Fact icon={Building2} label={tr('categoryLabel')} value={categoryName} />
               </View>
             </FadeInUp>
 
             {building.photos.length > 0 && (
               <FadeInUp index={2}>
-                <SectionTitle>Gallery</SectionTitle>
+                <SectionTitle>{tr('gallery')}</SectionTitle>
                 <PhotoGallery photos={building.photos} />
               </FadeInUp>
             )}
 
             {building.panorama_url && (
               <FadeInUp index={3}>
-                <SectionTitle>Look around in 360°</SectionTitle>
+                <SectionTitle>{tr('lookAround')}</SectionTitle>
                 <PanoramaViewer url={building.panorama_url} />
               </FadeInUp>
             )}

@@ -8,11 +8,13 @@ import { parseScannedCode } from '@/lib/deeplink'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 
 export default function ScanScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
+  const { t: tr } = useI18n()
   const [permission, requestPermission] = useCameraPermissions()
   const [torch, setTorch] = useState(false)
   const [rejected, setRejected] = useState<string | null>(null)
@@ -79,26 +81,19 @@ export default function ScanScreen() {
           <View style={styles.permIcon}>
             <Camera size={26} color={t.colors.accent} />
           </View>
-          <Text style={styles.permTitle}>Camera access needed</Text>
-          <Text style={styles.permBody}>
-            The signboards around campus carry a QR code. Scanning one opens that place with its
-            photos and audio guide.
-          </Text>
+          <Text style={styles.permTitle}>{tr('cameraNeeded')}</Text>
+          <Text style={styles.permBody}>{tr('cameraScanBody')}</Text>
 
           <Pressable
             style={styles.permButton}
             onPress={() => (blocked ? Linking.openSettings() : requestPermission())}
           >
             <Text style={styles.permButtonText}>
-              {blocked ? 'Open settings' : 'Allow camera'}
+              {blocked ? tr('openSettings') : tr('allowCamera')}
             </Text>
           </Pressable>
 
-          {blocked && (
-            <Text style={styles.permHint}>
-              Camera access was declined earlier, so it has to be re-enabled in Android settings.
-            </Text>
-          )}
+          {blocked && <Text style={styles.permHint}>{tr('cameraBlockedHint')}</Text>}
       </SafeAreaView>
     )
   }
@@ -124,15 +119,13 @@ export default function ScanScreen() {
             <View style={styles.rejected}>
               <TriangleAlert size={16} color={t.colors.onBrand} />
               <Text style={styles.rejectedText} numberOfLines={2}>
-                That is not a DSVV GPS code. Look for the saffron and indigo signboard.
+                {tr('scanRejected')}
               </Text>
             </View>
           ) : (
             <View style={styles.hint}>
               <QrCode size={16} color={t.colors.onBrand} />
-              <Text style={styles.hintText}>
-                Point the camera at the code on a campus signboard
-              </Text>
+              <Text style={styles.hintText}>{tr('scanHint')}</Text>
             </View>
           )}
 
@@ -146,12 +139,12 @@ export default function ScanScreen() {
             ) : (
               <Flashlight size={20} color={t.colors.text} />
             )}
-            <Text style={styles.torchText}>{torch ? 'Torch off' : 'Torch'}</Text>
+            <Text style={styles.torchText}>{torch ? tr('torchOff') : tr('torchOn')}</Text>
           </Pressable>
       </SafeAreaView>
 
       <SafeAreaView style={styles.titleBar} edges={['top']} pointerEvents="none">
-        <Text style={styles.title}>Scan a QR code</Text>
+        <Text style={styles.title}>{tr('scanTitle')}</Text>
       </SafeAreaView>
     </View>
   )

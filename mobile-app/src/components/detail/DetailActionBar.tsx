@@ -6,6 +6,7 @@ import type { AudioGuide } from '@/hooks/useAudioGuide'
 import { spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 import { Button, IconButton } from '@/components/ui/Button'
 import { SpeakingWave } from '@/components/ui/SpeakingWave'
 
@@ -29,6 +30,7 @@ export function DetailActionBar({
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const insets = useSafeAreaInsets()
 
   return (
@@ -59,7 +61,7 @@ export function DetailActionBar({
         )}
 
         <Button
-          label="Navigate"
+          label={tr('navigate')}
           size="lg"
           icon={<Route size={17} color={t.colors.onBrand} />}
           onPress={onNavigate}

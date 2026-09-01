@@ -6,13 +6,14 @@ import { usePlaces } from '@/hooks/usePlaces'
 import { cacheSummary, clearCache } from '@/lib/cache'
 import {
   campusBounds,
-  deleteCampusPack,
-  downloadCampusPack,
-  getCampusPack,
+  deleteCampusPacks,
+  downloadCampusPacks,
+  hasCampusPacks,
 } from '@/lib/offlineMap'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 
 type MapState =
   | { status: 'checking' }
@@ -30,6 +31,7 @@ function formatBytes(bytes: number): string {
 export default function OfflineScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const { places } = usePlaces()
   const [mapState, setMapState] = useState<MapState>({ status: 'checking' })
   const [summary, setSummary] = useState<{ entries: number; bytes: number } | null>(null)
@@ -39,7 +41,9 @@ export default function OfflineScreen() {
   }, [])
 
   useEffect(() => {
-    getCampusPack().then((pack) => setMapState(pack ? { status: 'ready' } : { status: 'absent' }))
+    hasCampusPacks().then((ready) =>
+      setMapState(ready ? { status: 'ready' } : { status: 'absent' }),
+    )
     refreshSummary()
   }, [refreshSummary])
 
@@ -50,22 +54,19 @@ export default function OfflineScreen() {
     setMapState({ status: 'downloading', percentage: 0 })
 
     try {
-      await downloadCampusPack(
-        bounds,
-        ({ percentage, completed }) =>
-          setMapState(completed ? { status: 'ready' } : { status: 'downloading', percentage }),
-        (message) => setMapState({ status: 'failed', message }),
+      await downloadCampusPacks(bounds, ({ percentage, completed }) =>
+        setMapState(completed ? { status: 'ready' } : { status: 'downloading', percentage }),
       )
     } catch (caught) {
       setMapState({
         status: 'failed',
-        message: caught instanceof Error ? caught.message : 'The map download failed.',
+        message: caught instanceof Error ? caught.message : tr('downloadFailed'),
       })
     }
   }
 
   async function handleDeleteMap() {
-    await deleteCampusPack()
+    await deleteCampusPacks()
     setMapState({ status: 'absent' })
   }
 
@@ -76,14 +77,10 @@ export default function OfflineScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Offline use' }} />
+      <Stack.Screen options={{ title: tr('offlineUse') }} />
 
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <Text style={styles.lede}>
-          Campus signal is patchy in places. Everything you have already opened is saved on this
-          phone; downloading the map as well means the app keeps working with no connection at
-          all.
-        </Text>
+        <Text style={styles.lede}>{tr('offlineLede')}</Text>
 
         <View style={styles.card}>
           <View style={styles.cardHead}>
@@ -91,11 +88,9 @@ export default function OfflineScreen() {
               <Map size={20} color={t.colors.brand} />
             </View>
             <View style={styles.cardText}>
-              <Text style={styles.cardTitle}>Campus map</Text>
+              <Text style={styles.cardTitle}>{tr('campusMapCard')}</Text>
               <Text style={styles.cardBody}>
-                {mapState.status === 'ready'
-                  ? 'Downloaded — the map works with no connection.'
-                  : 'Around 5–15 MB. Do this on wifi before you set off.'}
+                {mapState.status === 'ready' ? tr('mapDownloaded') : tr('mapDownloadHint')}
               </Text>
             </View>
           </View>
@@ -110,7 +105,7 @@ export default function OfflineScreen() {
                 <View style={[styles.progressBar, { width: `${mapState.percentage}%` }]} />
               </View>
               <Text style={styles.progressText}>
-                Downloading… {Math.round(mapState.percentage)}%
+                {tr('downloadingPct', { pct: Math.round(mapState.percentage) })}
               </Text>
             </View>
           )}
@@ -126,11 +121,11 @@ export default function OfflineScreen() {
             <View style={styles.readyRow}>
               <View style={styles.readyBadge}>
                 <CircleCheck size={15} color={t.colors.success} />
-                <Text style={styles.readyText}>Saved on this phone</Text>
+                <Text style={styles.readyText}>{tr('savedOnPhone')}</Text>
               </View>
               <Pressable onPress={handleDeleteMap} style={styles.linkButton}>
                 <Trash2 size={14} color={t.colors.danger} />
-                <Text style={styles.linkText}>Remove</Text>
+                <Text style={styles.linkText}>{tr('remove')}</Text>
               </Pressable>
             </View>
           ) : mapState.status !== 'downloading' && mapState.status !== 'checking' ? (
@@ -141,7 +136,7 @@ export default function OfflineScreen() {
             >
               <Download size={16} color={t.colors.onBrand} />
               <Text style={styles.buttonText}>
-                {bounds ? 'Download campus map' : 'No places to cover yet'}
+                {bounds ? tr('downloadCampusMap') : tr('noPlacesToCover')}
               </Text>
             </Pressable>
           ) : null}
@@ -153,11 +148,11 @@ export default function OfflineScreen() {
               <HardDrive size={20} color={t.colors.brand} />
             </View>
             <View style={styles.cardText}>
-              <Text style={styles.cardTitle}>Saved information</Text>
+              <Text style={styles.cardTitle}>{tr('savedInfo')}</Text>
               <Text style={styles.cardBody}>
                 {summary && summary.entries > 0
-                  ? `${summary.entries} saved ${summary.entries === 1 ? 'item' : 'items'}, ${formatBytes(summary.bytes)}. Photos are stored separately by the system.`
-                  : 'Nothing saved yet. Browsing the map and opening places saves them here.'}
+                  ? tr('savedItems', { n: summary.entries, size: formatBytes(summary.bytes) })
+                  : tr('nothingSavedYet')}
               </Text>
             </View>
           </View>
@@ -165,7 +160,7 @@ export default function OfflineScreen() {
           {summary && summary.entries > 0 && (
             <Pressable onPress={handleClearCache} style={styles.linkButtonWide}>
               <Trash2 size={14} color={t.colors.danger} />
-              <Text style={styles.linkText}>Clear saved information</Text>
+              <Text style={styles.linkText}>{tr('clearSaved')}</Text>
             </Pressable>
           )}
         </View>

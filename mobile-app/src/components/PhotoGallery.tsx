@@ -1,25 +1,25 @@
 import { useState } from 'react'
 import {
-  Dimensions,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { ImageOff, X } from 'lucide-react-native'
 import { toThumbnailUrl } from '@/lib/details'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 import { IconButton } from '@/components/ui/Button'
 import { CoverImage } from '@/components/ui/CoverImage'
 import { ZoomableImage } from '@/components/ui/ZoomableImage'
-
-const { width, height } = Dimensions.get('window')
 
 /**
  * The photo tab: a two-column grid that opens into a full-screen pager.
@@ -28,14 +28,23 @@ const { width, height } = Dimensions.get('window')
  * gallery costs about 20 KB a picture instead of 200 KB — the reason the
  * uploader generates both sizes. Only what a visitor actually opens is paid
  * for at full quality.
+ *
+ * Dimensions come from `useWindowDimensions`, not a module-level snapshot: a
+ * snapshot taken at import time is wrong on any phone whose window was not
+ * final yet, and the grid then overflows or underfills on exactly those
+ * devices.
  */
 export function PhotoGallery({ photos }: { photos: string[] }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
+  const { width, height } = useWindowDimensions()
   const [openAt, setOpenAt] = useState<number | null>(null)
   const [page, setPage] = useState(0)
   // While a photo is zoomed the pager must not steal horizontal drags.
   const [zoomed, setZoomed] = useState(false)
+
+  const cell = (width - spacing.lg * 2 - spacing.sm) / 2
 
   if (photos.length === 0) {
     return (
@@ -43,7 +52,7 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
         <View style={styles.emptyIcon}>
           <ImageOff size={22} color={t.colors.textMuted} />
         </View>
-        <Text style={styles.emptyText}>No photos yet for this place.</Text>
+        <Text style={styles.emptyText}>{tr('noPhotosYet')}</Text>
       </View>
     )
   }
@@ -58,7 +67,11 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
               setOpenAt(index)
               setPage(index)
             }}
-            style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.cell,
+              { width: cell, height: cell * 0.78 },
+              pressed && styles.pressed,
+            ]}
           >
             {/* Older uploads have no thumbnail; CoverImage falls back to
                 the full image rather than leaving a hole in the grid. */}
@@ -81,7 +94,13 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
         }}
         statusBarTranslucent
       >
-        <View style={styles.viewer}>
+        {/*
+          A Modal is its own native window on Android, outside the app root's
+          GestureHandlerRootView — without this inner root, the pinch and
+          double-tap gestures inside are silently never delivered, which is
+          exactly the "photos don't zoom" bug this fixes.
+        */}
+        <GestureHandlerRootView style={styles.viewer}>
           <ScrollView
             horizontal
             pagingEnabled
@@ -94,7 +113,7 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
             }}
           >
             {photos.map((url, index) => (
-              <View key={url} style={styles.slide}>
+              <View key={url} style={[styles.slide, { width, height }]}>
                 {/* Pinch, pan and double-tap — the grammar every phone
                     gallery has taught. */}
                 <ZoomableImage
@@ -122,29 +141,24 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
             </IconButton>
             <View style={styles.counter}>
               <Text style={styles.counterText}>
-                {page + 1} of {photos.length}
+                {tr('nOfM', { n: page + 1, m: photos.length })}
               </Text>
             </View>
           </View>
-        </View>
+        </GestureHandlerRootView>
       </Modal>
     </>
   )
 }
 
-const GAP = spacing.sm
-const CELL = (width - spacing.lg * 2 - GAP) / 2
-
 const makeStyles = (t: Theme) => StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: GAP,
+    gap: spacing.sm,
     paddingTop: spacing.md,
   },
   cell: {
-    width: CELL,
-    height: CELL * 0.78,
     borderRadius: radius.lg,
     overflow: 'hidden',
     backgroundColor: t.colors.border,
@@ -166,7 +180,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     marginTop: spacing.md,
   },
   viewer: { flex: 1, backgroundColor: '#000' },
-  slide: { width, height, alignItems: 'center', justifyContent: 'center' },
+  slide: { alignItems: 'center', justifyContent: 'center' },
   viewerBar: {
     position: 'absolute',
     top: 48,

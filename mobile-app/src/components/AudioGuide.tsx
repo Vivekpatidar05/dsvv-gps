@@ -4,6 +4,7 @@ import type { AudioGuide as AudioGuideState } from '@/hooks/useAudioGuide'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 import { GradientView } from '@/components/ui/Gradient'
 import { SpeakingWave } from '@/components/ui/SpeakingWave'
 
@@ -20,6 +21,7 @@ const SHORT: Record<string, string> = { en: 'EN', hi: 'हिं', sa: 'सं' 
 export function AudioGuide({ guide }: { guide: AudioGuideState }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   if (!guide.active) return null
 
   return (
@@ -45,7 +47,7 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
 
         <View style={styles.text}>
           <Text style={styles.title}>
-            {guide.speaking ? 'Playing audio guide' : 'Play Audio Guide'}
+            {guide.speaking ? tr('playingAudioGuide') : tr('playAudioGuide')}
           </Text>
           <View style={styles.sub}>
             {/* A moving wave while it plays: the card should visibly be
@@ -56,7 +58,9 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
               <Volume2 size={12} color={t.colors.textMuted} />
             )}
             <Text style={styles.subText}>
-              {guide.speaking ? `In ${guide.active.label}` : 'Listen while you walk'}
+              {guide.speaking
+                ? tr('inLanguage', { lang: guide.active.label })
+                : tr('listenWhileWalk')}
             </Text>
           </View>
         </View>
@@ -92,14 +96,13 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
         <View style={styles.notice}>
           <Info size={13} color={t.colors.accent} />
           <Text style={styles.noticeText}>
-            No {guide.active.label} voice on this phone, so it will read in another accent.
-            Add one under Settings → Languages → Text-to-speech.
+            {tr('noVoiceInstalled', { lang: guide.active.label })}
           </Text>
         </View>
       )}
 
       <View style={styles.autoRow}>
-        <Text style={styles.autoLabel}>Play automatically on arrival</Text>
+        <Text style={styles.autoLabel}>{tr('autoPlayArrival')}</Text>
         <Switch
           value={guide.autoPlay}
           onValueChange={guide.setAutoPlay}

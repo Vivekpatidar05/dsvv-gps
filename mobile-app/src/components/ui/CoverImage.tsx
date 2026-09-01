@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import { Image, type ImageStyle } from 'expo-image'
 
 /**
  * A photo that fills its container completely.
  *
- * Positioned absolutely rather than sized `width: '100%', height: '100%'`.
- * expo-image does not resolve a percentage height against its parent on
- * Android — it falls back to the picture's own aspect ratio, so every cover
- * photo was drawn across the top of its box with the remainder left empty.
- * A 328x130 photo in a 250dp banner filled 163dp of it and no more, which is
- * the half-drawn header this replaces. Four insets of zero give the native
- * view a concrete frame, so `contentFit` finally has something to crop
- * against.
+ * The container is measured first and the image is given those dimensions as
+ * concrete numbers. Nothing else proved reliable: expo-image on some Android
+ * handsets resolves an absolute fill (and any percentage size) against the
+ * picture's own aspect ratio instead of the parent, drawing the photo across
+ * the top of its box and leaving the rest empty — the half-drawn heroes and
+ * banners this replaces. A number is a number on every device, so `contentFit`
+ * finally has a frame to crop against everywhere.
+ *
+ * The one-frame gap before layout lands is invisible: the image fades in
+ * through `transition` anyway.
  *
  * The container must have a definite size, which every caller here does.
  */
@@ -33,6 +35,7 @@ export function CoverImage({
   recyclingKey?: string
 }) {
   const [failed, setFailed] = useState(false)
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null)
 
   // A recycled row points at a different photo; forget the previous failure or
   // the new one is skipped before it has been tried.
@@ -40,16 +43,31 @@ export function CoverImage({
 
   const source = failed && fallbackUri ? fallbackUri : uri
 
+  const onLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout
+    if (width > 0 && height > 0) {
+      setBox((current) =>
+        current && current.width === width && current.height === height
+          ? current
+          : { width, height },
+      )
+    }
+  }
+
   return (
-    <Image
-      source={{ uri: source }}
-      style={[StyleSheet.absoluteFill, style ?? {}]}
-      contentFit={contentFit}
-      transition={transition}
-      recyclingKey={recyclingKey ?? uri}
-      onError={() => {
-        if (fallbackUri && !failed) setFailed(true)
-      }}
-    />
+    <View style={StyleSheet.absoluteFill} onLayout={onLayout} pointerEvents="none">
+      {box && (
+        <Image
+          source={{ uri: source }}
+          style={[{ width: box.width, height: box.height }, style ?? {}]}
+          contentFit={contentFit}
+          transition={transition}
+          recyclingKey={recyclingKey ?? uri}
+          onError={() => {
+            if (fallbackUri && !failed) setFailed(true)
+          }}
+        />
+      )}
+    </View>
   )
 }

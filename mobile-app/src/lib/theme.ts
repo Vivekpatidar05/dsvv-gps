@@ -355,24 +355,6 @@ const CATEGORY_GRADIENTS: Record<Mode, Record<string, Gradient>> = {
   },
 }
 
-/** Emoji stand-ins, used only where a place has no photograph of its own. */
-export const categoryGlyphs: Record<string, string> = {
-  academic: '🏛️',
-  hostel: '🏠',
-  temple: '🔥',
-  admin: '🏢',
-  sports: '🏟️',
-  facility: '🧰',
-  heritage: '🏺',
-  garden: '🌳',
-  research: '🔬',
-  photo: '📷',
-}
-
-export function glyphFor(category: string | null | undefined): string {
-  return (category && categoryGlyphs[category]) || '📍'
-}
-
 // -----------------------------------------------------------------------------
 // Elevation
 // -----------------------------------------------------------------------------

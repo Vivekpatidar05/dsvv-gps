@@ -5,6 +5,7 @@ import { TriangleAlert } from 'lucide-react-native'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 
 /** Full-screen loading, error and not-found states for a detail screen. */
 export function DetailState({
@@ -18,6 +19,7 @@ export function DetailState({
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   if (loading) {
     return (
       <View style={styles.centered}>
@@ -31,12 +33,8 @@ export function DetailState({
       <View style={styles.warnIcon}>
         <TriangleAlert size={24} color={t.colors.accent} />
       </View>
-      <Text style={styles.title}>{notFound ? 'Not found' : 'Could not load this place'}</Text>
-      <Text style={styles.body}>
-        {notFound
-          ? 'This QR code points at something that is no longer published. The sign may be out of date.'
-          : error}
-      </Text>
+      <Text style={styles.title}>{notFound ? tr('notFound') : tr('couldNotLoad')}</Text>
+      <Text style={styles.body}>{notFound ? tr('notFoundBody') : error}</Text>
     </View>
   )
 }
@@ -93,6 +91,7 @@ const FOLD_AT = 320
  */
 export function ExpandableParagraph({ text }: { text: string }) {
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const [expanded, setExpanded] = useState(false)
   const foldable = text.length > FOLD_AT
 
@@ -107,7 +106,7 @@ export function ExpandableParagraph({ text }: { text: string }) {
           hitSlop={8}
           accessibilityRole="button"
         >
-          <Text style={styles.readMore}>{expanded ? 'Show less' : 'Read more'}</Text>
+          <Text style={styles.readMore}>{expanded ? tr('showLess') : tr('readMore')}</Text>
         </Pressable>
       )}
     </View>

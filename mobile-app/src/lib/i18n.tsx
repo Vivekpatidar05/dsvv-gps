@@ -1,0 +1,633 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+
+const KEY = 'dsvv-gps.language'
+/** The audio guide's own preference — kept in step when the app language changes. */
+const NARRATION_KEY = 'dsvv-gps.narration-language'
+
+export type Language = 'en' | 'hi'
+
+/**
+ * Every phrase the interface says, in English and Hindi.
+ *
+ * One flat table rather than per-screen files: the whole app speaks a few
+ * hundred phrases, and a single table makes a missing Hindi entry a type
+ * error rather than a runtime fallback. Content that comes from the database
+ * (names, descriptions) is not translated here — the audio guide already
+ * carries its own Hindi and Sanskrit tracks.
+ *
+ * Placeholders use {curly} names and are filled by `t(key, vars)`.
+ */
+const en = {
+  // Tabs
+  tabHome: 'Home',
+  tabMap: 'Map',
+  tabBuildings: 'Buildings',
+  tabTourist: 'Tourist',
+  tabScan: 'Scan',
+
+  // Home
+  goodMorning: 'Good morning',
+  goodAfternoon: 'Good afternoon',
+  goodEvening: 'Good evening',
+  onCampus: 'On campus',
+  campusGuide: 'Campus guide',
+  welcome: 'Welcome to DSVV',
+  university: 'Dev Sanskriti Vishwavidyalaya · Haridwar',
+  statBuildings: 'Buildings',
+  statHeritage: 'Heritage sites',
+  statAcres: 'Acres',
+  searchHome: 'Search any building or temple…',
+  closestNow: 'Closest to you right now',
+  awayTapWalk: '{distance} away · tap to walk there',
+  actionMap: 'Campus map',
+  actionMapBody: 'Every place, pinned',
+  actionTourist: 'Tourist trail',
+  actionTouristBody: 'Temples & heritage',
+  actionScan: 'Scan a QR',
+  actionScanBody: 'Gates & signboards',
+  actionOffline: 'Go offline',
+  actionOfflineBody: 'Save the map',
+  nearestToYou: 'Nearest to you',
+  startExploring: 'Start exploring',
+  seeAll: 'See all',
+  exploreByCategory: 'Explore by category',
+  placeOne: '1 place',
+  placeMany: '{n} places',
+  homeEmpty: 'Places appear here once they are added in the admin dashboard.',
+  heritageSite: 'Heritage site',
+  onCampusPlace: 'On campus',
+
+  // Categories
+  catAll: 'All',
+  catAcademic: 'Academic',
+  catHostel: 'Hostel',
+  catHostels: 'Hostels',
+  catTemple: 'Temple',
+  catTemples: 'Temples',
+  catAdmin: 'Admin',
+  catAdministration: 'Administration',
+  catSports: 'Sports',
+  catFacility: 'Facility',
+  catFacilities: 'Facilities',
+  catHeritage: 'Heritage',
+  catGarden: 'Gardens',
+  catResearch: 'Research',
+  catPhoto: 'Photo',
+
+  // Map
+  searchBuilding: 'Search any building…',
+  loadingCampus: 'Loading campus…',
+  nothingMatchesFilter: 'Nothing matches that filter.',
+  tapToRetry: 'Tap to retry.',
+  mapTilesFailed: 'Map tiles failed to load — check the connection and try again.',
+  filterTourist: 'Tourist',
+  filterPhoto: 'Photo',
+  wholeCampus: 'Whole campus',
+
+  // Place sheet
+  kindBuilding: 'Campus building',
+  kindSpot: 'Heritage site',
+  kindPhoto: 'Photo spot',
+  minWalkDistance: '{mins} min walk · {distance}',
+  details: 'Details',
+  navigate: 'Navigate',
+  aboutPlace: 'About this place',
+  routeShown: ' · route shown on the map',
+
+  // Buildings list
+  campusBuildings: 'Campus buildings',
+  loading: 'Loading…',
+  nPlacesNearest: '{n} places · nearest first',
+  nPlacesOnCampus: '{n} places on campus',
+  noBuildingsYet: 'No buildings yet',
+  nothingMatches: 'Nothing matches',
+  buildingsAppear: 'Buildings appear here once they are added in the admin dashboard.',
+  tryDifferentSearch: 'Try a different search, or choose another category.',
+  distanceAway: '{distance} away',
+  placeWord: 'Place',
+
+  // Tourist list
+  touristMode: 'Tourist Mode',
+  nSpotsNearYou: '{n} spots near you',
+  oneSpotNearYou: '1 spot near you',
+  nHeritageOnCampus: '{n} heritage sites on campus',
+  oneHeritageOnCampus: '1 heritage site on campus',
+  nothingPublished: 'Nothing published yet',
+  spotsAppear: 'Temples and heritage sites appear here once they are added in the admin dashboard.',
+  noPhotosBadge: 'No photos',
+
+  // Offline screen
+  offlineUse: 'Offline use',
+  offlineLede:
+    'Campus signal is patchy in places. Everything you have already opened is saved on this phone; downloading the map as well means the app keeps working with no connection at all.',
+  campusMapCard: 'Campus map',
+  mapDownloaded: 'Downloaded — the map works with no connection.',
+  mapDownloadHint: 'Around 10–30 MB. Do this on wifi before you set off.',
+  downloadCampusMap: 'Download campus map',
+  noPlacesToCover: 'No places to cover yet',
+  downloadingPct: 'Downloading… {pct}%',
+  savedOnPhone: 'Saved on this phone',
+  remove: 'Remove',
+  savedInfo: 'Saved information',
+  savedItems: '{n} saved items, {size}. Photos are stored separately by the system.',
+  nothingSavedYet: 'Nothing saved yet. Browsing the map and opening places saves them here.',
+  clearSaved: 'Clear saved information',
+  downloadFailed: 'The map download failed.',
+  satelliteNeedsNet: 'The satellite view still needs a connection.',
+
+  // Detail screens
+  about: 'About',
+  gallery: 'Gallery',
+  lookAround: 'Look around in 360°',
+  hours: 'Hours',
+  floors: 'Floors',
+  capacity: 'Capacity',
+  contact: 'Contact',
+  categoryLabel: 'Category',
+  stepFree: 'Step-free',
+  openTill: 'Open now · till {time}',
+  closedOpens: 'Closed · opens {time}',
+  floorOne: '1 floor',
+  floorMany: '{n} floors',
+  readMore: 'Read more',
+  showLess: 'Show less',
+  distMins: '{distance} · ~{mins} min',
+  buildingTitle: 'Building',
+  touristSpotTitle: 'Tourist spot',
+  notFound: 'Not found',
+  notFoundBody:
+    'This QR code points at something that is no longer published. The sign may be out of date.',
+  couldNotLoad: 'Could not load this place',
+  spiritualSignificance: 'Spiritual significance',
+  visiting: 'Visiting',
+  bestTime: 'Best time',
+  period: 'Period',
+  dressCode: 'Dress code',
+  photography: 'Photography',
+  allowed: 'Allowed',
+  notPermitted: 'Not permitted',
+  photosAllowed: 'Photos allowed',
+  noPhotography: 'No photography',
+  bestPrefix: 'Best: {time}',
+  shareMessage: '{name} — find it on the DSVV campus with the DSVV GPS app: {link}',
+
+  // Audio guide
+  playAudioGuide: 'Play Audio Guide',
+  playingAudioGuide: 'Playing audio guide',
+  listenWhileWalk: 'Listen while you walk',
+  inLanguage: 'In {lang}',
+  autoPlayArrival: 'Play automatically on arrival',
+  noVoiceInstalled:
+    'No {lang} voice on this phone, so it will read in another accent. Add one under Settings → Languages → Text-to-speech.',
+
+  // Photo gallery
+  noPhotosYet: 'No photos yet for this place.',
+  nOfM: '{n} of {m}',
+
+  // Navigate
+  planningWalk: 'Planning your walk…',
+  youHaveArrived: 'You have arrived',
+  isRightHere: '{name} is right here.',
+  done: 'Done',
+  tryAgain: 'Try again',
+  anyRoute: 'Any route',
+  stepFreeRoute: 'Step-free route',
+  start: 'Start',
+  compass: 'Compass',
+  followingCampusPaths: 'Following DSVV campus paths',
+  leftRouteReplanning: 'You have left the route — replanning…',
+  weakGps: 'Weak GPS signal — directions may lag. Move away from buildings.',
+  then: 'Then',
+  arriveAt: '{time} · arrive {clock}',
+  minWalk: '{n} min walk',
+  lessThanMinute: 'less than a minute',
+  roadsNotice:
+    'This route follows mapped roads. Campus footpaths are not in the map data, so the direct walk is shorter — the compass guide may serve you better.',
+  noStepFreeRoute:
+    'No step-free route to this place has been mapped yet. Turn off step-free to see the ordinary walk.',
+  locationNeeded: 'Location permission is needed to draw a route from where you are.',
+  couldNotPlan: 'Could not plan a route.',
+  yourDestination: 'your destination',
+
+  // Onboarding
+  obNavigateTitle: 'Navigate with ease',
+  obNavigateBody:
+    'Find any building on DSVV’s 93-acre campus in seconds, and get walked there step by step.',
+  obListenTitle: 'Listen as you walk',
+  obListenBody:
+    'Every place has an audio guide in English, Hindi and Sanskrit — it starts by itself when you arrive.',
+  obScanTitle: 'Scan any signboard',
+  obScanBody: 'Point your camera at the QR code on a campus sign to open that place instantly.',
+  skip: 'Skip',
+  next: 'Next',
+  getStarted: 'Get started',
+
+  // About
+  aboutApp: 'About this app',
+  aboutLede:
+    'A guide to a 93-acre campus: find any building, hear its story in three languages, and walk there without asking directions.',
+  whatYouCanDo: 'What you can do',
+  featFindTitle: 'Find any place',
+  featFindBody:
+    'Every building and heritage site, colour-coded on the map or listed nearest-first.',
+  featWalkTitle: 'Walk there',
+  featWalkBody: 'A route on the map, or a camera view with an arrow pointing the way.',
+  featListenTitle: 'Listen as you go',
+  featListenBody: 'Audio guides in English, Hindi and Sanskrit, read aloud on your phone.',
+  settings: 'Settings',
+  appearance: 'Appearance',
+  appearanceHint: 'Auto follows your phone, and switches with it at sunset.',
+  language: 'Language',
+  languageHint: 'The whole app in English or Hindi. Audio guides follow along.',
+  offlineLinkTitle: 'Offline use',
+  offlineLinkBody: 'Download the campus map before you set off',
+  privacyNote:
+    'This app collects nothing that identifies you. Gate check-ins and building views are counted anonymously — no name, no account, no device identifier.',
+
+  // Offline toast / notice
+  offlineToast: 'Offline — using saved campus data',
+  backOnline: 'Back online',
+  offlineShowing: 'Offline — showing campus information {age}.',
+  savedEarlier: 'saved earlier',
+  savedJustNow: 'saved just now',
+  savedMinutesAgo: 'saved {n} min ago',
+  savedHoursAgo: 'saved {n} h ago',
+  savedDaysAgo: 'saved {n} days ago',
+
+  // Scan
+  scanTitle: 'Scan a QR code',
+  scanHint: 'Point the camera at the code on a campus signboard',
+  scanRejected: 'That is not a DSVV GPS code. Look for the saffron and indigo signboard.',
+  torchOn: 'Torch',
+  torchOff: 'Torch off',
+  cameraNeeded: 'Camera access needed',
+  cameraScanBody:
+    'The signboards around campus carry a QR code. Scanning one opens that place with its photos and audio guide.',
+  allowCamera: 'Allow camera',
+  openSettings: 'Open settings',
+  cameraBlockedHint:
+    'Camera access was declined earlier, so it has to be re-enabled in Android settings.',
+} as const
+
+export type StrKey = keyof typeof en
+
+const hi: Record<StrKey, string> = {
+  // Tabs
+  tabHome: 'होम',
+  tabMap: 'नक्शा',
+  tabBuildings: 'भवन',
+  tabTourist: 'पर्यटन',
+  tabScan: 'स्कैन',
+
+  // Home
+  goodMorning: 'सुप्रभात',
+  goodAfternoon: 'नमस्कार',
+  goodEvening: 'शुभ संध्या',
+  onCampus: 'परिसर में',
+  campusGuide: 'परिसर गाइड',
+  welcome: 'देसंविवि में स्वागत है',
+  university: 'देव संस्कृति विश्वविद्यालय · हरिद्वार',
+  statBuildings: 'भवन',
+  statHeritage: 'धरोहर स्थल',
+  statAcres: 'एकड़',
+  searchHome: 'कोई भवन या मंदिर खोजें…',
+  closestNow: 'अभी आपके सबसे निकट',
+  awayTapWalk: '{distance} दूर · चलने के लिए टैप करें',
+  actionMap: 'परिसर का नक्शा',
+  actionMapBody: 'हर स्थान, नक्शे पर',
+  actionTourist: 'पर्यटन मार्ग',
+  actionTouristBody: 'मंदिर और धरोहर',
+  actionScan: 'क्यूआर स्कैन करें',
+  actionScanBody: 'द्वार और साइनबोर्ड',
+  actionOffline: 'ऑफ़लाइन उपयोग',
+  actionOfflineBody: 'नक्शा सहेजें',
+  nearestToYou: 'आपके निकटतम',
+  startExploring: 'खोज शुरू करें',
+  seeAll: 'सभी देखें',
+  exploreByCategory: 'श्रेणी के अनुसार देखें',
+  placeOne: '1 स्थान',
+  placeMany: '{n} स्थान',
+  homeEmpty: 'एडमिन डैशबोर्ड में जोड़े जाते ही स्थान यहाँ दिखाई देंगे।',
+  heritageSite: 'धरोहर स्थल',
+  onCampusPlace: 'परिसर में',
+
+  // Categories
+  catAll: 'सभी',
+  catAcademic: 'शैक्षणिक',
+  catHostel: 'छात्रावास',
+  catHostels: 'छात्रावास',
+  catTemple: 'मंदिर',
+  catTemples: 'मंदिर',
+  catAdmin: 'प्रशासन',
+  catAdministration: 'प्रशासन',
+  catSports: 'खेल',
+  catFacility: 'सुविधा',
+  catFacilities: 'सुविधाएँ',
+  catHeritage: 'धरोहर',
+  catGarden: 'उद्यान',
+  catResearch: 'अनुसंधान',
+  catPhoto: 'फ़ोटो',
+
+  // Map
+  searchBuilding: 'कोई भवन खोजें…',
+  loadingCampus: 'परिसर लोड हो रहा है…',
+  nothingMatchesFilter: 'इस फ़िल्टर में कुछ नहीं मिला।',
+  tapToRetry: 'पुनः प्रयास के लिए टैप करें।',
+  mapTilesFailed: 'नक्शा लोड नहीं हो सका — कनेक्शन जाँचकर फिर आज़माएँ।',
+  filterTourist: 'पर्यटन',
+  filterPhoto: 'फ़ोटो',
+  wholeCampus: 'पूरा परिसर',
+
+  // Place sheet
+  kindBuilding: 'परिसर भवन',
+  kindSpot: 'धरोहर स्थल',
+  kindPhoto: 'फ़ोटो स्थल',
+  minWalkDistance: '{mins} मिनट पैदल · {distance}',
+  details: 'विवरण',
+  navigate: 'रास्ता दिखाएँ',
+  aboutPlace: 'इस स्थान के बारे में',
+  routeShown: ' · मार्ग नक्शे पर है',
+
+  // Buildings list
+  campusBuildings: 'परिसर के भवन',
+  loading: 'लोड हो रहा है…',
+  nPlacesNearest: '{n} स्थान · निकटतम पहले',
+  nPlacesOnCampus: 'परिसर में {n} स्थान',
+  noBuildingsYet: 'अभी कोई भवन नहीं',
+  nothingMatches: 'कुछ नहीं मिला',
+  buildingsAppear: 'एडमिन डैशबोर्ड में जोड़े जाते ही भवन यहाँ दिखाई देंगे।',
+  tryDifferentSearch: 'कोई और खोज आज़माएँ, या दूसरी श्रेणी चुनें।',
+  distanceAway: '{distance} दूर',
+  placeWord: 'स्थान',
+
+  // Tourist list
+  touristMode: 'पर्यटन मोड',
+  nSpotsNearYou: 'आपके पास {n} स्थल',
+  oneSpotNearYou: 'आपके पास 1 स्थल',
+  nHeritageOnCampus: 'परिसर में {n} धरोहर स्थल',
+  oneHeritageOnCampus: 'परिसर में 1 धरोहर स्थल',
+  nothingPublished: 'अभी कुछ प्रकाशित नहीं',
+  spotsAppear: 'एडमिन डैशबोर्ड में जोड़े जाते ही मंदिर और धरोहर स्थल यहाँ दिखाई देंगे।',
+  noPhotosBadge: 'फ़ोटो वर्जित',
+
+  // Offline screen
+  offlineUse: 'ऑफ़लाइन उपयोग',
+  offlineLede:
+    'परिसर में कहीं-कहीं सिग्नल कमज़ोर है। जो कुछ आपने खोला है वह इस फ़ोन पर सहेजा जा चुका है; नक्शा भी डाउनलोड कर लें तो ऐप बिना कनेक्शन के भी पूरा चलता है।',
+  campusMapCard: 'परिसर का नक्शा',
+  mapDownloaded: 'डाउनलोड हो गया — नक्शा बिना कनेक्शन चलेगा।',
+  mapDownloadHint: 'लगभग 10–30 MB। निकलने से पहले वाई-फ़ाई पर कर लें।',
+  downloadCampusMap: 'परिसर का नक्शा डाउनलोड करें',
+  noPlacesToCover: 'अभी कोई स्थान नहीं',
+  downloadingPct: 'डाउनलोड हो रहा है… {pct}%',
+  savedOnPhone: 'इस फ़ोन पर सहेजा गया',
+  remove: 'हटाएँ',
+  savedInfo: 'सहेजी गई जानकारी',
+  savedItems: '{n} सहेजे आइटम, {size}। फ़ोटो सिस्टम द्वारा अलग सहेजी जाती हैं।',
+  nothingSavedYet: 'अभी कुछ सहेजा नहीं गया। नक्शा देखने और स्थान खोलने पर वे यहाँ सहेजे जाते हैं।',
+  clearSaved: 'सहेजी गई जानकारी हटाएँ',
+  downloadFailed: 'नक्शा डाउनलोड नहीं हो सका।',
+  satelliteNeedsNet: 'सैटेलाइट दृश्य के लिए कनेक्शन आवश्यक है।',
+
+  // Detail screens
+  about: 'परिचय',
+  gallery: 'गैलरी',
+  lookAround: '360° में देखें',
+  hours: 'समय',
+  floors: 'मंज़िलें',
+  capacity: 'क्षमता',
+  contact: 'संपर्क',
+  categoryLabel: 'श्रेणी',
+  stepFree: 'सीढ़ी-रहित',
+  openTill: 'खुला है · {time} तक',
+  closedOpens: 'बंद है · {time} पर खुलेगा',
+  floorOne: '1 मंज़िल',
+  floorMany: '{n} मंज़िलें',
+  readMore: 'और पढ़ें',
+  showLess: 'कम दिखाएँ',
+  distMins: '{distance} · ~{mins} मिनट',
+  buildingTitle: 'भवन',
+  touristSpotTitle: 'पर्यटन स्थल',
+  notFound: 'नहीं मिला',
+  notFoundBody: 'यह क्यूआर कोड ऐसी जगह का है जो अब प्रकाशित नहीं है। साइनबोर्ड पुराना हो सकता है।',
+  couldNotLoad: 'यह स्थान लोड नहीं हो सका',
+  spiritualSignificance: 'आध्यात्मिक महत्व',
+  visiting: 'दर्शन-जानकारी',
+  bestTime: 'उत्तम समय',
+  period: 'काल',
+  dressCode: 'वस्त्र संहिता',
+  photography: 'फ़ोटोग्राफ़ी',
+  allowed: 'अनुमति है',
+  notPermitted: 'अनुमति नहीं',
+  photosAllowed: 'फ़ोटो की अनुमति',
+  noPhotography: 'फ़ोटोग्राफ़ी वर्जित',
+  bestPrefix: 'उत्तम: {time}',
+  shareMessage: '{name} — देसंविवि परिसर में DSVV GPS ऐप से खोजें: {link}',
+
+  // Audio guide
+  playAudioGuide: 'ऑडियो गाइड चलाएँ',
+  playingAudioGuide: 'ऑडियो गाइड चल रही है',
+  listenWhileWalk: 'चलते-चलते सुनें',
+  inLanguage: '{lang} में',
+  autoPlayArrival: 'पहुँचने पर स्वतः चलाएँ',
+  noVoiceInstalled:
+    'इस फ़ोन में {lang} की आवाज़ नहीं है, इसलिए यह दूसरे लहजे में पढ़ेगा। सेटिंग्स → भाषाएँ → टेक्स्ट-टू-स्पीच में जोड़ें।',
+
+  // Photo gallery
+  noPhotosYet: 'इस स्थान की अभी कोई फ़ोटो नहीं।',
+  nOfM: '{m} में से {n}',
+
+  // Navigate
+  planningWalk: 'आपका मार्ग बन रहा है…',
+  youHaveArrived: 'आप पहुँच गए',
+  isRightHere: '{name} यहीं है।',
+  done: 'पूर्ण',
+  tryAgain: 'पुनः प्रयास',
+  anyRoute: 'कोई भी मार्ग',
+  stepFreeRoute: 'सीढ़ी-रहित मार्ग',
+  start: 'चलें',
+  compass: 'कम्पास',
+  followingCampusPaths: 'देसंविवि परिसर के रास्तों पर',
+  leftRouteReplanning: 'आप मार्ग से हट गए — नया मार्ग बन रहा है…',
+  weakGps: 'GPS सिग्नल कमज़ोर है — दिशाएँ धीमी हो सकती हैं। भवनों से दूर हटें।',
+  then: 'फिर',
+  arriveAt: '{time} · {clock} तक पहुँचेंगे',
+  minWalk: '{n} मिनट पैदल',
+  lessThanMinute: 'एक मिनट से कम',
+  roadsNotice:
+    'यह मार्ग सड़कों से होकर जाता है। परिसर की पगडंडियाँ नक्शे के डेटा में नहीं हैं, इसलिए सीधी पैदल दूरी कम है — कम्पास गाइड बेहतर रहेगा।',
+  noStepFreeRoute:
+    'इस स्थान तक सीढ़ी-रहित मार्ग अभी नहीं जोड़ा गया है। सामान्य मार्ग देखने के लिए सीढ़ी-रहित बंद करें।',
+  locationNeeded: 'आपकी जगह से मार्ग बनाने के लिए लोकेशन की अनुमति चाहिए।',
+  couldNotPlan: 'मार्ग नहीं बन सका।',
+  yourDestination: 'आपका गंतव्य',
+
+  // Onboarding
+  obNavigateTitle: 'राह आसान',
+  obNavigateBody:
+    'देसंविवि के 93 एकड़ परिसर में कोई भी भवन पलों में खोजें, और कदम-दर-कदम वहाँ तक पहुँचें।',
+  obListenTitle: 'चलते-चलते सुनें',
+  obListenBody:
+    'हर स्थान की ऑडियो गाइड अंग्रेज़ी, हिंदी और संस्कृत में — पहुँचते ही अपने आप शुरू।',
+  obScanTitle: 'कोई भी साइनबोर्ड स्कैन करें',
+  obScanBody: 'परिसर के साइनबोर्ड पर बने क्यूआर कोड पर कैमरा रखें और वह स्थान तुरंत खुल जाए।',
+  skip: 'छोड़ें',
+  next: 'आगे',
+  getStarted: 'शुरू करें',
+
+  // About
+  aboutApp: 'ऐप के बारे में',
+  aboutLede:
+    '93 एकड़ परिसर की गाइड: कोई भी भवन खोजें, उसकी कहानी तीन भाषाओं में सुनें, और बिना रास्ता पूछे वहाँ पहुँचें।',
+  whatYouCanDo: 'आप क्या कर सकते हैं',
+  featFindTitle: 'कोई भी स्थान खोजें',
+  featFindBody: 'हर भवन और धरोहर स्थल, नक्शे पर रंगों में या निकटता के क्रम में।',
+  featWalkTitle: 'पैदल पहुँचें',
+  featWalkBody: 'नक्शे पर मार्ग, या कैमरे पर दिशा दिखाता तीर।',
+  featListenTitle: 'चलते-चलते सुनें',
+  featListenBody: 'अंग्रेज़ी, हिंदी और संस्कृत में ऑडियो गाइड, आपके फ़ोन पर।',
+  settings: 'सेटिंग्स',
+  appearance: 'रूप',
+  appearanceHint: 'ऑटो आपके फ़ोन के साथ चलता है, और सूर्यास्त पर उसी के साथ बदलता है।',
+  language: 'भाषा',
+  languageHint: 'पूरा ऐप अंग्रेज़ी या हिंदी में। ऑडियो गाइड भी साथ बदलती है।',
+  offlineLinkTitle: 'ऑफ़लाइन उपयोग',
+  offlineLinkBody: 'निकलने से पहले परिसर का नक्शा डाउनलोड करें',
+  privacyNote:
+    'यह ऐप आपकी पहचान बताने वाला कुछ भी एकत्र नहीं करता। गेट चेक-इन और भवन दृश्य गिनती गुमनाम है — न नाम, न खाता, न डिवाइस पहचान।',
+
+  // Offline toast / notice
+  offlineToast: 'ऑफ़लाइन — सहेजा गया डेटा उपयोग में',
+  backOnline: 'फिर से ऑनलाइन',
+  offlineShowing: 'ऑफ़लाइन — {age} की सहेजी जानकारी दिख रही है।',
+  savedEarlier: 'पहले',
+  savedJustNow: 'अभी-अभी',
+  savedMinutesAgo: '{n} मिनट पहले',
+  savedHoursAgo: '{n} घंटे पहले',
+  savedDaysAgo: '{n} दिन पहले',
+
+  // Scan
+  scanTitle: 'क्यूआर कोड स्कैन करें',
+  scanHint: 'कैमरे को परिसर के साइनबोर्ड पर बने कोड पर रखें',
+  scanRejected: 'यह DSVV GPS का कोड नहीं है। केसरिया-नीले साइनबोर्ड को खोजें।',
+  torchOn: 'टॉर्च',
+  torchOff: 'टॉर्च बंद',
+  cameraNeeded: 'कैमरे की अनुमति चाहिए',
+  cameraScanBody:
+    'परिसर के साइनबोर्ड पर क्यूआर कोड बना है। उसे स्कैन करते ही वह स्थान फ़ोटो और ऑडियो गाइड के साथ खुल जाता है।',
+  allowCamera: 'कैमरा चालू करें',
+  openSettings: 'सेटिंग्स खोलें',
+  cameraBlockedHint: 'कैमरे की अनुमति पहले मना की गई थी, इसे एंड्रॉइड सेटिंग्स में फिर चालू करना होगा।',
+}
+
+const TABLES: Record<Language, Record<StrKey, string>> = { en, hi }
+
+function fill(template: string, vars?: Record<string, string | number>): string {
+  if (!vars) return template
+  return template.replace(/\{(\w+)\}/g, (match, name) =>
+    name in vars ? String(vars[name]) : match,
+  )
+}
+
+interface I18n {
+  lang: Language
+  setLang: (lang: Language) => void
+  t: (key: StrKey, vars?: Record<string, string | number>) => string
+}
+
+const I18nContext = createContext<I18n | null>(null)
+
+/**
+ * The app's language, English by default and Hindi one tap away.
+ *
+ * Same shape as ThemeProvider: the stored choice loads asynchronously, and
+ * until it arrives the app renders in English — the default for a first
+ * launch, and a one-frame difference for a returning Hindi reader.
+ *
+ * Choosing a language also moves the audio guide's narration preference, so a
+ * visitor who reads in Hindi hears Hindi without a second setting to find.
+ */
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Language>('en')
+
+  useEffect(() => {
+    let cancelled = false
+    AsyncStorage.getItem(KEY)
+      .then((stored) => {
+        if (cancelled) return
+        if (stored === 'en' || stored === 'hi') setLangState(stored)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const setLang = useCallback((next: Language) => {
+    setLangState(next)
+    AsyncStorage.setItem(KEY, next).catch(() => undefined)
+    AsyncStorage.setItem(NARRATION_KEY, next).catch(() => undefined)
+  }, [])
+
+  const value = useMemo<I18n>(
+    () => ({
+      lang,
+      setLang,
+      t: (key, vars) => fill(TABLES[lang][key] ?? en[key], vars),
+    }),
+    [lang, setLang],
+  )
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+}
+
+export function useI18n(): I18n {
+  const value = useContext(I18nContext)
+  if (!value) throw new Error('useI18n must be used inside LanguageProvider')
+  return value
+}
+
+/** The key for the current hour's greeting. */
+export function greetingKey(now = new Date()): StrKey {
+  const hour = now.getHours()
+  if (hour < 12) return 'goodMorning'
+  if (hour < 17) return 'goodAfternoon'
+  return 'goodEvening'
+}
+
+/** Chip/tile label for a building or tourist category, translated. */
+export function categoryKey(category: string | null | undefined): StrKey | null {
+  switch (category) {
+    case 'academic':
+      return 'catAcademic'
+    case 'hostel':
+      return 'catHostel'
+    case 'temple':
+      return 'catTemple'
+    case 'admin':
+      return 'catAdmin'
+    case 'sports':
+      return 'catSports'
+    case 'facility':
+      return 'catFacility'
+    case 'heritage':
+      return 'catHeritage'
+    case 'garden':
+      return 'catGarden'
+    case 'research':
+      return 'catResearch'
+    case 'photo':
+      return 'catPhoto'
+    default:
+      return null
+  }
+}

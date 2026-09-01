@@ -14,11 +14,13 @@ import { useEffect } from 'react'
 import { usePlaces } from '@/hooks/usePlaces'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import { fonts, glyphFor, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { categoryKey, useI18n, type StrKey } from '@/lib/i18n'
 import { GradientTile, GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
+import { CategoryIcon } from '@/components/ui/CategoryIcon'
 import type { Place } from '@/lib/places'
 import { FilterChips, Pill } from '@/components/ui/Chips'
 import { SearchField } from '@/components/ui/SearchField'
@@ -28,14 +30,14 @@ import { ListSkeleton } from '@/components/ui/Shimmer'
 
 type CategoryFilter = 'all' | 'academic' | 'hostel' | 'temple' | 'admin' | 'sports' | 'facility'
 
-const FILTERS: { value: CategoryFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'academic', label: 'Academic' },
-  { value: 'hostel', label: 'Hostel' },
-  { value: 'temple', label: 'Temple' },
-  { value: 'admin', label: 'Admin' },
-  { value: 'sports', label: 'Sports' },
-  { value: 'facility', label: 'Facility' },
+const FILTER_KEYS: { value: CategoryFilter; labelKey: StrKey }[] = [
+  { value: 'all', labelKey: 'catAll' },
+  { value: 'academic', labelKey: 'catAcademic' },
+  { value: 'hostel', labelKey: 'catHostel' },
+  { value: 'temple', labelKey: 'catTemple' },
+  { value: 'admin', labelKey: 'catAdmin' },
+  { value: 'sports', labelKey: 'catSports' },
+  { value: 'facility', labelKey: 'catFacility' },
 ]
 
 /**
@@ -49,6 +51,7 @@ export default function BuildingsScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
+  const { t: tr } = useI18n()
   const { places, loading, error, stale, cachedAt, reload } = usePlaces()
   // Home's category tiles open this screen already filtered.
   const params = useLocalSearchParams<{ category?: string }>()
@@ -59,7 +62,7 @@ export default function BuildingsScreen() {
 
   useEffect(() => {
     const incoming = params.category
-    if (incoming && FILTERS.some((filter) => filter.value === incoming)) {
+    if (incoming && FILTER_KEYS.some((filter) => filter.value === incoming)) {
       setCategory(incoming as CategoryFilter)
     }
   }, [params.category])
@@ -106,13 +109,13 @@ export default function BuildingsScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <GradientView colors={t.gradients.brand} style={styles.header}>
-        <Text style={styles.title}>Campus buildings</Text>
+        <Text style={styles.title}>{tr('campusBuildings')}</Text>
         <Text style={styles.subtitle}>
           {loading
-            ? 'Loading…'
+            ? tr('loading')
             : here
-              ? `${buildings.length} places · nearest first`
-              : `${buildings.length} places on campus`}
+              ? tr('nPlacesNearest', { n: buildings.length })
+              : tr('nPlacesOnCampus', { n: buildings.length })}
         </Text>
       </GradientView>
 
@@ -120,10 +123,14 @@ export default function BuildingsScreen() {
         <SearchField
           value={search}
           onChange={setSearch}
-          placeholder="Search any building…"
+          placeholder={tr('searchBuilding')}
         />
       </View>
-      <FilterChips options={FILTERS} value={category} onChange={setCategory} />
+      <FilterChips
+        options={FILTER_KEYS.map((entry) => ({ value: entry.value, label: tr(entry.labelKey) }))}
+        value={category}
+        onChange={setCategory}
+      />
 
       {stale && (
         <View style={styles.noticeWrap}>
@@ -146,12 +153,10 @@ export default function BuildingsScreen() {
               <Building2 size={24} color={t.colors.accent} />
             </View>
             <Text style={styles.emptyTitle}>
-              {buildings.length === 0 ? 'No buildings yet' : 'Nothing matches'}
+              {buildings.length === 0 ? tr('noBuildingsYet') : tr('nothingMatches')}
             </Text>
             <Text style={styles.emptyBody}>
-              {buildings.length === 0
-                ? 'Buildings appear here once they are added in the admin dashboard.'
-                : 'Try a different search, or choose another category.'}
+              {buildings.length === 0 ? tr('buildingsAppear') : tr('tryDifferentSearch')}
             </Text>
           </View>
         )}
@@ -183,14 +188,15 @@ function BuildingRow({
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const tone = t.categoryColor(place.category ?? '')
+  const catKey = categoryKey(place.category)
 
   return (
     <PressCard style={styles.row} onPress={onPress}>
-      {/* The building's own photograph where there is one. A row of
-          identical category emoji tells a visitor nothing they cannot get
-          from the category pill below; a photograph is how someone
-          recognises the place they walked past this morning. */}
+      {/* The building's own photograph where there is one; a drawn category
+          icon otherwise — a photograph is how someone recognises the place
+          they walked past this morning. */}
       <GradientTile colors={t.categoryGradient(place.category)} size={56} radius={16}>
         {place.coverPhoto ? (
           <CoverImage
@@ -199,7 +205,7 @@ function BuildingRow({
             recyclingKey={place.id}
           />
         ) : (
-          <Text style={styles.glyph}>{glyphFor(place.category)}</Text>
+          <CategoryIcon category={place.category} size={24} color={t.colors.onBrand} />
         )}
       </GradientTile>
 
@@ -214,11 +220,16 @@ function BuildingRow({
         ) : null}
 
         <View style={styles.rowMeta}>
-          <Pill label={place.category ?? 'Place'} tone={tone} />
+          <Pill
+            label={catKey ? tr(catKey) : (place.category ?? tr('placeWord'))}
+            tone={tone}
+          />
           {metres !== null && (
             <View style={styles.distance}>
               <Footprints size={12} color={t.colors.textMuted} />
-              <Text style={styles.distanceText}>{formatDistance(metres)} away</Text>
+              <Text style={styles.distanceText}>
+                {tr('distanceAway', { distance: formatDistance(metres) })}
+              </Text>
             </View>
           )}
         </View>
@@ -259,7 +270,6 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     marginBottom: spacing.md,
     ...t.shadow.soft,
   },
-  glyph: { fontSize: 26 },
   rowBody: { flex: 1 },
   rowName: { fontFamily: fonts.heading, fontSize: 16, color: t.colors.text },
   rowDesc: { fontFamily: fonts.body, fontSize: 13, color: t.colors.textMuted, marginTop: 1 },

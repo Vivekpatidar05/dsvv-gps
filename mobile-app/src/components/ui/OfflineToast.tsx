@@ -5,6 +5,7 @@ import { CloudOff, Wifi } from 'lucide-react-native'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 import { useOffline } from '@/lib/net-status'
 
 /**
@@ -19,6 +20,7 @@ import { useOffline } from '@/lib/net-status'
 export function OfflineToast() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const insets = useSafeAreaInsets()
   const offline = useOffline()
 
@@ -87,7 +89,7 @@ export function OfflineToast() {
           <CloudOff size={14} color={t.colors.accent} />
         )}
         <Text style={[styles.text, online && styles.textOnline]}>
-          {online ? 'Back online' : 'Offline — using saved campus data'}
+          {online ? tr('backOnline') : tr('offlineToast')}
         </Text>
       </Animated.View>
     </View>

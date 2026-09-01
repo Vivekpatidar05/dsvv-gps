@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import {
   Animated,
-  Dimensions,
   ScrollView,
   StyleSheet,
-  Text,
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -12,14 +11,13 @@ import {
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ArrowLeft, Share2 } from 'lucide-react-native'
-import { glyphFor, radius, spacing } from '@/lib/theme'
+import { radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { IconButton } from '@/components/ui/Button'
 import { GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window')
+import { CategoryIcon } from '@/components/ui/CategoryIcon'
 
 export const HERO_HEIGHT = 330
 
@@ -35,6 +33,12 @@ export const HERO_HEIGHT = 330
  *    at the top under the thumb, not behind a tab.
  * 3. Pulling down past the top stretches the photo instead of tearing a gap,
  *    on platforms that overscroll.
+ *
+ * Every photo is given explicit pixel dimensions rather than an absolute
+ * fill. On several handsets expo-image resolved the fill against the image's
+ * own aspect ratio instead of the slide, drawing the picture across the top
+ * of the hero and leaving the rest empty — the cut-off photos this fixes.
+ * A concrete width and height leave the native view nothing to guess.
  */
 export function ParallaxHero({
   photos,
@@ -51,6 +55,7 @@ export function ParallaxHero({
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
+  const { width } = useWindowDimensions()
   const [page, setPage] = useState(0)
 
   const translateY = scrollY.interpolate({
@@ -72,18 +77,27 @@ export function ParallaxHero({
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) =>
-              setPage(Math.round(event.nativeEvent.contentOffset.x / SCREEN_WIDTH))
+              setPage(Math.round(event.nativeEvent.contentOffset.x / width))
             }
           >
             {photos.map((url) => (
-              <View key={url} style={styles.slide}>
-                <CoverImage uri={url} recyclingKey={url} />
+              <View key={url} style={{ width, height: HERO_HEIGHT }}>
+                <CoverImage
+                  uri={url}
+                  recyclingKey={url}
+                  style={{ width, height: HERO_HEIGHT }}
+                />
               </View>
             ))}
           </ScrollView>
         ) : (
           <GradientView colors={t.categoryGradient(category)} style={styles.fallback}>
-            <Text style={styles.glyph}>{glyphFor(category)}</Text>
+            <CategoryIcon
+              category={category}
+              size={84}
+              color="rgba(255,255,255,0.9)"
+              strokeWidth={1.6}
+            />
           </GradientView>
         )}
       </Animated.View>
@@ -120,9 +134,7 @@ export function ParallaxHero({
 
 const makeStyles = (t: Theme) => StyleSheet.create({
   frame: { height: HERO_HEIGHT, overflow: 'hidden', backgroundColor: t.colors.sunken },
-  slide: { width: SCREEN_WIDTH, height: HERO_HEIGHT },
   fallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  glyph: { fontSize: 84 },
   scrim: {
     position: 'absolute',
     left: 0,

@@ -29,7 +29,7 @@ import Mapbox from '@/lib/mapbox'
 import { fetchWalkingRoute, type WalkingRoute } from '@/lib/directions'
 import { useCampusGraph } from '@/hooks/useCampusGraph'
 import { distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
-import { distanceMetres, formatDistance, formatWalkingTime } from '@/lib/geo'
+import { distanceMetres, formatDistance } from '@/lib/geo'
 import { isOffRoute, type Position } from '@/lib/route-progress'
 import {
   arrivalClock,
@@ -46,6 +46,7 @@ import { SmoothPuck } from '@/components/navigate/SmoothPuck'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 import { Button, IconButton } from '@/components/ui/Button'
 import { ManeuverBadge, ManeuverIcon } from '@/components/navigate/ManeuverIcon'
 
@@ -81,6 +82,7 @@ export default function NavigateScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
+  const { t: tr } = useI18n()
   const params = useLocalSearchParams<{ lat: string; lng: string; name: string }>()
   const cameraRef = useRef<Mapbox.Camera>(null)
 
@@ -107,7 +109,7 @@ export default function NavigateScreen() {
   const routeRef = useRef<WalkingRoute | null>(null)
   routeRef.current = route
 
-  const destination = params.name ?? 'your destination'
+  const destination = params.name ?? tr('yourDestination')
 
   const target = useMemo(
     () => ({ latitude: Number(params.lat), longitude: Number(params.lng) }),
@@ -158,9 +160,7 @@ export default function NavigateScreen() {
             // Asked for step-free and the network cannot provide it. Saying so
             // is the only honest answer; silently routing over steps would put
             // a wheelchair user in front of a staircase.
-            setError(
-              'No step-free route to this place has been mapped yet. Turn off step-free to see the ordinary walk.',
-            )
+            setError(tr('noStepFreeRoute'))
             setRoute(null)
             setLoading(false)
             setRerouting(false)
@@ -177,13 +177,13 @@ export default function NavigateScreen() {
         offRouteStrikes.current = 0
         setError(null)
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : 'Could not plan a route.')
+        setError(caught instanceof Error ? caught.message : tr('couldNotPlan'))
       } finally {
         setLoading(false)
         setRerouting(false)
       }
     },
-    [target, destination],
+    [target, destination, tr],
   )
 
   // Location. Navigation mode asks for tighter fixes because the instruction
@@ -195,7 +195,7 @@ export default function NavigateScreen() {
     async function start() {
       const granted = await Location.requestForegroundPermissionsAsync()
       if (granted.status !== 'granted') {
-        setError('Location permission is needed to draw a route from where you are.')
+        setError(tr('locationNeeded'))
         setLoading(false)
         return
       }
@@ -561,7 +561,7 @@ export default function NavigateScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="All upcoming turns"
                 >
-                  <Text style={styles.thenLabel}>Then</Text>
+                  <Text style={styles.thenLabel}>{tr('then')}</Text>
                   <ManeuverIcon
                     type={nextStep.type}
                     modifier={nextStep.modifier}
@@ -604,16 +604,14 @@ export default function NavigateScreen() {
             {rerouting && (
               <View style={styles.strip}>
                 <ActivityIndicator size="small" color={t.colors.onBrand} />
-                <Text style={styles.stripText}>You have left the route — replanning…</Text>
+                <Text style={styles.stripText}>{tr('leftRouteReplanning')}</Text>
               </View>
             )}
 
             {!rerouting && poorSignal && (
               <View style={[styles.strip, styles.stripWarn]}>
                 <TriangleAlert size={15} color={t.colors.onBrand} />
-                <Text style={styles.stripText}>
-                  Weak GPS signal — directions may lag. Move away from buildings.
-                </Text>
+                <Text style={styles.stripText}>{tr('weakGps')}</Text>
               </View>
             )}
           </SafeAreaView>
@@ -658,7 +656,7 @@ export default function NavigateScreen() {
             {loading ? (
               <View style={styles.centreRow}>
                 <ActivityIndicator color={t.colors.brand} />
-                <Text style={styles.muted}>Planning your walk…</Text>
+                <Text style={styles.muted}>{tr('planningWalk')}</Text>
               </View>
             ) : arrived ? (
               <>
@@ -667,12 +665,12 @@ export default function NavigateScreen() {
                     <Footprints size={22} color={t.colors.onBrand} />
                   </View>
                   <View style={styles.summaryText}>
-                    <Text style={styles.headline}>You have arrived</Text>
-                    <Text style={styles.muted}>{destination} is right here.</Text>
+                    <Text style={styles.headline}>{tr('youHaveArrived')}</Text>
+                    <Text style={styles.muted}>{tr('isRightHere', { name: destination })}</Text>
                   </View>
                 </View>
                 <Button
-                  label="Done"
+                  label={tr('done')}
                   variant="primary"
                   size="lg"
                   fullWidth
@@ -688,7 +686,7 @@ export default function NavigateScreen() {
                 </View>
                 <View style={styles.actions}>
                   <Button
-                    label="Try again"
+                    label={tr('tryAgain')}
                     variant="secondary"
                     fullWidth
                     onPress={() => position && plan(position)}
@@ -696,7 +694,7 @@ export default function NavigateScreen() {
                   />
                   {accessible && (
                     <Button
-                      label="Any route"
+                      label={tr('anyRoute')}
                       variant="primary"
                       onPress={() => {
                         setAccessible(false)
@@ -716,7 +714,13 @@ export default function NavigateScreen() {
                   <View style={styles.summaryText}>
                     <Text style={styles.headline}>{formatDistance(shownMetres)}</Text>
                     <Text style={styles.muted}>
-                      {formatWalkingTime(shownMetres)} · arrive {eta}
+                      {tr('arriveAt', {
+                        time:
+                          Math.round(shownMetres / 1.35 / 60) < 1
+                            ? tr('lessThanMinute')
+                            : tr('minWalk', { n: Math.round(shownMetres / 1.35 / 60) }),
+                        clock: eta,
+                      })}
                     </Text>
                   </View>
                   {navigating ? (
@@ -738,17 +742,14 @@ export default function NavigateScreen() {
                 {source === 'campus' && !navigating && (
                   <View style={styles.campusBadge}>
                     <Footprints size={14} color={t.colors.success} />
-                    <Text style={styles.campusBadgeText}>Following DSVV campus paths</Text>
+                    <Text style={styles.campusBadgeText}>{tr('followingCampusPaths')}</Text>
                   </View>
                 )}
 
                 {route.detoursOffCampus && source === 'roads' && !navigating && (
                   <View style={styles.notice}>
                     <TriangleAlert size={14} color={t.colors.accent} />
-                    <Text style={styles.noticeText}>
-                      This route follows mapped roads. Campus footpaths are not in the map data,
-                      so the direct walk is shorter — the compass guide may serve you better.
-                    </Text>
+                    <Text style={styles.noticeText}>{tr('roadsNotice')}</Text>
                   </View>
                 )}
 
@@ -771,7 +772,7 @@ export default function NavigateScreen() {
                         color={accessible ? t.colors.onBrand : t.colors.textMuted}
                       />
                       <Text style={[styles.optionText, accessible && styles.optionTextOn]}>
-                        Step-free route
+                        {tr('stepFreeRoute')}
                       </Text>
                     </Pressable>
 
@@ -794,7 +795,7 @@ export default function NavigateScreen() {
 
                     <View style={styles.actions}>
                       <Button
-                        label="Start"
+                        label={tr('start')}
                         variant="primary"
                         size="lg"
                         icon={<Navigation size={18} color={t.colors.onBrand} />}
@@ -802,7 +803,7 @@ export default function NavigateScreen() {
                         style={styles.grow}
                       />
                       <Button
-                        label="Compass"
+                        label={tr('compass')}
                         variant="secondary"
                         size="lg"
                         icon={<Compass size={18} color={t.colors.text} />}

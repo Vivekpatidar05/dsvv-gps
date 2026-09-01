@@ -19,6 +19,7 @@ import { distanceMetres, formatDistance } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 import type { TouristSpot } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
@@ -38,6 +39,7 @@ import { FadeInUp } from '@/components/ui/Motion'
 export default function TouristSpotDetailScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const router = useRouter()
   const scrollY = useRef(new Animated.Value(0)).current
@@ -80,7 +82,7 @@ export default function TouristSpotDetailScreen() {
   if (query.loading || query.error || spot === null) {
     return (
       <>
-        <Stack.Screen options={{ headerShown: true, title: 'Tourist spot' }} />
+        <Stack.Screen options={{ headerShown: true, title: tr('touristSpotTitle') }} />
         <DetailState
           loading={query.loading}
           error={query.error}
@@ -91,6 +93,21 @@ export default function TouristSpotDetailScreen() {
   }
 
   const metres = here ? distanceMetres(here.coords, spot) : null
+
+  const spotCategory = (value: string): string => {
+    switch (value) {
+      case 'temple':
+        return tr('catTemples')
+      case 'heritage':
+        return tr('catHeritage')
+      case 'garden':
+        return tr('catGarden')
+      case 'research':
+        return tr('catResearch')
+      default:
+        return touristCategoryLabel(value)
+    }
+  }
 
   const goNavigate = () =>
     router.push({
@@ -114,7 +131,7 @@ export default function TouristSpotDetailScreen() {
 
   const share = () =>
     Share.share({
-      message: `${spot.name} — find it on the DSVV campus with the DSVV GPS app: dsvvgps://spot/${spot.slug}`,
+      message: tr('shareMessage', { name: spot.name, link: `dsvvgps://spot/${spot.slug}` }),
     }).catch(() => undefined)
 
   return (
@@ -143,7 +160,7 @@ export default function TouristSpotDetailScreen() {
             <View style={[styles.categoryChip, { backgroundColor: `${t.spotColor}1F` }]}>
               <View style={[styles.dot, { backgroundColor: t.spotColor }]} />
               <Text style={[styles.categoryText, { color: t.spotColor }]}>
-                {touristCategoryLabel(spot.category)}
+                {spotCategory(spot.category)}
               </Text>
             </View>
 
@@ -153,13 +170,16 @@ export default function TouristSpotDetailScreen() {
               {metres !== null && (
                 <MetaChip
                   icon={<Footprints size={13} color={t.colors.brand} />}
-                  label={`${formatDistance(metres)} · ~${Math.max(1, Math.round(metres / 80))} min`}
+                  label={tr('distMins', {
+                    distance: formatDistance(metres),
+                    mins: Math.max(1, Math.round(metres / 80)),
+                  })}
                 />
               )}
               {spot.best_visit_time ? (
                 <MetaChip
                   icon={<Clock size={13} color={t.colors.textMuted} />}
-                  label={`Best: ${spot.best_visit_time}`}
+                  label={tr('bestPrefix', { time: spot.best_visit_time })}
                 />
               ) : null}
               <MetaChip
@@ -170,7 +190,7 @@ export default function TouristSpotDetailScreen() {
                     <CameraOff size={13} color={t.colors.danger} />
                   )
                 }
-                label={spot.photography_allowed ? 'Photos allowed' : 'No photography'}
+                label={spot.photography_allowed ? tr('photosAllowed') : tr('noPhotography')}
                 color={spot.photography_allowed ? t.colors.success : t.colors.danger}
                 background={
                   spot.photography_allowed ? t.colors.successSoft : t.colors.dangerSoft
@@ -192,7 +212,7 @@ export default function TouristSpotDetailScreen() {
               <View style={styles.notice}>
                 <Shirt size={16} color={t.colors.accent} />
                 <View style={styles.noticeBody}>
-                  <Text style={styles.noticeLabel}>Dress code</Text>
+                  <Text style={styles.noticeLabel}>{tr('dressCode')}</Text>
                   <Text style={styles.noticeText}>{spot.dress_code}</Text>
                 </View>
               </View>
@@ -202,47 +222,47 @@ export default function TouristSpotDetailScreen() {
 
             {spot.description ? (
               <FadeInUp index={0}>
-                <SectionTitle>About</SectionTitle>
+                <SectionTitle>{tr('about')}</SectionTitle>
                 <ExpandableParagraph text={spot.description} />
               </FadeInUp>
             ) : null}
 
             {spot.spiritual_significance ? (
               <FadeInUp index={1}>
-                <SectionTitle>Spiritual significance</SectionTitle>
+                <SectionTitle>{tr('spiritualSignificance')}</SectionTitle>
                 <ExpandableParagraph text={spot.spiritual_significance} />
               </FadeInUp>
             ) : null}
 
             <FadeInUp index={2}>
-              <SectionTitle>Visiting</SectionTitle>
+              <SectionTitle>{tr('visiting')}</SectionTitle>
               <View style={styles.facts}>
-                <Fact icon={Clock} label="Best time" value={spot.best_visit_time} />
-                <Fact icon={Sparkles} label="Period" value={spot.historical_period} />
-                <Fact icon={Shirt} label="Dress code" value={spot.dress_code} />
+                <Fact icon={Clock} label={tr('bestTime')} value={spot.best_visit_time} />
+                <Fact icon={Sparkles} label={tr('period')} value={spot.historical_period} />
+                <Fact icon={Shirt} label={tr('dressCode')} value={spot.dress_code} />
                 <Fact
                   icon={Camera}
-                  label="Photography"
-                  value={spot.photography_allowed ? 'Allowed' : 'Not permitted'}
+                  label={tr('photography')}
+                  value={spot.photography_allowed ? tr('allowed') : tr('notPermitted')}
                 />
                 <Fact
                   icon={Landmark}
-                  label="Category"
-                  value={touristCategoryLabel(spot.category)}
+                  label={tr('categoryLabel')}
+                  value={spotCategory(spot.category)}
                 />
               </View>
             </FadeInUp>
 
             {spot.photos.length > 0 && (
               <FadeInUp index={3}>
-                <SectionTitle>Gallery</SectionTitle>
+                <SectionTitle>{tr('gallery')}</SectionTitle>
                 <PhotoGallery photos={spot.photos} />
               </FadeInUp>
             )}
 
             {spot.panorama_url && (
               <FadeInUp index={4}>
-                <SectionTitle>Look around in 360°</SectionTitle>
+                <SectionTitle>{tr('lookAround')}</SectionTitle>
                 <PanoramaViewer url={spot.panorama_url} />
               </FadeInUp>
             )}

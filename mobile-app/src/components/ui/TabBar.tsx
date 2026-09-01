@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SafeAreaView } from 'react-native-safe-area-context'
 // From expo-router's own re-export, not @react-navigation/bottom-tabs: expo-router
 // vendors its own copy of the tab navigator, and the two props types are
 // structurally different enough that TypeScript rejects the swap.
@@ -9,6 +9,7 @@ import { Building2, House, Landmark, Map, ScanLine } from 'lucide-react-native'
 import { fonts, glow, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n, type StrKey } from '@/lib/i18n'
 import { GradientView } from './Gradient'
 
 const ICONS: Record<string, typeof Map> = {
@@ -19,12 +20,12 @@ const ICONS: Record<string, typeof Map> = {
   scan: ScanLine,
 }
 
-const LABELS: Record<string, string> = {
-  index: 'Home',
-  map: 'Map',
-  buildings: 'Buildings',
-  tourist: 'Tourist',
-  scan: 'Scan',
+const LABEL_KEYS: Record<string, StrKey> = {
+  index: 'tabHome',
+  map: 'tabMap',
+  buildings: 'tabBuildings',
+  tourist: 'tabTourist',
+  scan: 'tabScan',
 }
 
 /**
@@ -35,39 +36,39 @@ const LABELS: Record<string, string> = {
  * gradient pill that scales in when selected, so the current section is
  * obvious at a glance rather than being a slight difference in icon tint.
  *
- * The safe-area inset is added to the height because Android's three-button
- * navigation bar draws on top of the app, and a fixed height puts the tabs
- * underneath it.
+ * The bottom inset is applied by the native SafeAreaView component rather
+ * than the `useSafeAreaInsets` hook. Android draws its own navigation bar
+ * over the app in edge-to-edge mode, and on some handsets the JS-side inset
+ * value arrives as zero on the first layout and never updates — which put
+ * this whole bar underneath the system buttons on exactly those phones. The
+ * native component measures the inset in the view itself, so it is correct on
+ * the first frame on every device.
  */
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const styles = useThemedStyles(makeStyles)
-  const insets = useSafeAreaInsets()
 
   return (
-    <View
-      style={[
-        styles.bar,
-        { height: 62 + insets.bottom, paddingBottom: insets.bottom },
-      ]}
-    >
-      {state.routes.map((route, index) => (
-        <TabButton
-          key={route.key}
-          name={route.name}
-          focused={state.index === index}
-          onPress={() => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            })
-            if (!event.defaultPrevented) {
-              navigation.navigate(route.name)
-            }
-          }}
-        />
-      ))}
-    </View>
+    <SafeAreaView edges={['bottom']} style={styles.bar}>
+      <View style={styles.row}>
+        {state.routes.map((route, index) => (
+          <TabButton
+            key={route.key}
+            name={route.name}
+            focused={state.index === index}
+            onPress={() => {
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              })
+              if (!event.defaultPrevented) {
+                navigation.navigate(route.name)
+              }
+            }}
+          />
+        ))}
+      </View>
+    </SafeAreaView>
   )
 }
 
@@ -82,7 +83,9 @@ function TabButton({
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const Icon = ICONS[name] ?? Map
+  const label = LABEL_KEYS[name] ? tr(LABEL_KEYS[name]) : name
   const progress = useRef(new Animated.Value(focused ? 1 : 0)).current
 
   useEffect(() => {
@@ -100,7 +103,7 @@ function TabButton({
       style={styles.tab}
       accessibilityRole="button"
       accessibilityState={{ selected: focused }}
-      accessibilityLabel={LABELS[name] ?? name}
+      accessibilityLabel={label}
     >
       <View style={styles.pillWrap}>
         <Animated.View
@@ -127,7 +130,7 @@ function TabButton({
       </View>
 
       <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
-        {LABELS[name] ?? name}
+        {label}
       </Text>
     </Pressable>
   )
@@ -135,17 +138,20 @@ function TabButton({
 
 const makeStyles = (t: Theme) => StyleSheet.create({
   bar: {
-    flexDirection: 'row',
     backgroundColor: t.colors.surface,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
-    paddingTop: 10,
     // A hairline along the top edge. In dark mode the bar and the page ground
     // are both dark and the shadow does nothing, so this line is the only
     // thing separating them.
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: t.colors.border,
     ...t.shadow.lift,
+  },
+  row: {
+    flexDirection: 'row',
+    height: 62,
+    paddingTop: 10,
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   pillWrap: {

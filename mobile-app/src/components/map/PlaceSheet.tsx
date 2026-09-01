@@ -2,22 +2,24 @@ import { forwardRef, useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import BottomSheet, { BottomSheetScrollView } from '@gorhom/bottom-sheet'
 import { Footprints, MapPin, Route } from 'lucide-react-native'
-import { fonts, glyphFor, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { categoryKey, useI18n, type StrKey } from '@/lib/i18n'
 import { Button, ButtonRow } from '@/components/ui/Button'
 import { GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
+import { CategoryIcon } from '@/components/ui/CategoryIcon'
 import { formatDistance } from '@/lib/geo'
 import type { Place } from '@/lib/places'
 
 /** Brisk visitor pace, in metres per minute — matches the navigation screen. */
 const WALK_METRES_PER_MIN = 80
 
-const KIND_LABELS: Record<Place['kind'], string> = {
-  building: 'Campus building',
-  spot: 'Heritage site',
-  photo: 'Photo spot',
+const KIND_KEYS: Record<Place['kind'], StrKey> = {
+  building: 'kindBuilding',
+  spot: 'kindSpot',
+  photo: 'kindPhoto',
 }
 
 /**
@@ -47,8 +49,10 @@ export const PlaceSheet = forwardRef<
 >(function PlaceSheet({ place, metres, routeMetres, onClose, onNavigate, onDetails }, ref) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
 
   const snapPoints = useMemo(() => [332, '62%'] as const, [])
+  const catKey = categoryKey(place.category)
 
   const walkMetres = routeMetres ?? metres
   const walkMins =
@@ -80,7 +84,7 @@ export const PlaceSheet = forwardRef<
               }
               style={styles.bannerFill}
             >
-              <Text style={styles.glyph}>{glyphFor(place.category)}</Text>
+              <CategoryIcon category={place.category} size={44} color="rgba(255,255,255,0.92)" />
             </GradientView>
           )}
 
@@ -90,7 +94,7 @@ export const PlaceSheet = forwardRef<
             <View style={[styles.chip, { backgroundColor: t.colors.raised }]}>
               <View style={[styles.chipDot, { backgroundColor: tone }]} />
               <Text style={styles.chipText}>
-                {place.category ?? KIND_LABELS[place.kind]}
+                {catKey ? tr(catKey) : (place.category ?? tr(KIND_KEYS[place.kind]))}
               </Text>
             </View>
           </View>
@@ -104,7 +108,7 @@ export const PlaceSheet = forwardRef<
                   <Footprints size={12} color={t.colors.brand} />
                 )}
                 <Text style={styles.chipText}>
-                  {walkMins} min walk · {formatDistance(walkMetres)}
+                  {tr('minWalkDistance', { mins: walkMins, distance: formatDistance(walkMetres) })}
                 </Text>
               </View>
             </View>
@@ -117,22 +121,22 @@ export const PlaceSheet = forwardRef<
         <View style={styles.metaRow}>
           <MapPin size={13} color={t.colors.textMuted} />
           <Text style={styles.metaText}>
-            {KIND_LABELS[place.kind]}
-            {routeMetres !== null ? ' · route shown on the map' : ''}
+            {tr(KIND_KEYS[place.kind])}
+            {routeMetres !== null ? tr('routeShown') : ''}
           </Text>
         </View>
 
         <ButtonRow>
           {place.slug !== null && (
             <Button
-              label="Details"
+              label={tr('details')}
               variant="secondary"
               onPress={onDetails}
               style={styles.flexOne}
             />
           )}
           <Button
-            label="Navigate"
+            label={tr('navigate')}
             variant="primary"
             icon={<Route size={16} color={t.colors.onBrand} />}
             onPress={onNavigate}
@@ -142,7 +146,7 @@ export const PlaceSheet = forwardRef<
 
         {place.shortDesc ? (
           <>
-            <Text style={styles.aboutTitle}>About this place</Text>
+            <Text style={styles.aboutTitle}>{tr('aboutPlace')}</Text>
             <Text style={styles.about}>{place.shortDesc}</Text>
           </>
         ) : null}
@@ -167,7 +171,6 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     backgroundColor: t.colors.sunken,
   },
   bannerFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  glyph: { fontSize: 44 },
   bannerTopRow: { position: 'absolute', top: spacing.sm, left: spacing.sm },
   bannerBottomRow: { position: 'absolute', bottom: spacing.sm, left: spacing.sm },
   chip: {

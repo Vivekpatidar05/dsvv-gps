@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Pressable,
   RefreshControl,
@@ -24,11 +24,13 @@ import { useTouristSpots } from '@/hooks/useTouristSpots'
 import { touristCategoryLabel } from '@/lib/tourist'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import { fonts, glyphFor, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 import { GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
+import { CategoryIcon } from '@/components/ui/CategoryIcon'
 import type { TouristSpot } from '@/types/database'
 import { FilterChips, Pill } from '@/components/ui/Chips'
 import { FadeInUp, PressCard } from '@/components/ui/Motion'
@@ -38,6 +40,7 @@ export default function TouristModeScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
+  const { t: tr } = useI18n()
   const { spots, loading, error, reload } = useTouristSpots()
   const [category, setCategory] = useState<string>('all')
   const [here, setHere] = useState<Location.LocationObject | null>(null)
@@ -55,13 +58,31 @@ export default function TouristModeScreen() {
     }
   }, [])
 
+  const spotCategory = useCallback(
+    (value: string): string => {
+      switch (value) {
+        case 'temple':
+          return tr('catTemples')
+        case 'heritage':
+          return tr('catHeritage')
+        case 'garden':
+          return tr('catGarden')
+        case 'research':
+          return tr('catResearch')
+        default:
+          return touristCategoryLabel(value)
+      }
+    },
+    [tr],
+  )
+
   const filters = useMemo(() => {
     const categories = [...new Set(spots.map((spot) => spot.category))]
     return [
-      { value: 'all', label: 'All' },
-      ...categories.map((value) => ({ value, label: touristCategoryLabel(value) })),
+      { value: 'all', label: tr('catAll') },
+      ...categories.map((value) => ({ value, label: spotCategory(value) })),
     ]
-  }, [spots])
+  }, [spots, tr, spotCategory])
 
   const visible = useMemo(() => {
     const filtered =
@@ -81,14 +102,18 @@ export default function TouristModeScreen() {
       <GradientView colors={t.gradients.saffron} style={styles.header}>
         <View style={styles.headerRow}>
           <Landmark size={20} color={t.colors.onBrand} />
-          <Text style={styles.headerTitle}>Tourist Mode</Text>
+          <Text style={styles.headerTitle}>{tr('touristMode')}</Text>
         </View>
         <Text style={styles.headerSub}>
           {loading
-            ? 'Loading…'
+            ? tr('loading')
             : here
-              ? `${spots.length} ${spots.length === 1 ? 'spot' : 'spots'} near you`
-              : `${spots.length} heritage ${spots.length === 1 ? 'site' : 'sites'} on campus`}
+              ? spots.length === 1
+                ? tr('oneSpotNearYou')
+                : tr('nSpotsNearYou', { n: spots.length })
+              : spots.length === 1
+                ? tr('oneHeritageOnCampus')
+                : tr('nHeritageOnCampus', { n: spots.length })}
         </Text>
       </GradientView>
 
@@ -105,7 +130,9 @@ export default function TouristModeScreen() {
         {error && (
           <Pressable style={styles.error} onPress={reload}>
             <TriangleAlert size={16} color={t.colors.danger} />
-            <Text style={styles.errorText}>{error} Tap to retry.</Text>
+            <Text style={styles.errorText}>
+              {error} {tr('tapToRetry')}
+            </Text>
           </Pressable>
         )}
 
@@ -114,10 +141,8 @@ export default function TouristModeScreen() {
             <View style={styles.emptyIcon}>
               <Landmark size={24} color={t.colors.accent} />
             </View>
-            <Text style={styles.emptyTitle}>Nothing published yet</Text>
-            <Text style={styles.emptyBody}>
-              Temples and heritage sites appear here once they are added in the admin dashboard.
-            </Text>
+            <Text style={styles.emptyTitle}>{tr('nothingPublished')}</Text>
+            <Text style={styles.emptyBody}>{tr('spotsAppear')}</Text>
           </View>
         )}
 
@@ -125,6 +150,7 @@ export default function TouristModeScreen() {
           <FadeInUp key={spot.id} index={index}>
             <SpotCard
               spot={spot}
+              label={spotCategory(spot.category)}
               metres={here ? distanceMetres(here.coords, spot) : null}
               onPress={() =>
                 router.push({ pathname: '/spot/[slug]', params: { slug: spot.slug } })
@@ -139,22 +165,26 @@ export default function TouristModeScreen() {
 
 function SpotCard({
   spot,
+  label,
   metres,
   onPress,
 }: {
   spot: TouristSpot
+  /** The category name, already in the app's language. */
+  label: string
   metres: number | null
   onPress: () => void
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   return (
     <PressCard style={styles.card} onPress={onPress}>
       <GradientView colors={t.categoryGradient(spot.category)} style={styles.thumb}>
         {spot.cover_photo ? (
           <CoverImage uri={toThumbnailUrl(spot.cover_photo)} fallbackUri={spot.cover_photo} />
         ) : (
-          <Text style={styles.glyph}>{glyphFor(spot.category)}</Text>
+          <CategoryIcon category={spot.category} size={28} color={t.colors.onBrand} />
         )}
       </GradientView>
 
@@ -164,11 +194,13 @@ function SpotCard({
         </Text>
 
         <View style={styles.pills}>
-          <Pill label={touristCategoryLabel(spot.category)} tone={t.spotColor} />
+          <Pill label={label} tone={t.spotColor} />
           {metres !== null && (
             <View style={styles.distance}>
               <Footprints size={12} color={t.colors.textMuted} />
-              <Text style={styles.distanceText}>{formatDistance(metres)} away</Text>
+              <Text style={styles.distanceText}>
+                {tr('distanceAway', { distance: formatDistance(metres) })}
+              </Text>
             </View>
           )}
         </View>
@@ -181,7 +213,10 @@ function SpotCard({
             <Badge icon={<Shirt size={11} color={t.colors.brand} />} text={spot.dress_code} />
           ) : null}
           {!spot.photography_allowed && (
-            <Badge icon={<CameraOff size={11} color={t.colors.danger} />} text="No photos" />
+            <Badge
+              icon={<CameraOff size={11} color={t.colors.danger} />}
+              text={tr('noPhotosBadge')}
+            />
           )}
           {spot.panorama_url ? (
             <Badge icon={<View360 size={11} color={t.colors.success} />} text="360°" />
@@ -243,7 +278,6 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  glyph: { fontSize: 30 },
   cardBody: { flex: 1 },
   name: { fontFamily: fonts.heading, fontSize: 16, color: t.colors.text },
   pills: {

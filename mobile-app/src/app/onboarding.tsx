@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import {
-  Dimensions,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -12,35 +12,20 @@ import {
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { QrCode, Route, Volume2, type LucideIcon } from 'lucide-react-native'
 import { fonts, spacing, type GradientName } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n, type StrKey } from '@/lib/i18n'
 import { GradientView } from '@/components/ui/Gradient'
 import { Button } from '@/components/ui/Button'
 
 export const ONBOARDING_KEY = 'dsvv-gps.onboarding-seen'
 
-const { width } = Dimensions.get('window')
-
-const CARDS: { glyph: string; tint: GradientName; title: string; body: string }[] = [
-  {
-    glyph: '🗺️',
-    tint: 'brand',
-    title: 'Navigate with ease',
-    body: 'Find any building on DSVV’s 93-acre campus in seconds, and get walked there step by step.',
-  },
-  {
-    glyph: '🔊',
-    tint: 'saffron',
-    title: 'Listen as you walk',
-    body: 'Every place has an audio guide in English, Hindi and Sanskrit — it starts by itself when you arrive.',
-  },
-  {
-    glyph: '📷',
-    tint: 'teal',
-    title: 'Scan any signboard',
-    body: 'Point your camera at the QR code on a campus sign to open that place instantly.',
-  },
+const CARDS: { icon: LucideIcon; tint: GradientName; titleKey: StrKey; bodyKey: StrKey }[] = [
+  { icon: Route, tint: 'brand', titleKey: 'obNavigateTitle', bodyKey: 'obNavigateBody' },
+  { icon: Volume2, tint: 'saffron', titleKey: 'obListenTitle', bodyKey: 'obListenBody' },
+  { icon: QrCode, tint: 'teal', titleKey: 'obScanTitle', bodyKey: 'obScanBody' },
 ]
 
 /**
@@ -53,6 +38,8 @@ export default function OnboardingScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
+  const { t: tr } = useI18n()
+  const { width } = useWindowDimensions()
   const scrollRef = useRef<ScrollView>(null)
   const [index, setIndex] = useState(0)
 
@@ -78,7 +65,7 @@ export default function OnboardingScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <Pressable style={styles.skip} onPress={finish} hitSlop={12}>
-        <Text style={styles.skipText}>Skip</Text>
+        <Text style={styles.skipText}>{tr('skip')}</Text>
       </Pressable>
 
       <ScrollView
@@ -88,21 +75,31 @@ export default function OnboardingScreen() {
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScroll}
       >
-        {CARDS.map((card) => (
-          <View key={card.title} style={styles.page}>
-            <GradientView colors={t.gradients[card.tint]} style={styles.art}>
-              <Text style={styles.glyph}>{card.glyph}</Text>
-            </GradientView>
-            <Text style={styles.title}>{card.title}</Text>
-            <Text style={styles.body}>{card.body}</Text>
-          </View>
-        ))}
+        {CARDS.map((card) => {
+          const Icon = card.icon
+          return (
+            <View key={card.titleKey} style={[styles.page, { width }]}>
+              <GradientView
+                colors={t.gradients[card.tint]}
+                style={[styles.art, { width: width - spacing.xxl * 2 }]}
+              >
+                {/* A large stroked icon in the design's own line weight — the
+                    same mark on every phone, unlike an emoji. */}
+                <View style={styles.iconRing}>
+                  <Icon size={64} color="rgba(255,255,255,0.95)" strokeWidth={1.5} />
+                </View>
+              </GradientView>
+              <Text style={styles.title}>{tr(card.titleKey)}</Text>
+              <Text style={styles.body}>{tr(card.bodyKey)}</Text>
+            </View>
+          )
+        })}
       </ScrollView>
 
       <View style={styles.dots}>
         {CARDS.map((card, dotIndex) => (
           <View
-            key={card.title}
+            key={card.titleKey}
             style={[styles.dot, dotIndex === index && styles.dotActive]}
           />
         ))}
@@ -110,7 +107,7 @@ export default function OnboardingScreen() {
 
       <View style={styles.buttonWrap}>
         <Button
-          label={last ? 'Get started' : 'Next'}
+          label={last ? tr('getStarted') : tr('next')}
           variant="primary"
           size="lg"
           fullWidth
@@ -126,13 +123,11 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   skip: { alignSelf: 'flex-end', padding: spacing.lg },
   skipText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: t.colors.textMuted },
   page: {
-    width,
     alignItems: 'center',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
   },
   art: {
-    width: width - spacing.xxl * 2,
     height: 230,
     borderRadius: 30,
     alignItems: 'center',
@@ -140,7 +135,16 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     overflow: 'hidden',
     ...t.shadow.lift,
   },
-  glyph: { fontSize: 72 },
+  iconRing: {
+    width: 128,
+    height: 128,
+    borderRadius: 42,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: {
     fontFamily: fonts.heading,
     fontSize: 27,

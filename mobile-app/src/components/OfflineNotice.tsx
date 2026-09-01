@@ -3,20 +3,7 @@ import { CloudOff } from 'lucide-react-native'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-
-function describeAge(cachedAt: number | null): string {
-  if (!cachedAt) return 'saved earlier'
-
-  const minutes = Math.floor((Date.now() - cachedAt) / 60000)
-  if (minutes < 1) return 'saved just now'
-  if (minutes < 60) return `saved ${minutes} minute${minutes === 1 ? '' : 's'} ago`
-
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `saved ${hours} hour${hours === 1 ? '' : 's'} ago`
-
-  const days = Math.floor(hours / 24)
-  return `saved ${days} day${days === 1 ? '' : 's'} ago`
-}
+import { useI18n } from '@/lib/i18n'
 
 /**
  * Shown when the app is displaying saved data because the network is
@@ -35,11 +22,23 @@ export function OfflineNotice({
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
+
+  const describeAge = (at: number | null): string => {
+    if (!at) return tr('savedEarlier')
+    const minutes = Math.floor((Date.now() - at) / 60000)
+    if (minutes < 1) return tr('savedJustNow')
+    if (minutes < 60) return tr('savedMinutesAgo', { n: minutes })
+    const hours = Math.floor(minutes / 60)
+    if (hours < 24) return tr('savedHoursAgo', { n: hours })
+    return tr('savedDaysAgo', { n: Math.floor(hours / 24) })
+  }
+
   return (
     <View style={[styles.bar, compact && styles.compact]}>
       <CloudOff size={14} color={t.colors.accent} />
       <Text style={styles.text} numberOfLines={2}>
-        Offline — showing campus information {describeAge(cachedAt ?? null)}.
+        {tr('offlineShowing', { age: describeAge(cachedAt ?? null) })}
       </Text>
     </View>
   )

@@ -1,4 +1,5 @@
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Image } from 'expo-image'
 import { Stack, useRouter } from 'expo-router'
 import {
   ChevronRight,
@@ -12,63 +13,73 @@ import {
 import { fonts, radius, spacing, type Gradient } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 import { GradientTile, GradientView } from '@/components/ui/Gradient'
 import { AppearanceToggle } from '@/components/ui/AppearanceToggle'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
 
 export default function AboutScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
+  const { t: tr } = useI18n()
 
   return (
     <View style={styles.screen}>
       {/* A pushed screen now rather than a tab: the five tabs belong to things
           a visitor does on campus, and "about the app" is not one of them. */}
-      <Stack.Screen options={{ title: 'About this app' }} />
+      <Stack.Screen options={{ title: tr('aboutApp') }} />
       <ScrollView contentContainerStyle={styles.content}>
         <GradientView colors={t.gradients.brand} style={styles.hero}>
+          {/* The university's own emblem, not a generic pin — this screen is
+              where the app says whose campus it belongs to. */}
           <View style={styles.logoMark}>
-            <MapPin size={26} color={t.colors.onBrand} strokeWidth={2.5} />
+            <Image
+              source={require('../../assets/images/icon.png')}
+              style={styles.logoImage}
+              contentFit="cover"
+            />
           </View>
           <Text style={styles.title}>DSVV GPS</Text>
-          <Text style={styles.subtitle}>
-            Dev Sanskriti Vishwavidyalaya, Haridwar
-          </Text>
+          <Text style={styles.subtitle}>{tr('university')}</Text>
         </GradientView>
 
-        <Text style={styles.lede}>
-          A guide to a 93-acre campus: find any building, hear its story in three languages, and
-          walk there without asking directions.
-        </Text>
+        <Text style={styles.lede}>{tr('aboutLede')}</Text>
 
-        <Text style={styles.sectionTitle}>What you can do</Text>
+        <Text style={styles.sectionTitle}>{tr('whatYouCanDo')}</Text>
         <Feature
           icon={MapPin}
           tint={t.gradients.teal}
-          title="Find any place"
-          body="Every building and heritage site, colour-coded on the map or listed nearest-first."
+          title={tr('featFindTitle')}
+          body={tr('featFindBody')}
         />
         <Feature
           icon={Compass}
           tint={t.gradients.saffron}
-          title="Walk there"
-          body="A route on the map, or a camera view with an arrow pointing the way."
+          title={tr('featWalkTitle')}
+          body={tr('featWalkBody')}
         />
         <Feature
           icon={Volume2}
           tint={t.gradients.violet}
-          title="Listen as you go"
-          body="Audio guides in English, Hindi and Sanskrit, read aloud on your phone."
+          title={tr('featListenTitle')}
+          body={tr('featListenBody')}
         />
 
-        <Text style={styles.sectionTitle}>Settings</Text>
+        <Text style={styles.sectionTitle}>{tr('settings')}</Text>
 
         <View style={styles.setting}>
           <View style={styles.settingHead}>
-            <Text style={styles.settingTitle}>Appearance</Text>
-            <Text style={styles.settingText}>
-              Auto follows your phone, and switches with it at sunset.
-            </Text>
+            <Text style={styles.settingTitle}>{tr('language')} · Language</Text>
+            <Text style={styles.settingText}>{tr('languageHint')}</Text>
+          </View>
+          <LanguageToggle />
+        </View>
+
+        <View style={styles.setting}>
+          <View style={styles.settingHead}>
+            <Text style={styles.settingTitle}>{tr('appearance')}</Text>
+            <Text style={styles.settingText}>{tr('appearanceHint')}</Text>
           </View>
           <AppearanceToggle />
         </View>
@@ -78,18 +89,15 @@ export default function AboutScreen() {
             <CloudDownload size={18} color={t.colors.brand} />
           </View>
           <View style={styles.linkBody}>
-            <Text style={styles.linkTitle}>Offline use</Text>
-            <Text style={styles.linkText}>Download the campus map before you set off</Text>
+            <Text style={styles.linkTitle}>{tr('offlineLinkTitle')}</Text>
+            <Text style={styles.linkText}>{tr('offlineLinkBody')}</Text>
           </View>
           <ChevronRight size={18} color={t.colors.textMuted} />
         </Pressable>
 
         <View style={styles.privacy}>
           <ShieldCheck size={18} color={t.colors.success} />
-          <Text style={styles.privacyText}>
-            This app collects nothing that identifies you. Gate check-ins and building views are
-            counted anonymously — no name, no account, no device identifier.
-          </Text>
+          <Text style={styles.privacyText}>{tr('privacyNote')}</Text>
         </View>
 
         <Pressable
@@ -142,12 +150,21 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     ...t.shadow.lift,
   },
   logoMark: {
-    width: 60,
-    height: 60,
+    width: 68,
+    height: 68,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: t.colors.white,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+    ...t.shadow.soft,
+  },
+  logoImage: {
+    // The generated icon carries its own margin; scaling up shows the emblem
+    // at a readable size inside the tile.
+    width: 68,
+    height: 68,
+    transform: [{ scale: 1.32 }],
   },
   title: { fontFamily: fonts.heading, fontSize: 26, color: t.colors.onBrand, marginTop: spacing.md },
   subtitle: {

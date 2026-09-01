@@ -7,12 +7,16 @@ import { useThemedStyles } from '@/lib/ThemeContext'
 /**
  * Whether a place is open right now, phrased the way a visitor at the door
  * needs it: not the full timetable but the next thing that happens to it.
+ *
+ * Returns the relevant clock time — closing time while open, opening time
+ * while closed — and leaves the sentence around it to the caller, which owns
+ * the language it is spoken in.
  */
 export function openInfo(
   opens: string | null,
   closes: string | null,
   now = new Date(),
-): { open: boolean; label: string } | null {
+): { open: boolean; time: string } | null {
   if (!opens || !closes) return null
 
   const parse = (value: string) => {
@@ -37,9 +41,7 @@ export function openInfo(
     return minutes ? `${display}:${String(minutes).padStart(2, '0')} ${suffix}` : `${display} ${suffix}`
   }
 
-  return open
-    ? { open: true, label: `Open now · till ${clock(end)}` }
-    : { open: false, label: `Closed · opens ${clock(start)}` }
+  return open ? { open: true, time: clock(end) } : { open: false, time: clock(start) }
 }
 
 /**

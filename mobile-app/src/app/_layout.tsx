@@ -16,6 +16,7 @@ import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold'
 import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { ThemeProvider, useTheme } from '@/lib/ThemeContext'
+import { LanguageProvider } from '@/lib/i18n'
 import { fonts } from '@/lib/theme'
 import { isConfigured, missingEnv } from '@/lib/env'
 import { SetupNeeded } from '@/components/SetupNeeded'
@@ -52,9 +53,11 @@ export default function RootLayout() {
     // sheet and the pinch-to-zoom viewer to receive touches at all.
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
-        <ErrorBoundary>
-          <Chrome />
-        </ErrorBoundary>
+        <LanguageProvider>
+          <ErrorBoundary>
+            <Chrome />
+          </ErrorBoundary>
+        </LanguageProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   )

@@ -1,7 +1,24 @@
 import Mapbox from './mapbox'
 import type { Place } from './places'
 
-export const CAMPUS_PACK = 'dsvv-campus'
+/** The old single-style pack, downloaded by earlier versions of the app. */
+const LEGACY_PACK = 'dsvv-campus'
+
+/**
+ * One pack per style the map actually renders.
+ *
+ * This is the fix for "downloaded, but blank when offline": the previous
+ * version saved tiles for Mapbox's Street style, while every map screen in
+ * the app renders the Light or Dark style — so the download succeeded and
+ * none of it was ever used. Offline tiles only serve the exact style they
+ * were saved for, so both display styles are saved. Satellite is deliberately
+ * not: its imagery is an order of magnitude heavier, and the aerial view is a
+ * luxury with a connection rather than a necessity without one.
+ */
+const PACKS = [
+  { name: 'dsvv-campus-light', styleURL: Mapbox.StyleURL.Light },
+  { name: 'dsvv-campus-dark', styleURL: Mapbox.StyleURL.Dark },
+] as const
 
 /**
  * Zoom range downloaded for offline use.
@@ -16,6 +33,9 @@ const MAX_ZOOM = 17
 
 /** Padding around the campus, in degrees — roughly 500 m. */
 const PADDING = 0.005
+
+/** No progress event for this long means the download has died, not paused. */
+const STALL_MS = 90_000
 
 export interface PackProgress {
   percentage: number
@@ -41,52 +61,108 @@ export function campusBounds(places: Place[]): [[number, number], [number, numbe
   return [ne, sw]
 }
 
-export async function getCampusPack() {
+/** True only when every style the app renders has been saved. */
+export async function hasCampusPacks(): Promise<boolean> {
   try {
     const packs = await Mapbox.offlineManager.getPacks()
-    return packs.find((pack) => pack.name === CAMPUS_PACK) ?? null
+    const names = new Set(packs.map((pack) => pack.name))
+    return PACKS.every((pack) => names.has(pack.name))
   } catch {
-    return null
+    return false
   }
 }
 
-export async function deleteCampusPack(): Promise<void> {
-  try {
-    await Mapbox.offlineManager.deletePack(CAMPUS_PACK)
-  } catch {
-    // Nothing to delete is the same outcome the caller wanted.
+export async function deleteCampusPacks(): Promise<void> {
+  for (const name of [...PACKS.map((pack) => pack.name), LEGACY_PACK]) {
+    try {
+      await Mapbox.offlineManager.deletePack(name)
+    } catch {
+      // Nothing to delete is the same outcome the caller wanted.
+    }
   }
+}
+
+/** One pack, wrapped as a promise that settles when it finishes or fails. */
+function downloadOne(
+  name: string,
+  styleURL: string,
+  bounds: [[number, number], [number, number]],
+  onPercent: (pct: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let stallTimer: ReturnType<typeof setTimeout> | null = null
+
+    const finish = (error?: Error) => {
+      if (settled) return
+      settled = true
+      if (stallTimer) clearTimeout(stallTimer)
+      try {
+        Mapbox.offlineManager.unsubscribe(name)
+      } catch {
+        // Listener cleanup only; the download already settled.
+      }
+      if (error) reject(error)
+      else resolve()
+    }
+
+    const rearmStall = () => {
+      if (stallTimer) clearTimeout(stallTimer)
+      stallTimer = setTimeout(
+        () => finish(new Error('The download stalled — check the connection and try again.')),
+        STALL_MS,
+      )
+    }
+
+    rearmStall()
+
+    Mapbox.offlineManager
+      .createPack(
+        { name, styleURL, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, bounds },
+        (_pack, status) => {
+          rearmStall()
+          const pct = status.percentage ?? 0
+          onPercent(pct)
+          if (pct >= 100) finish()
+        },
+        (_pack, error) => {
+          finish(new Error(error?.message || 'The map download failed.'))
+        },
+      )
+      .catch((caught: unknown) =>
+        finish(caught instanceof Error ? caught : new Error('The map download failed.')),
+      )
+  })
 }
 
 /**
- * Downloads the campus map for offline use.
+ * Downloads the campus map for offline use — both display styles, one after
+ * the other, reported to the caller as a single 0–100 progress bar.
  *
- * Any existing pack is removed first: Mapbox rejects a duplicate name, and
+ * Any existing packs are removed first: Mapbox rejects a duplicate name, and
  * re-downloading is how a visitor gets an updated basemap.
  */
-export async function downloadCampusPack(
+export async function downloadCampusPacks(
   bounds: [[number, number], [number, number]],
   onProgress: (progress: PackProgress) => void,
-  onError: (message: string) => void,
 ): Promise<void> {
-  await deleteCampusPack()
+  await deleteCampusPacks()
 
-  await Mapbox.offlineManager.createPack(
-    {
-      name: CAMPUS_PACK,
-      styleURL: Mapbox.StyleURL.Street,
-      minZoom: MIN_ZOOM,
-      maxZoom: MAX_ZOOM,
-      bounds,
-    },
-    (_pack, status) => {
-      onProgress({
-        percentage: status.percentage ?? 0,
-        completed: (status.percentage ?? 0) >= 100,
-      })
-    },
-    (_pack, error) => {
-      onError(typeof error === 'string' ? error : 'The map download failed.')
-    },
-  )
+  // The Mapbox default limit is generous, but make the ceiling explicit so a
+  // future zoom-range change fails loudly here rather than part-way through.
+  try {
+    Mapbox.offlineManager.setTileCountLimit(6000)
+  } catch {
+    // Optional tuning; the download itself decides.
+  }
+
+  for (let index = 0; index < PACKS.length; index += 1) {
+    const pack = PACKS[index]
+    await downloadOne(pack.name, pack.styleURL, bounds, (pct) => {
+      const overall = (index * 100 + pct) / PACKS.length
+      onProgress({ percentage: overall, completed: false })
+    })
+  }
+
+  onProgress({ percentage: 100, completed: true })
 }

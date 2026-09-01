@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import * as Haptics from 'expo-haptics'
 import type BottomSheet from '@gorhom/bottom-sheet'
-import { Compass, Layers, Locate, RefreshCw, TriangleAlert } from 'lucide-react-native'
+import { Compass, Expand, Layers, Locate, RefreshCw, TriangleAlert } from 'lucide-react-native'
 import { useRouter } from 'expo-router'
 import Mapbox from '@/lib/mapbox'
 import { usePlaces } from '@/hooks/usePlaces'
@@ -16,6 +16,7 @@ import { distanceMetres } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n, type StrKey } from '@/lib/i18n'
 import type { Place, PlaceKind } from '@/lib/places'
 import { PlaceMarker } from '@/components/PlaceMarker'
 import { PlaceSheet } from '@/components/map/PlaceSheet'
@@ -29,19 +30,20 @@ const FALLBACK_CENTER: [number, number] = [78.1642, 29.9457]
 
 type MapFilter = 'all' | PlaceKind | 'academic' | 'hostel' | 'temple'
 
-const FILTERS: { value: MapFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'academic', label: 'Academic' },
-  { value: 'hostel', label: 'Hostel' },
-  { value: 'temple', label: 'Temple' },
-  { value: 'spot', label: 'Tourist' },
-  { value: 'photo', label: 'Photo' },
+const FILTER_KEYS: { value: MapFilter; labelKey: StrKey }[] = [
+  { value: 'all', labelKey: 'catAll' },
+  { value: 'academic', labelKey: 'catAcademic' },
+  { value: 'hostel', labelKey: 'catHostel' },
+  { value: 'temple', labelKey: 'catTemple' },
+  { value: 'spot', labelKey: 'filterTourist' },
+  { value: 'photo', labelKey: 'filterPhoto' },
 ]
 
 export default function CampusMapScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
+  const { t: tr } = useI18n()
   const { places, loading, error, stale, cachedAt, reload } = usePlaces()
   const { graph } = useCampusGraph()
   const cameraRef = useRef<Mapbox.Camera>(null)
@@ -195,6 +197,20 @@ export default function CampusMapScreen() {
     }
   }, [here])
 
+  // Frame every pin at once — the way back after wandering off across the
+  // river, and the first thing a newcomer wants: "show me all of it".
+  const frameCampus = useCallback(() => {
+    if (places.length === 0) return
+    const lngs = places.map((place) => place.longitude)
+    const lats = places.map((place) => place.latitude)
+    cameraRef.current?.fitBounds(
+      [Math.max(...lngs), Math.max(...lats)],
+      [Math.min(...lngs), Math.min(...lats)],
+      [140, 60, 120, 60],
+      700,
+    )
+  }, [places])
+
   return (
     <View style={styles.screen}>
       <Mapbox.MapView
@@ -271,9 +287,13 @@ export default function CampusMapScreen() {
         <SearchField
           value={search}
           onChange={setSearch}
-          placeholder="Search any building…"
+          placeholder={tr('searchBuilding')}
         />
-        <FilterChips options={FILTERS} value={filter} onChange={setFilter} />
+        <FilterChips
+          options={FILTER_KEYS.map((entry) => ({ value: entry.value, label: tr(entry.labelKey) }))}
+          value={filter}
+          onChange={setFilter}
+        />
 
         {stale && (
           <View style={styles.noticeWrap}>
@@ -284,7 +304,7 @@ export default function CampusMapScreen() {
         {loading && places.length === 0 && (
           <View style={styles.pill}>
             <ActivityIndicator size="small" color={t.colors.brand} />
-            <Text style={styles.pillText}>Loading campus…</Text>
+            <Text style={styles.pillText}>{tr('loadingCampus')}</Text>
           </View>
         )}
 
@@ -292,7 +312,7 @@ export default function CampusMapScreen() {
           <Pressable style={[styles.pill, styles.wide]} onPress={reload}>
             <TriangleAlert size={16} color={t.colors.danger} />
             <Text style={[styles.pillText, { color: t.colors.danger }]} numberOfLines={2}>
-              {error} Tap to retry.
+              {error} {tr('tapToRetry')}
             </Text>
           </Pressable>
         )}
@@ -301,14 +321,14 @@ export default function CampusMapScreen() {
           <View style={[styles.pill, styles.wide]}>
             <TriangleAlert size={16} color={t.colors.danger} />
             <Text style={[styles.pillText, { color: t.colors.danger }]}>
-              Map tiles failed to load — check EXPO_PUBLIC_MAPBOX_TOKEN.
+              {tr('mapTilesFailed')}
             </Text>
           </View>
         )}
 
         {!loading && !error && visible.length === 0 && places.length > 0 && (
           <View style={styles.pill}>
-            <Text style={styles.pillText}>Nothing matches that filter.</Text>
+            <Text style={styles.pillText}>{tr('nothingMatchesFilter')}</Text>
           </View>
         )}
       </SafeAreaView>
@@ -327,6 +347,14 @@ export default function CampusMapScreen() {
                 <Compass size={19} color={t.colors.danger} />
               </Pressable>
             )}
+
+            <Pressable
+              style={styles.fab}
+              onPress={frameCampus}
+              accessibilityLabel={tr('wholeCampus')}
+            >
+              <Expand size={19} color={t.colors.brandDeep} />
+            </Pressable>
 
             <Pressable style={styles.fab} onPress={reload} accessibilityLabel="Reload">
               <RefreshCw size={19} color={t.colors.brand} />
