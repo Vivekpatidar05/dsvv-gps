@@ -315,9 +315,9 @@ export default function HomeScreen() {
                 }
               >
                 {/* The tile is a plain card; the category's colour appears
-                    only in its icon and count — the same colour that marks it
-                    on the map and on the printed signboard, used as
-                    information rather than as decoration. */}
+                    only in its icon — the same colour that marks it on the map
+                    and on the printed signboard, used as information rather
+                    than as decoration. */}
                 <View style={styles.category}>
                   <View
                     style={[
@@ -332,10 +332,8 @@ export default function HomeScreen() {
                     />
                   </View>
                   <Text style={styles.categoryLabel}>{tr(entry.labelKey)}</Text>
-                  {/* Muted rather than the category's own colour: at 10.5px a
-                      mid-tone amber on white is under the contrast a count
-                      should be readable at, and the icon already carries the
-                      colour. */}
+                  {/* Muted rather than tinted: at 10.5px a mid-tone amber on
+                      white falls under the contrast a number needs. */}
                   <Text style={styles.categoryCount}>
                     {(counts[entry.value] ?? 0) === 1
                       ? tr('placeOne')
