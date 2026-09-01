@@ -332,9 +332,11 @@ export default function HomeScreen() {
                     />
                   </View>
                   <Text style={styles.categoryLabel}>{tr(entry.labelKey)}</Text>
-                  <Text
-                    style={[styles.categoryCount, { color: t.categoryColor(entry.value) }]}
-                  >
+                  {/* Muted rather than the category's own colour: at 10.5px a
+                      mid-tone amber on white is under the contrast a count
+                      should be readable at, and the icon already carries the
+                      colour. */}
+                  <Text style={styles.categoryCount}>
                     {(counts[entry.value] ?? 0) === 1
                       ? tr('placeOne')
                       : tr('placeMany', { n: counts[entry.value] ?? 0 })}
@@ -697,7 +699,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     color: t.colors.text,
     textAlign: 'center',
   },
-  categoryCount: { fontFamily: fonts.bodyMedium, fontSize: 10.5 },
+  categoryCount: { fontFamily: fonts.bodyMedium, fontSize: 10.5, color: t.colors.textMuted },
 
   banner: { marginHorizontal: spacing.lg, marginTop: spacing.lg },
   bannerFill: {

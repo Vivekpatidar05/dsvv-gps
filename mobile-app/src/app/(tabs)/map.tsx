@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import * as Haptics from 'expo-haptics'
 import type BottomSheet from '@gorhom/bottom-sheet'
-import { Compass, Expand, Layers, Locate, RefreshCw, TriangleAlert } from 'lucide-react-native'
+import { Compass, Expand, Layers, Locate, TriangleAlert } from 'lucide-react-native'
 import { useRouter } from 'expo-router'
 import Mapbox from '@/lib/mapbox'
 import { usePlaces } from '@/hooks/usePlaces'
@@ -17,6 +17,7 @@ import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n, type StrKey } from '@/lib/i18n'
+import { useOffline } from '@/lib/net-status'
 import type { Place, PlaceKind } from '@/lib/places'
 import { PlaceMarker } from '@/components/PlaceMarker'
 import { PlaceSheet } from '@/components/map/PlaceSheet'
@@ -44,6 +45,7 @@ export default function CampusMapScreen() {
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const { t: tr } = useI18n()
+  const offline = useOffline()
   const { places, loading, error, stale, cachedAt, reload } = usePlaces()
   const { graph } = useCampusGraph()
   const cameraRef = useRef<Mapbox.Camera>(null)
@@ -295,10 +297,13 @@ export default function CampusMapScreen() {
           onChange={setFilter}
         />
 
+        {/* Tappable: this is the one place a visitor who has just walked back
+            into signal can ask for fresh data, now that the map's standing
+            reload button is gone. */}
         {stale && (
-          <View style={styles.noticeWrap}>
+          <Pressable style={styles.noticeWrap} onPress={reload} accessibilityRole="button">
             <OfflineNotice cachedAt={cachedAt} />
-          </View>
+          </Pressable>
         )}
 
         {loading && places.length === 0 && (
@@ -323,6 +328,16 @@ export default function CampusMapScreen() {
             <Text style={[styles.pillText, { color: t.colors.danger }]}>
               {tr('mapTilesFailed')}
             </Text>
+          </View>
+        )}
+
+        {/* The downloaded map covers the plain styles only — satellite imagery
+            is far heavier and is deliberately left online-only, so say so
+            rather than leaving a visitor staring at empty tiles. */}
+        {offline && satellite && (
+          <View style={[styles.pill, styles.wide]}>
+            <TriangleAlert size={16} color={t.colors.accent} />
+            <Text style={styles.pillText}>{tr('satelliteNeedsNet')}</Text>
           </View>
         )}
 
@@ -354,10 +369,6 @@ export default function CampusMapScreen() {
               accessibilityLabel={tr('wholeCampus')}
             >
               <Expand size={19} color={t.colors.brandDeep} />
-            </Pressable>
-
-            <Pressable style={styles.fab} onPress={reload} accessibilityLabel="Reload">
-              <RefreshCw size={19} color={t.colors.brand} />
             </Pressable>
 
             <Pressable

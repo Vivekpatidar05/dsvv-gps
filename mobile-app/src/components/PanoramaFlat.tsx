@@ -5,6 +5,7 @@ import { MoveHorizontal, View as View360 } from 'lucide-react-native'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 
 const VIEWPORT_HEIGHT = 220
 
@@ -22,6 +23,7 @@ const VIEWPORT_HEIGHT = 220
 export function PanoramaFlat({ url }: { url: string }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const scrollRef = useRef<ScrollView>(null)
   const [viewportWidth, setViewportWidth] = useState(Dimensions.get('window').width)
 
@@ -67,7 +69,7 @@ export function PanoramaFlat({ url }: { url: string }) {
 
         <View style={styles.hint} pointerEvents="none">
           <MoveHorizontal size={13} color={t.colors.onBrand} />
-          <Text style={styles.hintText}>Drag to look around</Text>
+          <Text style={styles.hintText}>{tr('dragToLookAround')}</Text>
         </View>
       </View>
     </View>

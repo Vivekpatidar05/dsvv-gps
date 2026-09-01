@@ -310,6 +310,9 @@ const en = {
   checkinFailedBody: '{message} You can still use the map and audio guides.',
   checkinUnreachable: 'Could not reach the campus service.',
   exploreCampus: 'Explore the campus',
+
+  // 360° panorama
+  dragToLookAround: 'Drag to look around',
 } as const
 
 export type StrKey = keyof typeof en
@@ -593,6 +596,9 @@ const hi: Record<StrKey, string> = {
   checkinFailedBody: '{message} आप नक्शा और ऑडियो गाइड फिर भी उपयोग कर सकते हैं।',
   checkinUnreachable: 'परिसर सेवा तक पहुँच नहीं हो सकी।',
   exploreCampus: 'परिसर देखें',
+
+  // 360° panorama
+  dragToLookAround: 'चारों ओर देखने के लिए खींचें',
 }
 
 const TABLES: Record<Language, Record<StrKey, string>> = { en, hi }

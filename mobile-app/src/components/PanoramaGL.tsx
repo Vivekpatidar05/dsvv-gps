@@ -6,6 +6,7 @@ import { PanoramaFlat } from './PanoramaFlat'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 
 /**
  * A perspective-correct 360° viewer.
@@ -76,6 +77,7 @@ function compile(gl: ExpoWebGLRenderingContext, type: number, source: string) {
 
 export function PanoramaGL({ url }: { url: string }) {
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const [failure, setFailure] = useState<string | null>(null)
 
   const yaw = useRef(0)
@@ -279,7 +281,7 @@ export function PanoramaGL({ url }: { url: string }) {
         onContextCreate={onContextCreate}
       />
       <View style={styles.hint} pointerEvents="none">
-        <Text style={styles.hintText}>Drag to look around</Text>
+        <Text style={styles.hintText}>{tr('dragToLookAround')}</Text>
       </View>
     </View>
   )
