@@ -116,6 +116,13 @@ function downloadOne(
 
     rearmStall()
 
+    // Mapbox's own state flag is the authoritative "done" signal — the
+    // library unsubscribes its listeners on it. Percentage is kept as a
+    // second condition because the flag's raw value differs between
+    // platforms and SDK versions, and a download that has clearly finished
+    // must never be left hanging on a constant we failed to match.
+    const completeState = Mapbox.OfflinePackDownloadState?.Complete
+
     Mapbox.offlineManager
       .createPack(
         { name, styleURL, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, bounds },
@@ -123,7 +130,9 @@ function downloadOne(
           rearmStall()
           const pct = status.percentage ?? 0
           onPercent(pct)
-          if (pct >= 100) finish()
+          if (pct >= 100 || (completeState !== undefined && status.state === completeState)) {
+            finish()
+          }
         },
         (_pack, error) => {
           finish(new Error(error?.message || 'The map download failed.'))
