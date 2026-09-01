@@ -7,15 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Compass, MapPin, Navigation2, TriangleAlert } from 'lucide-react-native'
 import {
   bearingDegrees,
-  compassPoint,
   distanceMetres,
   formatDistance,
-  formatWalkingTime,
   shortestRotation,
 } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { compassKey, useI18n } from '@/lib/i18n'
 
 /** Close enough that pointing an arrow stops being useful. */
 const ARRIVED_METRES = 20
@@ -23,6 +22,7 @@ const ARRIVED_METRES = 20
 export default function ArGuideScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
   const params = useLocalSearchParams<{ lat: string; lng: string; name: string }>()
   const [cameraPermission, requestCameraPermission] = useCameraPermissions()
 
@@ -103,17 +103,17 @@ export default function ArGuideScreen() {
   if (!cameraPermission?.granted) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Guide me' }} />
+        <Stack.Screen options={{ title: tr('arTitle') }} />
         <View style={styles.gate}>
           <View style={styles.gateIcon}>
             <Compass size={26} color={t.colors.accent} />
           </View>
-          <Text style={styles.gateTitle}>Camera access needed</Text>
+          <Text style={styles.gateTitle}>{tr('cameraNeeded')}</Text>
           <Text style={styles.gateBody}>
-            The guide points an arrow over the camera view towards {params.name}.
+            {tr('arCameraBody', { name: params.name ?? '' })}
           </Text>
           <Pressable style={styles.gateButton} onPress={() => requestCameraPermission()}>
-            <Text style={styles.gateButtonText}>Allow camera</Text>
+            <Text style={styles.gateButtonText}>{tr('allowCamera')}</Text>
           </Pressable>
         </View>
       </>
@@ -122,7 +122,7 @@ export default function ArGuideScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: params.name ?? 'Guide me' }} />
+      <Stack.Screen options={{ title: params.name ?? tr('arTitle') }} />
 
       <View style={styles.screen}>
         <CameraView style={StyleSheet.absoluteFill} facing="back" />
@@ -143,36 +143,35 @@ export default function ArGuideScreen() {
           {locationDenied ? (
             <Panel tone="error">
               <TriangleAlert size={16} color={t.colors.onBrand} />
-              <Text style={styles.panelText}>
-                Location is off, so the arrow cannot point anywhere. Turn it on in Android
-                settings and reopen this screen.
-              </Text>
+              <Text style={styles.panelText}>{tr('arLocationOff')}</Text>
             </Panel>
           ) : position === null || heading === null ? (
             <Panel>
               <Compass size={16} color={t.colors.onBrand} />
-              <Text style={styles.panelText}>
-                Finding your position — step outside if you are indoors, and move the phone in a
-                figure of eight to settle the compass.
-              </Text>
+              <Text style={styles.panelText}>{tr('arFinding')}</Text>
             </Panel>
           ) : arrived ? (
             <Panel tone="success">
               <MapPin size={16} color={t.colors.onBrand} />
               <Text style={styles.panelText}>
-                You have arrived at {params.name}.
+                {tr('arArrivedAt', { name: params.name ?? '' })}
               </Text>
             </Panel>
           ) : (
             <View style={styles.readout}>
               <Text style={styles.distance}>{formatDistance(distance ?? 0)}</Text>
               <Text style={styles.subline}>
-                {formatWalkingTime(distance ?? 0)} · head {compassPoint(bearing ?? 0)}
+                {tr('arHead', {
+                  time:
+                    Math.round((distance ?? 0) / 1.35 / 60) < 1
+                      ? tr('lessThanMinute')
+                      : tr('minWalk', { n: Math.round((distance ?? 0) / 1.35 / 60) }),
+                  dir: tr(compassKey(bearing ?? 0)),
+                })}
               </Text>
               {position.coords.accuracy !== null && position.coords.accuracy > 25 && (
                 <Text style={styles.accuracy}>
-                  Position accurate to about {Math.round(position.coords.accuracy)} m — the arrow
-                  may wander under trees or between buildings.
+                  {tr('arAccuracy', { n: Math.round(position.coords.accuracy) })}
                 </Text>
               )}
             </View>

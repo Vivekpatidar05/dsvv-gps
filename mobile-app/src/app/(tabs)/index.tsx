@@ -17,11 +17,11 @@ import {
 import { usePlaces } from '@/hooks/usePlaces'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import { fonts, glow, radius, spacing, type Gradient } from '@/lib/theme'
+import { fonts, radius, spacing, type Gradient } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { greetingKey, useI18n, type StrKey } from '@/lib/i18n'
-import { GradientView } from '@/components/ui/Gradient'
+import { GradientTile, GradientView } from '@/components/ui/Gradient'
 import { MeshGradient } from '@/components/ui/Mesh'
 import { BlurView } from 'expo-blur'
 import { CoverImage } from '@/components/ui/CoverImage'
@@ -120,8 +120,7 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* Four hues bleeding into one another rather than a two-stop fill —
-            see MeshGradient for why that is the whole point. */}
+        {/* Deep indigo with two soft lights on it — see MeshGradient. */}
         <MeshGradient style={styles.hero}>
 
           <SafeAreaView edges={['top']}>
@@ -315,19 +314,32 @@ export default function HomeScreen() {
                   })
                 }
               >
-                <GradientView colors={t.categoryGradient(entry.value)} style={styles.category}>
-                  {/* A drawn icon in the app's own stroke, not an emoji — the
-                      same mark on every handset, in the design's line weight. */}
-                  <View style={styles.categoryIconWrap}>
-                    <CategoryIcon category={entry.value} size={19} color={t.colors.onBrand} />
+                {/* The tile is a plain card; the category's colour appears
+                    only in its icon and count — the same colour that marks it
+                    on the map and on the printed signboard, used as
+                    information rather than as decoration. */}
+                <View style={styles.category}>
+                  <View
+                    style={[
+                      styles.categoryIconWrap,
+                      { backgroundColor: t.categoryTint(entry.value) },
+                    ]}
+                  >
+                    <CategoryIcon
+                      category={entry.value}
+                      size={19}
+                      color={t.categoryColor(entry.value)}
+                    />
                   </View>
                   <Text style={styles.categoryLabel}>{tr(entry.labelKey)}</Text>
-                  <Text style={styles.categoryCount}>
+                  <Text
+                    style={[styles.categoryCount, { color: t.categoryColor(entry.value) }]}
+                  >
                     {(counts[entry.value] ?? 0) === 1
                       ? tr('placeOne')
                       : tr('placeMany', { n: counts[entry.value] ?? 0 })}
                   </Text>
-                </GradientView>
+                </View>
               </PressCard>
             </FadeInUp>
           ))}
@@ -393,21 +405,21 @@ function Action({
   body: string
   onPress: () => void
 }) {
-  const t = useTheme()
   const styles = useThemedStyles(makeStyles)
 
   return (
     <PressCard style={styles.actionCell} onPress={onPress}>
-      {/* The whole tile is the colour, not a small swatch on a white card, and
-          the shadow under it is that colour too. Four tiles in four hues is
-          what makes the screen read as colourful rather than as one brand
-          colour applied politely. */}
-      <GradientView colors={gradient} style={[styles.action, glow(gradient[0], t.mode)]}>
-        <View style={styles.actionSheen} />
-        {icon}
+      {/* A white card with one small colour-filled tile on it, rather than
+          four full-bleed rainbow panels. Colour here marks which action it is;
+          it is not the surface itself. Four saturated tiles competing at equal
+          weight was the thing that made this screen read as decorated. */}
+      <View style={styles.action}>
+        <GradientTile colors={gradient} size={40} radius={13}>
+          {icon}
+        </GradientTile>
         <Text style={styles.actionTitle}>{title}</Text>
         <Text style={styles.actionBody}>{body}</Text>
-      </GradientView>
+      </View>
     </PressCard>
   )
 }
@@ -474,13 +486,6 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     borderBottomRightRadius: radius.xxl,
     overflow: 'hidden',
   },
-  /**
-   * Three discs behind the text. Two are white and lift the corners; the third
-   * is saffron, and it is the reason the panel reads as a lit surface rather
-   * than a rectangle of violet — a single second hue bent into a gradient is
-   * what separates a hero from a header.
-   */
-
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -586,31 +591,24 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   },
   actionCell: { width: '47.6%', flexGrow: 1 },
   action: {
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
-    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.colors.border,
     padding: spacing.md,
-    paddingTop: spacing.lg,
-    gap: 5,
-    minHeight: 104,
-    justifyContent: 'flex-end',
-  },
-  /** The lit top edge that stops a filled tile looking printed on. */
-  actionSheen: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 1.5,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    paddingTop: spacing.md + 2,
+    gap: 3,
+    minHeight: 112,
+    ...t.shadow.soft,
   },
   actionTitle: {
     fontFamily: fonts.heading,
     fontSize: 14.5,
     letterSpacing: -0.2,
-    color: t.colors.onBrand,
+    color: t.colors.text,
     marginTop: spacing.sm,
   },
-  actionBody: { fontFamily: fonts.body, fontSize: 11.5, color: 'rgba(255,255,255,0.8)' },
+  actionBody: { fontFamily: fonts.body, fontSize: 11.5, color: t.colors.textMuted },
 
   sectionHeader: {
     flexDirection: 'row',
@@ -675,25 +673,31 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   },
   gridCell: { width: '30.6%', flexGrow: 1 },
   category: {
+    backgroundColor: t.colors.surface,
     borderRadius: radius.lg,
-    overflow: 'hidden',
-    paddingVertical: spacing.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.colors.border,
+    paddingVertical: spacing.md + 2,
     paddingHorizontal: spacing.sm,
     alignItems: 'center',
-    gap: 3,
+    gap: 2,
     ...t.shadow.soft,
   },
   categoryIconWrap: {
     width: 38,
     height: 38,
     borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 3,
+    marginBottom: 5,
   },
-  categoryLabel: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: t.colors.onBrand },
-  categoryCount: { fontFamily: fonts.body, fontSize: 10.5, color: 'rgba(255,255,255,0.78)' },
+  categoryLabel: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 12.5,
+    color: t.colors.text,
+    textAlign: 'center',
+  },
+  categoryCount: { fontFamily: fonts.bodyMedium, fontSize: 10.5 },
 
   banner: { marginHorizontal: spacing.lg, marginTop: spacing.lg },
   bannerFill: {

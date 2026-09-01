@@ -5,13 +5,13 @@ import { MESH } from '@/lib/theme'
 import { useTheme } from '@/lib/ThemeContext'
 
 /**
- * The Aurora header.
+ * The header field.
  *
- * A base gradient with four coloured discs bled over it, each fading to
- * nothing at its own edge. That overlap is the entire point: a two-stop
- * gradient is a coloured rectangle and reads as a header, whereas four hues
- * meeting produces areas of colour that belong to no single stop and reads as
- * a surface with light on it.
+ * A deep indigo gradient with two soft lights laid over it: a lift of the
+ * brand hue behind the title, and one warm saffron glow low on the right. The
+ * light is what keeps a large filled panel from reading as a flat rectangle —
+ * but two sources, not four, because a header should look lit rather than
+ * coloured in.
  *
  * Drawn in SVG rather than with a native gradient library so it costs no
  * additional native dependency, and so the disc positions are ordinary numbers
@@ -21,10 +21,8 @@ import { useTheme } from '@/lib/ThemeContext'
  * any width from a small phone to a tablet.
  */
 const BLOOMS = [
-  { cx: 0.08, cy: 0.04, rx: 0.78, ry: 0.92, opacity: 0.95 },
-  { cx: 0.96, cy: 0.0, rx: 0.66, ry: 0.78, opacity: 0.85 },
-  { cx: 0.74, cy: 1.02, rx: 0.72, ry: 0.72, opacity: 0.8 },
-  { cx: 0.16, cy: 1.06, rx: 0.6, ry: 0.62, opacity: 0.6 },
+  { cx: 0.1, cy: 0.02, rx: 0.85, ry: 0.95, opacity: 0.75 },
+  { cx: 0.92, cy: 1.02, rx: 0.62, ry: 0.7, opacity: 0.5 },
 ]
 
 export function MeshGradient({

@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { RouteStep } from '@/lib/directions'
 import type { NarrationLang } from '@/lib/narration'
+import { useI18n } from '@/lib/i18n'
 import {
   bcp47For,
   buildUtterance,
@@ -13,8 +14,6 @@ import {
 } from '@/lib/nav-voice'
 
 const MUTE_KEY = 'dsvv-gps.navigation-muted'
-/** Shared with the audio guide, so a visitor picks their language once. */
-const LANG_KEY = 'dsvv-gps.narration-language'
 
 interface Options {
   /** Only speaks while actually walking a route. */
@@ -58,7 +57,12 @@ export function useNavigationVoice({
   destination,
 }: Options): NavigationVoice {
   const [muted, setMuted] = useState(false)
-  const [lang, setLang] = useState<NarrationLang>('en')
+  /**
+   * Turns are spoken in the language the interface is in, read live rather
+   * than from storage: someone who switches to Hindi and then walks somewhere
+   * should be told "बाएँ मुड़ें", without the app needing a restart.
+   */
+  const lang: NarrationLang = useI18n().lang
 
   /** Keys of everything already said, so nothing is said twice. */
   const spoken = useRef(new Set<string>())
@@ -67,13 +71,10 @@ export function useNavigationVoice({
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([AsyncStorage.getItem(MUTE_KEY), AsyncStorage.getItem(LANG_KEY)])
-      .then(([storedMute, storedLang]) => {
+    AsyncStorage.getItem(MUTE_KEY)
+      .then((storedMute) => {
         if (cancelled) return
         if (storedMute !== null) setMuted(storedMute === 'true')
-        if (storedLang === 'en' || storedLang === 'hi' || storedLang === 'sa') {
-          setLang(storedLang)
-        }
       })
       .catch(() => undefined)
     return () => {

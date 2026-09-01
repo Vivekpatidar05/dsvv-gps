@@ -155,23 +155,23 @@ export interface Palette {
 }
 
 const LIGHT: Palette = {
-  bg: '#F7F6FE',
+  bg: '#F5F4F9',
   surface: '#FFFFFF',
-  surfaceAlt: '#F3F1FD',
-  sunken: '#EAE7FA',
+  surfaceAlt: '#F0EFF6',
+  sunken: '#E8E6F0',
   raised: '#FFFFFF',
 
-  text: '#12102B',
-  textMuted: '#6B6785',
-  textSubtle: '#9793AC',
+  text: '#171432',
+  textMuted: '#78748C',
+  textSubtle: '#9B98AC',
   onBrand: '#FFFFFF',
 
-  border: '#E6E4F0',
-  borderStrong: '#D4D1E4',
+  border: '#E6E4EF',
+  borderStrong: '#D2CFE0',
 
-  brand: '#5B3FE8',
-  brandDeep: '#2B1B72',
-  brandSoft: '#EDE9FE',
+  brand: '#3A2FA0',
+  brandDeep: '#241E5C',
+  brandSoft: '#EAE8F6',
 
   accent: '#E8760C',
   accentSoft: '#FFF1E2',
@@ -201,35 +201,35 @@ const LIGHT: Palette = {
  * on a dark ground, so elevation is carried by surface value and a hairline.
  */
 const DARK: Palette = {
-  bg: '#0B0820',
-  surface: '#171136',
-  surfaceAlt: '#1F1848',
-  sunken: '#110C2B',
-  raised: '#221A52',
+  bg: '#0B0920',
+  surface: '#171335',
+  surfaceAlt: '#1E1A44',
+  sunken: '#110E2A',
+  raised: '#211C4E',
 
-  text: '#F3F1FF',
-  textMuted: '#A9A4C8',
-  textSubtle: '#7C7799',
+  text: '#F2F1FA',
+  textMuted: '#A5A1BE',
+  textSubtle: '#7A7694',
   onBrand: '#FFFFFF',
 
-  border: '#292352',
-  borderStrong: '#3A3470',
+  border: '#282350',
+  borderStrong: '#39336C',
 
-  brand: '#9B84FF',
-  brandDeep: '#3B2A9E',
-  brandSoft: '#241B55',
+  brand: '#8E85D8',
+  brandDeep: '#2E2680',
+  brandSoft: '#221D50',
 
-  accent: '#FFA23A',
-  accentSoft: '#38271A',
+  accent: '#E8A03C',
+  accentSoft: '#352716',
 
-  success: '#2ED0A8',
+  success: '#3FBE9C',
   successSoft: '#0F3229',
-  warning: '#F9C24A',
-  warningSoft: '#352A12',
-  danger: '#F58A72',
-  dangerSoft: '#3A1D19',
-  info: '#5CACF0',
-  infoSoft: '#12294A',
+  warning: '#E5B155',
+  warningSoft: '#332912',
+  danger: '#DE8B76',
+  dangerSoft: '#381E1A',
+  info: '#61A2DC',
+  infoSoft: '#132845',
 
   white: '#FFFFFF',
   black: '#000000',
@@ -256,74 +256,81 @@ const CATEGORY_COLORS: Record<Mode, Record<string, string>> = {
     photo: '#3A2FA0',
   },
   dark: {
-    academic: '#2ED0A8',
-    hostel: '#F9C24A',
-    temple: '#F58A72',
-    admin: '#5CACF0',
-    sports: '#7FD293',
-    facility: '#A08BF0',
-    heritage: '#FFA23A',
-    garden: '#7FD293',
-    research: '#2ED0A8',
-    photo: '#A08BF0',
+    academic: '#3FBE9C',
+    hostel: '#E5B155',
+    temple: '#DE8B76',
+    admin: '#61A2DC',
+    sports: '#79C089',
+    facility: '#9186DC',
+    heritage: '#E8A03C',
+    garden: '#79C089',
+    research: '#3FBE9C',
+    photo: '#9186DC',
   },
 }
 
 /**
  * Two-stop gradients.
  *
- * Every surface that carries meaning is painted with one rather than a flat
- * fill — a screen of flat cards gives the eye nothing to hold. Each pair runs
- * light to dark within one hue so white text sits legibly on any of them, in
- * either mode.
+ * Each pair runs light to dark within one hue so white text sits legibly on
+ * any of them, in either mode. The hues are the ones PROJECT-SPEC.md assigns
+ * to categories, so a colour means the same thing on the map, on this card and
+ * on the printed gate board.
+ *
+ * They are deliberately close-toned rather than showy: a gradient's job here
+ * is to keep a filled surface from looking like flat printed colour, not to
+ * be noticed as a gradient.
  */
 const GRADIENTS: Record<Mode, Record<GradientName, Gradient>> = {
   light: {
-    brand: ['#7C5CFF', '#4C2FD6'],
-    brandSoft: ['#9B84FF', '#5B3FE8'],
-    saffron: ['#FFC24A', '#E08300'],
-    teal: ['#37D2F0', '#0E86B8'],
-    hostel: ['#FFD166', '#C97C12'],
-    clay: ['#FF6FA8', '#E0246F'],
-    sky: ['#6EBAF7', '#12569C'],
-    leaf: ['#7BE3A8', '#1E8F5E'],
-    violet: ['#B49CFF', '#5B3FE8'],
-    rose: ['#FF6FA8', '#C22F68'],
-    night: ['#2F2960', '#141130'],
-    dawn: ['#FF9A6B', '#8B4DD6'],
+    brand: ['#3A2FA0', '#241E5C'],
+    brandSoft: ['#4C3FBF', '#3A2FA0'],
+    saffron: ['#F2941F', '#D06A05'],
+    teal: ['#14957A', '#0B6B52'],
+    hostel: ['#E0A02E', '#B06B0D'],
+    clay: ['#C4543F', '#962E24'],
+    sky: ['#2E77C4', '#164F8C'],
+    leaf: ['#4FA05F', '#2E7842'],
+    violet: ['#5A4BC0', '#332A85'],
+    rose: ['#C4547F', '#93305A'],
+    night: ['#2A2460', '#141130'],
+    dawn: ['#E0873C', '#8B4DD6'],
   },
   dark: {
-    brand: ['#9B84FF', '#5B3FE8'],
-    brandSoft: ['#B49CFF', '#7C5CFF'],
-    saffron: ['#FFCE6A', '#E08300'],
-    teal: ['#5CDDF5', '#1197CC'],
-    hostel: ['#FFD97A', '#C9871F'],
-    clay: ['#FF8CBE', '#D1357F'],
-    sky: ['#7CC6FF', '#1E6BB8'],
-    leaf: ['#8DEBBB', '#25A06D'],
-    violet: ['#C0AAFF', '#7C5CFF'],
-    rose: ['#FF8CBE', '#D14A7E'],
-    night: ['#241F52', '#0E0B24'],
-    dawn: ['#FF9A6B', '#8B4DD6'],
+    brand: ['#5A4BC0', '#332A85'],
+    brandSoft: ['#6D5ED6', '#443796'],
+    saffron: ['#E8A03C', '#C07A12'],
+    teal: ['#1BA88A', '#0E7B5E'],
+    hostel: ['#E5AC46', '#B87A1C'],
+    clay: ['#D06B54', '#A03C2E'],
+    sky: ['#4A8CD4', '#1E5E9E'],
+    leaf: ['#5EB070', '#357F4C'],
+    violet: ['#6D5ED6', '#3E3392'],
+    rose: ['#D06B92', '#A03E68'],
+    night: ['#231E4E', '#0E0B24'],
+    dawn: ['#E0873C', '#7A44C0'],
   },
 }
 
 /**
- * The four hues the Aurora header is built from.
+ * The header field.
  *
- * Not a gradient pair but a set of centres, each painted as its own soft disc
- * and allowed to overlap. Two stops of one hue is a coloured rectangle; four
- * hues bleeding into each other is the thing that reads as designed, and it is
- * the whole visual argument of this direction.
+ * A deep indigo ground with two soft lights on it — a lift of the brand hue at
+ * the top left, and one warm saffron glow low on the right. Two, not four:
+ * the previous version bled violet, pink, amber and cyan into one another,
+ * which is the stock "AI gradient" and the thing reviewers picked out as not
+ * looking like a university's app. One institutional colour with a single warm
+ * accent is what the printed signage does, and it reads as considered rather
+ * than decorated.
  */
 export const MESH: Record<Mode, { base: Gradient; blooms: string[] }> = {
   light: {
-    base: ['#5B3FE8', '#2B1B72'],
-    blooms: ['#7C5CFF', '#FF4D9D', '#FFB020', '#37D2F0'],
+    base: ['#2E2775', '#181442'],
+    blooms: ['#4A3FB0', '#D08020'],
   },
   dark: {
-    base: ['#3B2A9E', '#140E33'],
-    blooms: ['#7C5CFF', '#D93A82', '#C98A1F', '#2196C4'],
+    base: ['#221C58', '#0D0A28'],
+    blooms: ['#3A3192', '#A56415'],
   },
 }
 
@@ -426,17 +433,19 @@ const ELEVATION: Record<Mode, Elevation> = {
 /**
  * A shadow tinted with the element's own colour.
  *
- * This is the detail that separates a filled button which looks placed on the
- * screen from one that looks lit. A neutral grey shadow under a violet button
- * reads as dirt; the same shadow in violet reads as glow.
+ * A neutral grey shadow under a coloured button reads as dirt; the same shadow
+ * in the button's own hue reads as the surface being lit. Kept restrained —
+ * a strong coloured halo under every tinted element is the thing that makes an
+ * interface look decorated rather than designed, so this is a tint on a
+ * shadow, not a glow effect.
  */
 export function glow(colour: string, mode: Mode): object {
   return {
     shadowColor: colour,
-    shadowOpacity: mode === 'light' ? 0.34 : 0.5,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
+    shadowOpacity: mode === 'light' ? 0.22 : 0.34,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   }
 }
 

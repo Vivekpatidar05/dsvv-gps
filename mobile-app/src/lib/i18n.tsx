@@ -276,6 +276,40 @@ const en = {
   openSettings: 'Open settings',
   cameraBlockedHint:
     'Camera access was declined earlier, so it has to be re-enabled in Android settings.',
+
+  // Compass (AR) guide
+  arTitle: 'Guide me',
+  arCameraBody: 'The guide points an arrow over the camera view towards {name}.',
+  arLocationOff:
+    'Location is off, so the arrow cannot point anywhere. Turn it on in Android settings and reopen this screen.',
+  arFinding:
+    'Finding your position — step outside if you are indoors, and move the phone in a figure of eight to settle the compass.',
+  arArrivedAt: 'You have arrived at {name}.',
+  arHead: '{time} · head {dir}',
+  arAccuracy:
+    'Position accurate to about {n} m — the arrow may wander under trees or between buildings.',
+  dirN: 'north',
+  dirNE: 'north-east',
+  dirE: 'east',
+  dirSE: 'south-east',
+  dirS: 'south',
+  dirSW: 'south-west',
+  dirW: 'west',
+  dirNW: 'north-west',
+
+  // Gate check-in
+  checkinTitle: 'Welcome',
+  checkingIn: 'Checking you in…',
+  checkinWelcome: 'Welcome to Dev Sanskriti Vishwavidyalaya',
+  checkinAlready: 'You are already checked in',
+  checkinCounted:
+    'Your visit has been counted anonymously — no name, no phone number, nothing that identifies you.',
+  checkinRepeat:
+    'We counted your arrival a short while ago, so this scan was not counted again.',
+  checkinFailed: 'Could not check you in',
+  checkinFailedBody: '{message} You can still use the map and audio guides.',
+  checkinUnreachable: 'Could not reach the campus service.',
+  exploreCampus: 'Explore the campus',
 } as const
 
 export type StrKey = keyof typeof en
@@ -527,6 +561,38 @@ const hi: Record<StrKey, string> = {
   allowCamera: 'कैमरा चालू करें',
   openSettings: 'सेटिंग्स खोलें',
   cameraBlockedHint: 'कैमरे की अनुमति पहले मना की गई थी, इसे एंड्रॉइड सेटिंग्स में फिर चालू करना होगा।',
+
+  // Compass (AR) guide
+  arTitle: 'राह दिखाएँ',
+  arCameraBody: 'गाइड कैमरे के दृश्य पर {name} की ओर तीर दिखाती है।',
+  arLocationOff:
+    'लोकेशन बंद है, इसलिए तीर दिशा नहीं दिखा सकता। एंड्रॉइड सेटिंग्स में इसे चालू कर यह स्क्रीन फिर खोलें।',
+  arFinding:
+    'आपकी स्थिति खोजी जा रही है — भीतर हों तो बाहर आएँ, और कम्पास साधने के लिए फ़ोन को अंग्रेज़ी के 8 के आकार में घुमाएँ।',
+  arArrivedAt: 'आप {name} पहुँच गए।',
+  arHead: '{time} · {dir} की ओर',
+  arAccuracy: 'स्थिति लगभग {n} मीटर तक सटीक है — पेड़ों या भवनों के बीच तीर डगमगा सकता है।',
+  dirN: 'उत्तर',
+  dirNE: 'उत्तर-पूर्व',
+  dirE: 'पूर्व',
+  dirSE: 'दक्षिण-पूर्व',
+  dirS: 'दक्षिण',
+  dirSW: 'दक्षिण-पश्चिम',
+  dirW: 'पश्चिम',
+  dirNW: 'उत्तर-पश्चिम',
+
+  // Gate check-in
+  checkinTitle: 'स्वागत है',
+  checkingIn: 'चेक-इन हो रहा है…',
+  checkinWelcome: 'देव संस्कृति विश्वविद्यालय में आपका स्वागत है',
+  checkinAlready: 'आपका चेक-इन पहले ही हो चुका है',
+  checkinCounted:
+    'आपकी यात्रा गुमनाम रूप से गिनी गई है — न नाम, न फ़ोन नंबर, न कोई पहचान।',
+  checkinRepeat: 'आपका आगमन कुछ ही समय पहले गिना गया था, इसलिए यह स्कैन दोबारा नहीं गिना गया।',
+  checkinFailed: 'चेक-इन नहीं हो सका',
+  checkinFailedBody: '{message} आप नक्शा और ऑडियो गाइड फिर भी उपयोग कर सकते हैं।',
+  checkinUnreachable: 'परिसर सेवा तक पहुँच नहीं हो सकी।',
+  exploreCampus: 'परिसर देखें',
 }
 
 const TABLES: Record<Language, Record<StrKey, string>> = { en, hi }
@@ -602,6 +668,12 @@ export function greetingKey(now = new Date()): StrKey {
   if (hour < 12) return 'goodMorning'
   if (hour < 17) return 'goodAfternoon'
   return 'goodEvening'
+}
+
+/** The eight-point compass name for a bearing, as a translatable key. */
+export function compassKey(bearing: number): StrKey {
+  const points: StrKey[] = ['dirN', 'dirNE', 'dirE', 'dirSE', 'dirS', 'dirSW', 'dirW', 'dirNW']
+  return points[Math.round(bearing / 45) % 8]
 }
 
 /** Chip/tile label for a building or tourist category, translated. */

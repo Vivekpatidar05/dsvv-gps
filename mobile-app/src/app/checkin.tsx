@@ -6,6 +6,7 @@ import { recordCheckin, type CheckinResult } from '@/lib/checkin'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useI18n } from '@/lib/i18n'
 
 type State =
   | { status: 'working' }
@@ -20,6 +21,7 @@ export default function CheckinScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
+  const { t: tr } = useI18n()
   const [state, setState] = useState<State>({ status: 'working' })
 
   useEffect(() => {
@@ -33,26 +35,25 @@ export default function CheckinScreen() {
         if (cancelled) return
         setState({
           status: 'failed',
-          message:
-            caught instanceof Error ? caught.message : 'Could not reach the campus service.',
+          message: caught instanceof Error ? caught.message : tr('checkinUnreachable'),
         })
       })
 
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [tr])
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Welcome' }} />
+      <Stack.Screen options={{ title: tr('checkinTitle') }} />
 
       <View style={styles.screen}>
         <View style={styles.card}>
           {state.status === 'working' && (
             <>
               <ActivityIndicator color={t.colors.brand} />
-              <Text style={styles.title}>Checking you in…</Text>
+              <Text style={styles.title}>{tr('checkingIn')}</Text>
             </>
           )}
 
@@ -62,14 +63,10 @@ export default function CheckinScreen() {
                 <CircleCheck size={30} color={t.colors.success} />
               </View>
               <Text style={styles.title}>
-                {state.result === 'recorded'
-                  ? 'Welcome to Dev Sanskriti Vishwavidyalaya'
-                  : 'You are already checked in'}
+                {state.result === 'recorded' ? tr('checkinWelcome') : tr('checkinAlready')}
               </Text>
               <Text style={styles.body}>
-                {state.result === 'recorded'
-                  ? 'Your visit has been counted anonymously — no name, no phone number, nothing that identifies you.'
-                  : 'We counted your arrival a short while ago, so this scan was not counted again.'}
+                {state.result === 'recorded' ? tr('checkinCounted') : tr('checkinRepeat')}
               </Text>
             </>
           )}
@@ -79,16 +76,16 @@ export default function CheckinScreen() {
               <View style={[styles.icon, { backgroundColor: t.colors.dangerSoft }]}>
                 <TriangleAlert size={28} color={t.colors.danger} />
               </View>
-              <Text style={styles.title}>Could not check you in</Text>
+              <Text style={styles.title}>{tr('checkinFailed')}</Text>
               <Text style={styles.body}>
-                {state.message} You can still use the map and audio guides.
+                {tr('checkinFailedBody', { message: state.message })}
               </Text>
             </>
           )}
 
           <Pressable style={styles.button} onPress={() => router.replace('/')}>
             <MapPin size={16} color={t.colors.onBrand} />
-            <Text style={styles.buttonText}>Explore the campus</Text>
+            <Text style={styles.buttonText}>{tr('exploreCampus')}</Text>
           </Pressable>
         </View>
       </View>

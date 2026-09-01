@@ -17,6 +17,14 @@ import {
 } from '@/lib/storage'
 import { useToast } from '@/lib/toast-context'
 
+/**
+ * The mobile detail header's panel, in points — HERO_HEIGHT in the app's
+ * ParallaxHero against a typical phone width. Kept here as two numbers so the
+ * preview below crops exactly as the phone does.
+ */
+const APP_HERO_WIDTH = 393
+const APP_HERO_HEIGHT = 330
+
 interface PhotoUploaderProps {
   photos: string[]
   folder: MediaFolder
@@ -166,6 +174,33 @@ export function PhotoUploader({
           </p>
         )}
       </div>
+
+      {/*
+        What the phone will actually show. The app's detail header crops the
+        cover photo to fill a fixed panel, so a picture whose subject sits near
+        an edge loses it — and until now the only way to find that out was to
+        publish and look. This is the same aspect ratio and the same cover
+        crop, at phone scale.
+      */}
+      {supportsCover && coverPhoto && (
+        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-card border border-line bg-paper/50 p-4">
+          <div
+            className="w-40 shrink-0 overflow-hidden rounded-xl border border-line bg-white"
+            style={{ aspectRatio: `${APP_HERO_WIDTH} / ${APP_HERO_HEIGHT}` }}
+          >
+            <img src={coverPhoto} alt="" className="size-full object-cover" />
+          </div>
+          <div className="min-w-48 flex-1">
+            <p className="text-sm font-medium">How the cover looks in the app</p>
+            <p className="mt-1 text-xs text-muted">
+              The detail screen crops the cover to fill this shape. Anything outside the
+              frame — a name board at the very edge, a spire at the top — will not be
+              visible. Choose a photo whose subject sits near the middle, or set a
+              different cover below.
+            </p>
+          </div>
+        </div>
+      )}
 
       {photos.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
