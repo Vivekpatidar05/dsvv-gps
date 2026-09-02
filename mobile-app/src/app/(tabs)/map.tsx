@@ -177,9 +177,17 @@ export default function CampusMapScreen() {
    * The origin is read through a ref and the memo keyed on the selection, so
    * the preview is computed once per tap rather than re-planned on every GPS
    * fix while the sheet is open.
+   *
+   * `hasHere` is in the dependencies for one reason: tapping a pin before the
+   * first fix arrives used to compute a null preview and then never
+   * reconsider it, because neither the selection nor the graph had changed.
+   * The route line and the walk-time chip stayed missing for as long as the
+   * card was open, even once the position was known. This recomputes exactly
+   * once, when location first becomes available — not on every fix after.
    */
   const hereRef = useRef(here)
   hereRef.current = here
+  const hasHere = here !== null
 
   const preview = useMemo(() => {
     const origin = hereRef.current
@@ -207,7 +215,7 @@ export default function CampusMapScreen() {
         [selected.longitude, selected.latitude] as [number, number],
       ],
     }
-  }, [selected, graph])
+  }, [selected, graph, hasHere])
 
   const revealed = useLineReveal(preview?.coordinates ?? null)
 
