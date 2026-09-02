@@ -118,21 +118,29 @@ export default function CampusMapScreen() {
         setLocationGranted(granted)
         if (!granted) return
 
-        // Turn the network provider on before watching. Without this a
-        // handset in GPS-only mode reports nothing indoors, the watch never
-        // fires, and every part of the app that needs a position — the blue
-        // dot, distances, My Location, routing — silently does nothing.
-        await Location.enableNetworkProviderAsync().catch(() => undefined)
-
-        // Seed from the last known fix so the dot and distances appear at
-        // once rather than waiting for the first live reading.
-        const known = await Location.getLastKnownPositionAsync().catch(() => null)
-        if (known) setHere((current) => current ?? known)
-
+        /*
+         * The watch starts first, and nothing is awaited before it.
+         *
+         * A previous version awaited enableNetworkProviderAsync here. That
+         * call raises a system dialog and resolves only when it is dismissed
+         * — and on some handsets never resolves at all — so the watch below
+         * was simply never reached. The blue dot, every distance and the
+         * nearby list all depend on it, which is how one await removed every
+         * location feature in the app at once. Anything optional now happens
+         * after, and out of the way.
+         */
         subscription = await Location.watchPositionAsync(
           { accuracy: Location.Accuracy.Balanced, distanceInterval: 10 },
           setHere,
         )
+
+        // Seed from the last known fix so the dot and distances appear at
+        // once rather than waiting for the first live reading.
+        Location.getLastKnownPositionAsync()
+          .then((known) => {
+            if (known) setHere((current) => current ?? known)
+          })
+          .catch(() => undefined)
       })
       .catch(() => setLocationGranted(false))
 

@@ -208,7 +208,9 @@ export default function NavigateScreen() {
 
         // Never a bare await here: getCurrentPositionAsync can hang forever
         // on Android, and this screen shows nothing until it returns.
-        const fix = await locateNow()
+        // A shorter budget than the default: this screen is blocked on the
+        // answer, so it asks for one sooner and falls back to the cached fix.
+        const fix = await locateNow(12000)
         if (cancelled) return
 
         if (!fix.position) {
@@ -397,7 +399,7 @@ export default function NavigateScreen() {
     setError(null)
     setLoading(true)
     try {
-      const fix = await locateNow()
+      const fix = await locateNow(12000)
       if (!fix.position) {
         setError(tr(fix.reason === 'services-off' ? 'locationServicesOff' : 'noFixYet'))
         setLoading(false)
@@ -448,10 +450,13 @@ export default function NavigateScreen() {
    */
   useEffect(() => {
     if (!loading) return
+    // Comfortably longer than locating plus routing can legitimately take,
+    // so this only ever fires on a genuine stall and never pre-empts a real
+    // answer that was still on its way.
     const timer = setTimeout(() => {
       setLoading(false)
       setError((current) => current ?? tr('planningTookTooLong'))
-    }, 20000)
+    }, 60000)
     return () => clearTimeout(timer)
   }, [loading, tr])
 
