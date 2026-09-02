@@ -317,6 +317,7 @@ const en = {
   noFixYet:
     'Could not get a location fix. If you are indoors, step outside for a moment — or turn on “Improve location accuracy” in Android’s Location settings.',
   locationServicesOff: 'Location is switched off on this phone. Turn it on and try again.',
+  stillFindingYou: 'Still finding your location…',
   routeFromGate: 'Route from the main gate',
   routedFromGate: 'Routed from the main gate, not from you — your location was unavailable.',
   planningTookTooLong:
@@ -617,6 +618,7 @@ const hi: Record<StrKey, string> = {
   noFixYet:
     'लोकेशन नहीं मिल सकी। यदि आप भवन के भीतर हैं तो कुछ देर बाहर आएँ — या एंड्रॉइड की लोकेशन सेटिंग्स में “लोकेशन सटीकता बढ़ाएँ” चालू करें।',
   locationServicesOff: 'इस फ़ोन पर लोकेशन बंद है। इसे चालू कर फिर प्रयास करें।',
+  stillFindingYou: 'आपकी लोकेशन खोजी जा रही है…',
   routeFromGate: 'मुख्य द्वार से मार्ग',
   routedFromGate: 'यह मार्ग आपसे नहीं, मुख्य द्वार से है — आपकी लोकेशन उपलब्ध नहीं थी।',
   planningTookTooLong:

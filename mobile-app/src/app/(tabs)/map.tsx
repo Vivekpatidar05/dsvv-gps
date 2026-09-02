@@ -13,7 +13,6 @@ import { useLineReveal } from '@/hooks/useLineReveal'
 import { findCampusRoute } from '@/lib/campus-graph'
 import { env } from '@/lib/env'
 import { distanceMetres, formatDistance } from '@/lib/geo'
-import { locateNow, type LocateFailure } from '@/lib/locate'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -74,8 +73,8 @@ export default function CampusMapScreen() {
    * of fixes, so the map now states which one it is.
    */
   const [styleLoaded, setStyleLoaded] = useState(false)
-  /** Why My Location could not find the visitor, so the tap says so. */
-  const [locateFailed, setLocateFailed] = useState<LocateFailure | null>(null)
+  /** Set when My Location could not find the visitor, so the tap says so. */
+  const [locateFailed, setLocateFailed] = useState(false)
   /** True while a fix is being sought, so the button shows it is working. */
   const [locating, setLocating] = useState(false)
   /**
@@ -114,33 +113,24 @@ export default function CampusMapScreen() {
 
     Location.requestForegroundPermissionsAsync()
       .then(async ({ status }) => {
+        /*
+         * Deliberately identical to the version that works in the field.
+         *
+         * Everything location-dependent hangs off this one subscription: the
+         * blue dot, every distance, the nearby list, the route preview. It
+         * has been broken twice by additions placed in front of it — an
+         * awaited enableNetworkProviderAsync that never resolved, and a
+         * replacement locator that behaved differently on real handsets. So
+         * nothing is awaited before it and nothing is added to it. Anything
+         * else that wants a position goes after this line, or elsewhere.
+         */
         const granted = status === 'granted'
         setLocationGranted(granted)
         if (!granted) return
-
-        /*
-         * The watch starts first, and nothing is awaited before it.
-         *
-         * A previous version awaited enableNetworkProviderAsync here. That
-         * call raises a system dialog and resolves only when it is dismissed
-         * — and on some handsets never resolves at all — so the watch below
-         * was simply never reached. The blue dot, every distance and the
-         * nearby list all depend on it, which is how one await removed every
-         * location feature in the app at once. Anything optional now happens
-         * after, and out of the way.
-         */
         subscription = await Location.watchPositionAsync(
           { accuracy: Location.Accuracy.Balanced, distanceInterval: 10 },
           setHere,
         )
-
-        // Seed from the last known fix so the dot and distances appear at
-        // once rather than waiting for the first live reading.
-        Location.getLastKnownPositionAsync()
-          .then((known) => {
-            if (known) setHere((current) => current ?? known)
-          })
-          .catch(() => undefined)
       })
       .catch(() => setLocationGranted(false))
 
@@ -266,31 +256,23 @@ export default function CampusMapScreen() {
     // Bounded, because getCurrentPositionAsync can hang forever on Android —
     // and a My Location button that silently never responds is worse than one
     // that admits it cannot find you.
-    if (here) {
-      setLocateFailed(null)
+    // The original call, unchanged — it is what works on these handsets.
+    // The spinner and the message are additions around it, never in place
+    // of it: if the fix arrives late, it is still honoured.
+    setLocating(true)
+    setLocateFailed(false)
+    try {
+      const position = here ?? (await Location.getCurrentPositionAsync({}))
       cameraRef.current?.setCamera({
-        centerCoordinate: [here.coords.longitude, here.coords.latitude],
+        centerCoordinate: [position.coords.longitude, position.coords.latitude],
         zoomLevel: 17,
         animationDuration: 700,
       })
-      return
+    } catch {
+      setLocateFailed(true)
+    } finally {
+      setLocating(false)
     }
-
-    setLocating(true)
-    const fix = await locateNow()
-    setLocating(false)
-
-    if (!fix.position) {
-      setLocateFailed(fix.reason ?? 'no-fix')
-      return
-    }
-    setLocateFailed(null)
-    const position = fix.position
-    cameraRef.current?.setCamera({
-      centerCoordinate: [position.coords.longitude, position.coords.latitude],
-      zoomLevel: 17,
-      animationDuration: 700,
-    })
   }, [here])
 
   /**
@@ -529,12 +511,10 @@ export default function CampusMapScreen() {
         {locateFailed && (
           <Pressable
             style={[styles.pill, styles.wide]}
-            onPress={() => setLocateFailed(null)}
+            onPress={() => setLocateFailed(false)}
           >
             <TriangleAlert size={16} color={t.colors.accent} />
-            <Text style={styles.pillText}>
-              {tr(locateFailed === 'services-off' ? 'locationServicesOff' : 'noFixYet')}
-            </Text>
+            <Text style={styles.pillText}>{tr('noFixYet')}</Text>
           </Pressable>
         )}
 

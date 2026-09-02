@@ -30,7 +30,6 @@ import { fetchWalkingRoute, type WalkingRoute } from '@/lib/directions'
 import { useCampusGraph } from '@/hooks/useCampusGraph'
 import { distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
 import { distanceMetres, formatDistance } from '@/lib/geo'
-import { locateNow } from '@/lib/locate'
 import { env } from '@/lib/env'
 import { isOffRoute, type Position } from '@/lib/route-progress'
 import {
@@ -104,6 +103,8 @@ export default function NavigateScreen() {
   const [stepsOpen, setStepsOpen] = useState(false)
   /** True when the route starts at the campus gate rather than the visitor. */
   const [fromGate, setFromGate] = useState(false)
+  /** True once locating has taken long enough to deserve an alternative. */
+  const [slow, setSlow] = useState(false)
 
   const { graph } = useCampusGraph()
   const graphRef = useRef(graph)
@@ -206,19 +207,17 @@ export default function NavigateScreen() {
           return
         }
 
-        // Never a bare await here: getCurrentPositionAsync can hang forever
-        // on Android, and this screen shows nothing until it returns.
-        // A shorter budget than the default: this screen is blocked on the
-        // answer, so it asks for one sooner and falls back to the cached fix.
-        const fix = await locateNow(12000)
+        /*
+         * The original call, unbounded and unaltered.
+         *
+         * Replacing it with a bounded locator is what stopped fixes arriving
+         * on real handsets. A slow fix is still a real fix, so this is never
+         * cancelled or raced — the `slow` timer below merely offers a way
+         * forward while it is still on its way, and if it lands afterwards
+         * the route is planned normally.
+         */
+        const first = await Location.getCurrentPositionAsync({})
         if (cancelled) return
-
-        if (!fix.position) {
-          setError(tr(fix.reason === 'services-off' ? 'locationServicesOff' : 'noFixYet'))
-          setLoading(false)
-          return
-        }
-        const first = fix.position
 
         setPosition(first)
         await plan(first)
@@ -397,16 +396,12 @@ export default function NavigateScreen() {
    */
   const retry = useCallback(async () => {
     setError(null)
+    setSlow(false)
     setLoading(true)
     try {
-      const fix = await locateNow(12000)
-      if (!fix.position) {
-        setError(tr(fix.reason === 'services-off' ? 'locationServicesOff' : 'noFixYet'))
-        setLoading(false)
-        return
-      }
-      setPosition(fix.position)
-      await plan(fix.position)
+      const fix = await Location.getCurrentPositionAsync({})
+      setPosition(fix)
+      await plan(fix)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : tr('couldNotPlan'))
       setLoading(false)
@@ -441,24 +436,22 @@ export default function NavigateScreen() {
   }, [plan])
 
   /**
-   * Nothing may leave this screen spinning indefinitely.
+   * A way forward while the fix is still coming.
    *
-   * Two hangs have already been found and fixed here, and a third would look
-   * identical to a visitor: a spinner that never resolves and no way forward.
-   * This is the backstop — whatever the cause, the screen turns into
-   * something with a button on it.
+   * This cancels and replaces nothing: the real position request runs on
+   * untouched, and if it lands the route is planned as normal. All it does
+   * is stop the screen being nothing but a spinner — after fifteen seconds
+   * it also offers the gate route and a retry, so the visitor is never left
+   * watching it with no way out.
    */
   useEffect(() => {
-    if (!loading) return
-    // Comfortably longer than locating plus routing can legitimately take,
-    // so this only ever fires on a genuine stall and never pre-empts a real
-    // answer that was still on its way.
-    const timer = setTimeout(() => {
-      setLoading(false)
-      setError((current) => current ?? tr('planningTookTooLong'))
-    }, 60000)
+    if (!loading) {
+      setSlow(false)
+      return
+    }
+    const timer = setTimeout(() => setSlow(true), 15000)
     return () => clearTimeout(timer)
-  }, [loading, tr])
+  }, [loading])
 
   const startNavigating = useCallback(() => {
     setFollowing(true)
@@ -753,10 +746,26 @@ export default function NavigateScreen() {
             )}
 
             {loading ? (
-              <View style={styles.centreRow}>
-                <ActivityIndicator color={t.colors.brand} />
-                <Text style={styles.muted}>{tr('planningWalk')}</Text>
-              </View>
+              <>
+                <View style={styles.centreRow}>
+                  <ActivityIndicator color={t.colors.brand} />
+                  <Text style={styles.muted}>
+                    {slow ? tr('stillFindingYou') : tr('planningWalk')}
+                  </Text>
+                </View>
+                {/* The fix is still coming; this is an alternative, not a
+                    replacement for it. */}
+                {slow && (
+                  <View style={styles.actions}>
+                    <Button
+                      label={tr('routeFromGate')}
+                      variant="primary"
+                      onPress={planFromGate}
+                      style={styles.grow}
+                    />
+                  </View>
+                )}
+              </>
             ) : arrived ? (
               <>
                 <View style={styles.arrivedRow}>
