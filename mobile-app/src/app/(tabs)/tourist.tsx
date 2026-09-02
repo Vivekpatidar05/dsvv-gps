@@ -23,6 +23,7 @@ import {
 import { useTouristSpots } from '@/hooks/useTouristSpots'
 import { touristCategoryLabel } from '@/lib/tourist'
 import { distanceMetres, formatDistance } from '@/lib/geo'
+import { locateNow } from '@/lib/locate'
 import { toThumbnailUrl } from '@/lib/details'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
@@ -47,10 +48,11 @@ export default function TouristModeScreen() {
 
   useEffect(() => {
     let cancelled = false
+    // Bounded — see locateNow.
     Location.getForegroundPermissionsAsync()
-      .then(({ granted }) => (granted ? Location.getCurrentPositionAsync({}) : null))
-      .then((position) => {
-        if (!cancelled && position) setHere(position)
+      .then(({ granted }) => (granted ? locateNow() : null))
+      .then((result) => {
+        if (!cancelled && result?.position) setHere(result.position)
       })
       .catch(() => undefined)
     return () => {

@@ -13,6 +13,7 @@ import { useLineReveal } from '@/hooks/useLineReveal'
 import { findCampusRoute } from '@/lib/campus-graph'
 import { env } from '@/lib/env'
 import { distanceMetres, formatDistance } from '@/lib/geo'
+import { locateNow } from '@/lib/locate'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -73,6 +74,8 @@ export default function CampusMapScreen() {
    * of fixes, so the map now states which one it is.
    */
   const [styleLoaded, setStyleLoaded] = useState(false)
+  /** Set when My Location could not find the visitor, so the tap says so. */
+  const [locateFailed, setLocateFailed] = useState(false)
   /**
    * Whether a map has been downloaded at all. The watchdog below only offers
    * to remove a download when there is one — on a slow connection a map can
@@ -230,17 +233,20 @@ export default function CampusMapScreen() {
   }, [])
 
   const goToMyLocation = useCallback(async () => {
-    try {
-      const position = here ?? (await Location.getCurrentPositionAsync({}))
-      cameraRef.current?.setCamera({
-        centerCoordinate: [position.coords.longitude, position.coords.latitude],
-        zoomLevel: 17,
-        animationDuration: 700,
-      })
-    } catch {
-      // Indoors or location off — leave the camera rather than jumping
-      // somewhere misleading.
+    // Bounded, because getCurrentPositionAsync can hang forever on Android —
+    // and a My Location button that silently never responds is worse than one
+    // that admits it cannot find you.
+    const position = here ?? (await locateNow()).position
+    if (!position) {
+      setLocateFailed(true)
+      return
     }
+    setLocateFailed(false)
+    cameraRef.current?.setCamera({
+      centerCoordinate: [position.coords.longitude, position.coords.latitude],
+      zoomLevel: 17,
+      animationDuration: 700,
+    })
   }, [here])
 
   /**
@@ -474,6 +480,13 @@ export default function CampusMapScreen() {
             <TriangleAlert size={16} color={t.colors.accent} />
             <Text style={styles.pillText}>{tr('satelliteNeedsNet')}</Text>
           </View>
+        )}
+
+        {locateFailed && (
+          <Pressable style={styles.pill} onPress={() => setLocateFailed(false)}>
+            <TriangleAlert size={16} color={t.colors.accent} />
+            <Text style={styles.pillText}>{tr('noFixYet')}</Text>
+          </Pressable>
         )}
 
         {!loading && !error && visible.length === 0 && places.length > 0 && (

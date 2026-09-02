@@ -16,6 +16,7 @@ import {
 } from 'lucide-react-native'
 import { usePlaces } from '@/hooks/usePlaces'
 import { distanceMetres, formatDistance } from '@/lib/geo'
+import { locateNow } from '@/lib/locate'
 import { toThumbnailUrl } from '@/lib/details'
 import { fonts, radius, spacing, type Gradient } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
@@ -60,10 +61,13 @@ export default function HomeScreen() {
 
   useEffect(() => {
     let cancelled = false
+    // Bounded: an unbounded fix that never returns leaves the screen
+    // permanently on "Start exploring" with no distances anywhere, which
+    // looks like broken data rather than a missing GPS lock.
     Location.getForegroundPermissionsAsync()
-      .then(({ granted }) => (granted ? Location.getCurrentPositionAsync({}) : null))
-      .then((position) => {
-        if (!cancelled && position) setHere(position)
+      .then(({ granted }) => (granted ? locateNow() : null))
+      .then((result) => {
+        if (!cancelled && result?.position) setHere(result.position)
       })
       .catch(() => undefined)
     return () => {
