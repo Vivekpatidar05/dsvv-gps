@@ -72,6 +72,19 @@ export async function hasCampusPacks(): Promise<boolean> {
   }
 }
 
+/**
+ * Removes the downloaded map.
+ *
+ * `deletePack` alone is not enough to undo a bad download. A pack carries a
+ * style pack as well as its tiles, and once a style pack for the style the
+ * live map renders is present but incomplete, the map draws nothing — the
+ * blank map this recovers from. Deleting the packs leaves that style pack
+ * behind, so the reset is the only reliable way back, and it is what this
+ * button has to promise: tap it and the map works again.
+ *
+ * `resetDatabase` also clears the ambient tile cache, which costs a little
+ * re-downloading on the next map open and nothing else.
+ */
 export async function deleteCampusPacks(): Promise<void> {
   for (const name of [...PACKS.map((pack) => pack.name), LEGACY_PACK]) {
     try {
@@ -79,6 +92,12 @@ export async function deleteCampusPacks(): Promise<void> {
     } catch {
       // Nothing to delete is the same outcome the caller wanted.
     }
+  }
+
+  try {
+    await Mapbox.offlineManager.resetDatabase()
+  } catch {
+    // Older SDKs may not implement it; the deletes above still ran.
   }
 }
 
@@ -165,12 +184,26 @@ export async function downloadCampusPacks(
     // Optional tuning; the download itself decides.
   }
 
-  for (let index = 0; index < PACKS.length; index += 1) {
-    const pack = PACKS[index]
-    await downloadOne(pack.name, pack.styleURL, bounds, (pct) => {
-      const overall = (index * 100 + pct) / PACKS.length
-      onProgress({ percentage: overall, completed: false })
-    })
+  try {
+    for (let index = 0; index < PACKS.length; index += 1) {
+      const pack = PACKS[index]
+      await downloadOne(pack.name, pack.styleURL, bounds, (pct) => {
+        const overall = (index * 100 + pct) / PACKS.length
+        onProgress({ percentage: overall, completed: false })
+      })
+    }
+  } catch (caught) {
+    /*
+     * A half-downloaded pack is worse than none at all.
+     *
+     * These packs cover the very styles the live map draws, so an incomplete
+     * one does not merely fail to help offline — it blanks the map while the
+     * screen still reports the download as saved. Anything left behind by a
+     * failed attempt is therefore removed before the error is reported, so a
+     * failure costs the visitor nothing but the download.
+     */
+    await deleteCampusPacks()
+    throw caught
   }
 
   onProgress({ percentage: 100, completed: true })

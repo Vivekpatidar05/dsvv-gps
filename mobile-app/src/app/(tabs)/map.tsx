@@ -21,6 +21,7 @@ import { useOffline } from '@/lib/net-status'
 import type { Place, PlaceKind } from '@/lib/places'
 import { PlaceMarker } from '@/components/PlaceMarker'
 import { PlaceSheet } from '@/components/map/PlaceSheet'
+import { deleteCampusPacks, hasCampusPacks } from '@/lib/offlineMap'
 import { OfflineNotice } from '@/components/OfflineNotice'
 import { FilterChips } from '@/components/ui/Chips'
 import { SearchField } from '@/components/ui/SearchField'
@@ -57,6 +58,31 @@ export default function CampusMapScreen() {
   const [here, setHere] = useState<Location.LocationObject | null>(null)
   const [locationGranted, setLocationGranted] = useState(false)
   const [mapFailed, setMapFailed] = useState(false)
+  /** Set once the downloaded map has been cleared, so the pill can say so. */
+  const [recovered, setRecovered] = useState(false)
+  /** Bumped to remount the map view, forcing the style to load again. */
+  const [mapKey, setMapKey] = useState(0)
+  /** True once the map has actually painted a frame. */
+  const [mapDrew, setMapDrew] = useState(false)
+  /**
+   * Whether a map has been downloaded at all. The watchdog below only offers
+   * to remove a download when there is one — on a slow connection a map can
+   * legitimately take a while to paint, and telling someone to delete
+   * something they never downloaded would be both wrong and destructive.
+   */
+  const [hasPack, setHasPack] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    hasCampusPacks()
+      .then((present) => {
+        if (!cancelled) setHasPack(present)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [mapKey])
   // Satellite is not decoration here: DSVV's own footpaths are missing from
   // every vector basemap, so the aerial view is the only way to see where the
   // paths actually run.
@@ -199,6 +225,32 @@ export default function CampusMapScreen() {
     }
   }, [here])
 
+  /**
+   * A blank map that reports no error at all.
+   *
+   * A corrupt style pack does not fail loudly — the style resolves and then
+   * paints nothing, so no error callback fires and the screen just sits
+   * empty. Waiting for a painted frame is the only way to notice, so if none
+   * arrives the recovery is offered anyway.
+   */
+  useEffect(() => {
+    if (mapDrew || mapFailed || !hasPack) return
+    const timer = setTimeout(() => setMapFailed(true), 10000)
+    return () => clearTimeout(timer)
+  }, [mapDrew, mapFailed, hasPack, mapKey])
+
+  /**
+   * Clear a downloaded map that is stopping the live one from drawing, then
+   * remount the map so it retries against the network.
+   */
+  const recoverMap = useCallback(async () => {
+    await deleteCampusPacks()
+    setRecovered(true)
+    setMapFailed(false)
+    setMapDrew(false)
+    setMapKey((key) => key + 1)
+  }, [])
+
   // Frame every pin at once — the way back after wandering off across the
   // river, and the first thing a newcomer wants: "show me all of it".
   const frameCampus = useCallback(() => {
@@ -216,6 +268,7 @@ export default function CampusMapScreen() {
   return (
     <View style={styles.screen}>
       <Mapbox.MapView
+        key={mapKey}
         style={StyleSheet.absoluteFill}
         // Light basemap rather than the default streets style: the markers
         // are the information here, and a busy grey-and-yellow map competes
@@ -231,7 +284,12 @@ export default function CampusMapScreen() {
         logoEnabled
         attributionEnabled
         onPress={closeSheet}
+        // onMapLoadingError is the v10 event; onDidFailLoadingMap is kept
+        // because it is what older SDK paths still emit, and neither is
+        // guaranteed on its own.
+        onMapLoadingError={() => setMapFailed(true)}
         onDidFailLoadingMap={() => setMapFailed(true)}
+        onDidFinishRenderingMapFully={() => setMapDrew(true)}
         onCameraChanged={(state) => {
           const heading = ((state.properties.heading % 360) + 360) % 360
           const away = Math.min(heading, 360 - heading)
@@ -322,13 +380,30 @@ export default function CampusMapScreen() {
           </Pressable>
         )}
 
+        {/*
+          A blank map is nearly always a downloaded pack that did not finish:
+          the packs cover the very styles drawn here, so a partial one leaves
+          the map with nothing to render. The recovery is one tap, and it
+          belongs on this screen — a visitor staring at an empty map will not
+          think to look for it under "Go offline".
+        */}
         {mapFailed && (
-          <View style={[styles.pill, styles.wide]}>
+          <Pressable
+            style={[styles.pill, styles.wide]}
+            onPress={recoverMap}
+            accessibilityRole="button"
+            accessibilityLabel={tr('removeDownloadedMap')}
+          >
             <TriangleAlert size={16} color={t.colors.danger} />
-            <Text style={[styles.pillText, { color: t.colors.danger }]}>
-              {tr('mapTilesFailed')}
-            </Text>
-          </View>
+            <View style={styles.pillBody}>
+              <Text style={[styles.pillText, { color: t.colors.danger }]}>
+                {recovered ? tr('downloadedMapRemoved') : tr('mapBlankTitle')}
+              </Text>
+              {!recovered && (
+                <Text style={styles.pillSub}>{tr('mapBlankBody')}</Text>
+              )}
+            </View>
+          </Pressable>
         )}
 
         {/* The downloaded map covers the plain styles only — satellite imagery
@@ -465,5 +540,13 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     ...t.shadow.lift,
   },
   wide: { alignSelf: 'stretch' },
+  pillBody: { flex: 1 },
   pillText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: t.colors.textMuted },
+  pillSub: {
+    fontFamily: fonts.body,
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: t.colors.textMuted,
+    marginTop: 1,
+  },
 })

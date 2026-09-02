@@ -313,6 +313,12 @@ const en = {
 
   // 360° panorama
   dragToLookAround: 'Drag to look around',
+
+  // Map recovery
+  mapBlankTitle: 'The map could not be drawn',
+  mapBlankBody: 'Removing the downloaded map usually fixes this. Tap to remove it.',
+  removeDownloadedMap: 'Remove downloaded map',
+  downloadedMapRemoved: 'Downloaded map removed — reopen the Map tab.',
 } as const
 
 export type StrKey = keyof typeof en
@@ -599,6 +605,12 @@ const hi: Record<StrKey, string> = {
 
   // 360° panorama
   dragToLookAround: 'चारों ओर देखने के लिए खींचें',
+
+  // Map recovery
+  mapBlankTitle: 'नक्शा नहीं बन सका',
+  mapBlankBody: 'डाउनलोड किया गया नक्शा हटाने से यह प्रायः ठीक हो जाता है। हटाने के लिए टैप करें।',
+  removeDownloadedMap: 'डाउनलोड किया नक्शा हटाएँ',
+  downloadedMapRemoved: 'डाउनलोड किया नक्शा हटा दिया गया — नक्शा टैब फिर खोलें।',
 }
 
 const TABLES: Record<Language, Record<StrKey, string>> = { en, hi }
