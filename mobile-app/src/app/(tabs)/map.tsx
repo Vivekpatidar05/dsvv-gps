@@ -285,7 +285,10 @@ export default function CampusMapScreen() {
    */
   useEffect(() => {
     if (mapDrew || mapFailed || !hasPack) return
-    const timer = setTimeout(() => setMapFailed(true), 10000)
+    // Twenty seconds, not ten. The offer this leads to deletes a download the
+    // visitor deliberately made, so it must not appear merely because a cold
+    // map took a while to paint on campus wifi.
+    const timer = setTimeout(() => setMapFailed(true), 20000)
     return () => clearTimeout(timer)
   }, [mapDrew, mapFailed, hasPack, mapKey])
 
@@ -489,10 +492,13 @@ export default function CampusMapScreen() {
               {!recovered && <Text style={styles.pillSub}>{tr('mapBlankBody')}</Text>}
               {/* Names which half failed, so a blank map can be diagnosed from
                   a photograph of the screen instead of by elimination. */}
+              {/* Names which half failed, so a blank map can be diagnosed
+                  from a photograph of the screen. No part of the access token
+                  appears here — this can surface in front of an audience. */}
               <Text style={styles.pillDiag}>
                 {styleLoaded ? 'style ok' : 'style failed'} ·{' '}
                 {mapDrew ? 'drew' : 'no tiles'} · {hasPack ? 'pack saved' : 'no pack'} ·{' '}
-                {env.mapbox.token ? `key ${env.mapbox.token.slice(0, 6)}…` : 'key missing'}
+                {env.mapbox.token ? 'key set' : 'key missing'}
               </Text>
             </View>
           </Pressable>

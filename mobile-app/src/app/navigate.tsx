@@ -421,19 +421,27 @@ export default function NavigateScreen() {
     setError(null)
     setLoading(true)
     setFromGate(true)
-    await plan({
-      coords: {
-        latitude: env.campus.lat,
-        longitude: env.campus.lng,
-        altitude: null,
-        accuracy: null,
-        altitudeAccuracy: null,
-        heading: null,
-        speed: null,
-      },
-      timestamp: Date.now(),
-    } as Location.LocationObject)
-  }, [plan])
+    try {
+      await plan({
+        coords: {
+          latitude: env.campus.lat,
+          longitude: env.campus.lng,
+          altitude: null,
+          accuracy: null,
+          altitudeAccuracy: null,
+          heading: null,
+          speed: null,
+        },
+        timestamp: Date.now(),
+      } as Location.LocationObject)
+    } catch (caught) {
+      // plan() guards its own network call, but the campus-routing branch
+      // ahead of it is not inside that guard — and an unhandled rejection
+      // here would leave the screen loading with nothing said.
+      setError(caught instanceof Error ? caught.message : tr('couldNotPlan'))
+      setLoading(false)
+    }
+  }, [plan, tr])
 
   /**
    * A way forward while the fix is still coming.

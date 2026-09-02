@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { readCache, writeCache } from '@/lib/cache'
 import { reportNetOutcome } from '@/lib/net-status'
+import { useI18n } from '@/lib/i18n'
 
 export interface CachedQuery<T> {
   data: T | null
@@ -38,6 +39,12 @@ export function useCachedQuery<T>(
   const [stale, setStale] = useState(false)
   const [cachedAt, setCachedAt] = useState<number | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
+  const { t: tr } = useI18n()
+
+  // Held in a ref so the fetch effect does not restart when the language
+  // changes — the message is only read at the moment a failure happens.
+  const trRef = useRef(tr)
+  trRef.current = tr
 
   // Held in a ref so callers can pass an inline arrow function without
   // restarting the effect on every render.
@@ -80,9 +87,7 @@ export function useCachedQuery<T>(
           setStale(true)
         } else {
           setError(
-            caught instanceof Error
-              ? caught.message
-              : 'No connection, and nothing saved on this phone yet.',
+            caught instanceof Error ? caught.message : trRef.current('nothingSavedOffline'),
           )
         }
       } finally {

@@ -53,7 +53,14 @@ export default function RecordPathScreen() {
   useEffect(() => () => subscriptionRef.current?.remove(), [])
 
   async function start() {
-    const granted = await Location.requestForegroundPermissionsAsync()
+    let granted: Location.LocationPermissionResponse
+    try {
+      granted = await Location.requestForegroundPermissionsAsync()
+    } catch {
+      setError('Location permission could not be requested.')
+      return
+    }
+
     if (granted.status !== 'granted') {
       setError('Location permission is needed to record a path.')
       return
@@ -62,7 +69,18 @@ export default function RecordPathScreen() {
     setError(null)
     setRecording(true)
 
-    subscriptionRef.current = await Location.watchPositionAsync(
+    try {
+      subscriptionRef.current = await startWatching()
+    } catch {
+      // Without this the screen sits showing "recording" with no subscription
+      // behind it, quietly collecting nothing.
+      setRecording(false)
+      setError('Could not start recording. Check that Location is on.')
+    }
+  }
+
+  function startWatching() {
+    return Location.watchPositionAsync(
       {
         accuracy: Location.Accuracy.BestForNavigation,
         distanceInterval: 2,

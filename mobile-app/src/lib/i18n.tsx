@@ -311,6 +311,8 @@ const en = {
   checkinUnreachable: 'Could not reach the campus service.',
   exploreCampus: 'Explore the campus',
 
+  nothingSavedOffline: 'No connection, and nothing saved on this phone yet.',
+
   // 360° panorama
   dragToLookAround: 'Drag to look around',
 
@@ -611,6 +613,8 @@ const hi: Record<StrKey, string> = {
   checkinFailedBody: '{message} आप नक्शा और ऑडियो गाइड फिर भी उपयोग कर सकते हैं।',
   checkinUnreachable: 'परिसर सेवा तक पहुँच नहीं हो सकी।',
   exploreCampus: 'परिसर देखें',
+
+  nothingSavedOffline: 'कोई कनेक्शन नहीं, और इस फ़ोन पर अभी कुछ सहेजा नहीं गया है।',
 
   // 360° panorama
   dragToLookAround: 'चारों ओर देखने के लिए खींचें',

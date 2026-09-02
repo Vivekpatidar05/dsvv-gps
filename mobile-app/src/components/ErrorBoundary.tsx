@@ -16,6 +16,11 @@ import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
  * A class component because that is still the only way React exposes
  * `componentDidCatch`; everything visual is delegated to a function component
  * so it can use the theme.
+ *
+ * Deliberately the one screen in the app that is not translated. A fallback
+ * must not depend on the machinery it may be catching: if a render error ever
+ * originated in the language provider, reading a translation here would throw
+ * again and leave the blank screen this exists to prevent.
  */
 export class ErrorBoundary extends Component<
   { children: ReactNode },

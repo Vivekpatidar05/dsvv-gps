@@ -37,19 +37,32 @@ export async function writeCache<T>(key: string, data: T): Promise<void> {
   }
 }
 
-/** Every key this app owns, including versions it no longer reads. */
+/**
+ * Every key this app owns, including versions it no longer reads.
+ *
+ * Never rejects: it is wired straight to a button's onPress, where a rejection
+ * is an unhandled promise and the tap simply appears to do nothing.
+ */
 export async function clearCache(): Promise<void> {
-  const keys = await AsyncStorage.getAllKeys()
-  const ours = keys.filter((key) => key.startsWith('dsvv-gps.cache.'))
-  if (ours.length > 0) await AsyncStorage.multiRemove(ours)
+  try {
+    const keys = await AsyncStorage.getAllKeys()
+    const ours = keys.filter((key) => key.startsWith('dsvv-gps.cache.'))
+    if (ours.length > 0) await AsyncStorage.multiRemove(ours)
+  } catch {
+    // Nothing readable to clear is the outcome the caller wanted anyway.
+  }
 }
 
 /** Rough size of the cached content, for the offline screen's readout. */
 export async function cacheSummary(): Promise<{ entries: number; bytes: number }> {
-  const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(PREFIX))
-  if (keys.length === 0) return { entries: 0, bytes: 0 }
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(PREFIX))
+    if (keys.length === 0) return { entries: 0, bytes: 0 }
 
-  const pairs = await AsyncStorage.multiGet(keys)
-  const bytes = pairs.reduce((total, [, value]) => total + (value?.length ?? 0), 0)
-  return { entries: keys.length, bytes }
+    const pairs = await AsyncStorage.multiGet(keys)
+    const bytes = pairs.reduce((total, [, value]) => total + (value?.length ?? 0), 0)
+    return { entries: keys.length, bytes }
+  } catch {
+    return { entries: 0, bytes: 0 }
+  }
 }
