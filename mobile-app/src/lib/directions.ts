@@ -33,6 +33,16 @@ export interface WalkingRoute {
 /** Ratio of routed distance to straight-line distance that counts as a detour. */
 const DETOUR_RATIO = 1.8
 
+/**
+ * How long to wait for directions before giving up.
+ *
+ * `fetch` has no timeout of its own, and Android's socket timeouts run into
+ * minutes — so on the patchy edge of campus wifi a request can hang far past
+ * the point where the walker has concluded the app is broken. Twelve seconds
+ * is generous for a single request and still short enough to fail honestly.
+ */
+const REQUEST_TIMEOUT_MS = 12_000
+
 interface MapboxStep {
   maneuver?: {
     instruction?: string
@@ -68,7 +78,25 @@ export async function fetchWalkingRoute(
     `https://api.mapbox.com/directions/v5/mapbox/walking/${coords}` +
     `?geometries=geojson&overview=full&steps=true&access_token=${env.mapbox.token}`
 
-  const response = await fetch(url, { signal })
+  // The caller's signal still wins; this only guarantees an upper bound.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  signal?.addEventListener('abort', () => controller.abort())
+
+  let response: Response
+  try {
+    response = await fetch(url, { signal: controller.signal })
+  } catch (caught) {
+    throw new Error(
+      signal?.aborted
+        ? 'Directions were cancelled.'
+        : 'Could not reach the directions service — check the connection.',
+      { cause: caught },
+    )
+  } finally {
+    clearTimeout(timer)
+  }
+
   if (!response.ok) {
     throw new Error(`Could not get walking directions (${response.status}).`)
   }

@@ -314,6 +314,9 @@ const en = {
   // 360° panorama
   dragToLookAround: 'Drag to look around',
 
+  noFixYet:
+    'Could not get your location. Step outside, check that Location is on, and try again.',
+
   // Map recovery
   mapBlankTitle: 'The map could not be drawn',
   mapBlankBody: 'Removing the downloaded map usually fixes this. Tap to remove it.',
@@ -605,6 +608,8 @@ const hi: Record<StrKey, string> = {
 
   // 360° panorama
   dragToLookAround: 'चारों ओर देखने के लिए खींचें',
+
+  noFixYet: 'आपकी लोकेशन नहीं मिल सकी। बाहर आएँ, लोकेशन चालू है यह देखें, और फिर प्रयास करें।',
 
   // Map recovery
   mapBlankTitle: 'नक्शा नहीं बन सका',

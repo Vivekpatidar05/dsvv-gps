@@ -30,6 +30,7 @@ import { fetchWalkingRoute, type WalkingRoute } from '@/lib/directions'
 import { useCampusGraph } from '@/hooks/useCampusGraph'
 import { distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
 import { distanceMetres, formatDistance } from '@/lib/geo'
+import { locateNow } from '@/lib/locate'
 import { isOffRoute, type Position } from '@/lib/route-progress'
 import {
   arrivalClock,
@@ -193,31 +194,50 @@ export default function NavigateScreen() {
     let cancelled = false
 
     async function start() {
-      const granted = await Location.requestForegroundPermissionsAsync()
-      if (granted.status !== 'granted') {
-        setError(tr('locationNeeded'))
+      try {
+        const granted = await Location.requestForegroundPermissionsAsync()
+        if (cancelled) return
+        if (granted.status !== 'granted') {
+          setError(tr('locationNeeded'))
+          setLoading(false)
+          return
+        }
+
+        // Never a bare await here: getCurrentPositionAsync can hang forever
+        // on Android, and this screen shows nothing until it returns.
+        const { position: first } = await locateNow()
+        if (cancelled) return
+
+        if (!first) {
+          setError(tr('noFixYet'))
+          setLoading(false)
+          return
+        }
+
+        setPosition(first)
+        await plan(first)
+        if (cancelled) return
+
+        subscription = await Location.watchPositionAsync(
+          mode === 'navigating'
+            ? {
+                // Time-based, not distance-based: a distance threshold starves
+                // the smoother of updates whenever the walker slows down, and
+                // the dot stalls exactly when it is being watched most closely.
+                accuracy: Location.Accuracy.BestForNavigation,
+                timeInterval: 1000,
+                distanceInterval: 0,
+              }
+            : { accuracy: Location.Accuracy.Balanced, distanceInterval: 15 },
+          setPosition,
+        )
+      } catch (caught) {
+        // An unhandled rejection here used to leave the screen on its loading
+        // state with nothing said, which is indistinguishable from a hang.
+        if (cancelled) return
+        setError(caught instanceof Error ? caught.message : tr('couldNotPlan'))
         setLoading(false)
-        return
       }
-
-      const first = await Location.getCurrentPositionAsync({})
-      if (cancelled) return
-      setPosition(first)
-      await plan(first)
-
-      subscription = await Location.watchPositionAsync(
-        mode === 'navigating'
-          ? {
-              // Time-based, not distance-based: a distance threshold starves
-              // the smoother of updates whenever the walker slows down, and
-              // the dot stalls exactly when it is being watched most closely.
-              accuracy: Location.Accuracy.BestForNavigation,
-              timeInterval: 1000,
-              distanceInterval: 0,
-            }
-          : { accuracy: Location.Accuracy.Balanced, distanceInterval: 15 },
-        setPosition,
-      )
     }
 
     void start()

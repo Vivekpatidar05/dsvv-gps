@@ -12,7 +12,7 @@ import { useCampusGraph } from '@/hooks/useCampusGraph'
 import { useLineReveal } from '@/hooks/useLineReveal'
 import { findCampusRoute } from '@/lib/campus-graph'
 import { env } from '@/lib/env'
-import { distanceMetres } from '@/lib/geo'
+import { distanceMetres, formatDistance } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -64,6 +64,15 @@ export default function CampusMapScreen() {
   const [mapKey, setMapKey] = useState(0)
   /** True once the map has actually painted a frame. */
   const [mapDrew, setMapDrew] = useState(false)
+  /**
+   * True once Mapbox has parsed the style document. Separating this from
+   * "painted a frame" is what distinguishes the two ways a map goes blank:
+   * a style that never loads means the token or the style URL is the problem,
+   * whereas a style that loads but never paints means the tiles are not
+   * arriving. Guessing between those two remotely is what cost a whole round
+   * of fixes, so the map now states which one it is.
+   */
+  const [styleLoaded, setStyleLoaded] = useState(false)
   /**
    * Whether a map has been downloaded at all. The watchdog below only offers
    * to remove a download when there is one — on a slow connection a map can
@@ -206,6 +215,15 @@ export default function CampusMapScreen() {
     setSelected(place)
   }, [])
 
+  /** Chosen from the search list: clear the query, fly there, open its card. */
+  const goToPlace = useCallback(
+    (place: Place) => {
+      setSearch('')
+      selectPlace(place)
+    },
+    [selectPlace],
+  )
+
   const closeSheet = useCallback(() => {
     // close() runs the exit animation; onClose then clears the selection.
     sheetRef.current?.close()
@@ -289,6 +307,7 @@ export default function CampusMapScreen() {
         // guaranteed on its own.
         onMapLoadingError={() => setMapFailed(true)}
         onDidFailLoadingMap={() => setMapFailed(true)}
+        onDidFinishLoadingStyle={() => setStyleLoaded(true)}
         onDidFinishRenderingMapFully={() => setMapDrew(true)}
         onCameraChanged={(state) => {
           const heading = ((state.properties.heading % 360) + 360) % 360
@@ -355,6 +374,42 @@ export default function CampusMapScreen() {
           onChange={setFilter}
         />
 
+        {/*
+          Search used only to thin the pins out, which is no help at all when
+          the building you typed is off the edge of the screen — the one case
+          where someone searches a map. Matches are now listed, and choosing
+          one flies the camera to it and opens its card.
+        */}
+        {search.trim().length > 0 && visible.length > 0 && (
+          <View style={styles.results}>
+            {visible.slice(0, 5).map((place) => (
+              <Pressable
+                key={place.id}
+                style={({ pressed }) => [styles.result, pressed && styles.resultPressed]}
+                onPress={() => goToPlace(place)}
+                accessibilityRole="button"
+              >
+                <View
+                  style={[
+                    styles.resultDot,
+                    { backgroundColor: t.categoryColor(place.category) },
+                  ]}
+                />
+                <View style={styles.pillBody}>
+                  <Text style={styles.resultName} numberOfLines={1}>
+                    {place.name}
+                  </Text>
+                  {here && (
+                    <Text style={styles.resultMeta}>
+                      {formatDistance(distanceMetres(here.coords, place))}
+                    </Text>
+                  )}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
         {/* Tappable: this is the one place a visitor who has just walked back
             into signal can ask for fresh data, now that the map's standing
             reload button is gone. */}
@@ -399,9 +454,14 @@ export default function CampusMapScreen() {
               <Text style={[styles.pillText, { color: t.colors.danger }]}>
                 {recovered ? tr('downloadedMapRemoved') : tr('mapBlankTitle')}
               </Text>
-              {!recovered && (
-                <Text style={styles.pillSub}>{tr('mapBlankBody')}</Text>
-              )}
+              {!recovered && <Text style={styles.pillSub}>{tr('mapBlankBody')}</Text>}
+              {/* Names which half failed, so a blank map can be diagnosed from
+                  a photograph of the screen instead of by elimination. */}
+              <Text style={styles.pillDiag}>
+                {styleLoaded ? 'style ok' : 'style failed'} ·{' '}
+                {mapDrew ? 'drew' : 'no tiles'} · {hasPack ? 'pack saved' : 'no pack'} ·{' '}
+                {env.mapbox.token ? `key ${env.mapbox.token.slice(0, 6)}…` : 'key missing'}
+              </Text>
             </View>
           </Pressable>
         )}
@@ -549,4 +609,33 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     color: t.colors.textMuted,
     marginTop: 1,
   },
+  pillDiag: {
+    fontFamily: fonts.body,
+    fontSize: 10.5,
+    color: t.colors.textSubtle,
+    marginTop: 3,
+  },
+  results: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.xs,
+    backgroundColor: t.colors.surface,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.colors.border,
+    ...t.shadow.lift,
+  },
+  result: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.colors.border,
+  },
+  resultPressed: { backgroundColor: t.colors.surfaceAlt },
+  resultDot: { width: 9, height: 9, borderRadius: 5 },
+  resultName: { fontFamily: fonts.bodySemi, fontSize: 14, color: t.colors.text },
+  resultMeta: { fontFamily: fonts.body, fontSize: 11.5, color: t.colors.textMuted, marginTop: 1 },
 })
