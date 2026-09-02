@@ -381,6 +381,49 @@ export default function NavigateScreen() {
     }
   }, [navigating])
 
+  /**
+   * Re-run the whole attempt, locating again first.
+   *
+   * The retry used to be `position && plan(position)`, which does nothing at
+   * all in the one situation that produces this button most often — the fix
+   * never arrived, so there is no position to re-plan from and the tap was
+   * silently dropped.
+   */
+  const retry = useCallback(async () => {
+    setError(null)
+    setLoading(true)
+    try {
+      const { position: fix } = await locateNow()
+      if (!fix) {
+        setError(tr('noFixYet'))
+        setLoading(false)
+        return
+      }
+      setPosition(fix)
+      await plan(fix)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : tr('couldNotPlan'))
+      setLoading(false)
+    }
+  }, [plan, tr])
+
+  /**
+   * Nothing may leave this screen spinning indefinitely.
+   *
+   * Two hangs have already been found and fixed here, and a third would look
+   * identical to a visitor: a spinner that never resolves and no way forward.
+   * This is the backstop — whatever the cause, the screen turns into
+   * something with a button on it.
+   */
+  useEffect(() => {
+    if (!loading) return
+    const timer = setTimeout(() => {
+      setLoading(false)
+      setError((current) => current ?? tr('planningTookTooLong'))
+    }, 20000)
+    return () => clearTimeout(timer)
+  }, [loading, tr])
+
   const startNavigating = useCallback(() => {
     setFollowing(true)
     setStepsOpen(false)
@@ -709,7 +752,7 @@ export default function NavigateScreen() {
                     label={tr('tryAgain')}
                     variant="secondary"
                     fullWidth
-                    onPress={() => position && plan(position)}
+                    onPress={retry}
                     style={styles.grow}
                   />
                   {accessible && (
@@ -843,7 +886,20 @@ export default function NavigateScreen() {
                   </>
                 )}
               </>
-            ) : null}
+            ) : (
+              // Not loading, no error, no route: unreachable in principle, and
+              // an empty sheet with no way out if it ever happens. A button
+              // costs nothing and removes the possibility.
+              <View style={styles.actions}>
+                <Button
+                  label={tr('tryAgain')}
+                  variant="secondary"
+                  fullWidth
+                  onPress={retry}
+                  style={styles.grow}
+                />
+              </View>
+            )}
           </View>
         </SafeAreaView>
       </View>

@@ -316,6 +316,8 @@ const en = {
 
   noFixYet:
     'Could not get your location. Step outside, check that Location is on, and try again.',
+  planningTookTooLong:
+    'Planning the route took too long. Check the connection and your location, then try again.',
 
   // Map recovery
   mapBlankTitle: 'The map could not be drawn',
@@ -610,6 +612,8 @@ const hi: Record<StrKey, string> = {
   dragToLookAround: 'चारों ओर देखने के लिए खींचें',
 
   noFixYet: 'आपकी लोकेशन नहीं मिल सकी। बाहर आएँ, लोकेशन चालू है यह देखें, और फिर प्रयास करें।',
+  planningTookTooLong:
+    'मार्ग बनाने में बहुत समय लग गया। कनेक्शन और लोकेशन जाँचकर फिर प्रयास करें।',
 
   // Map recovery
   mapBlankTitle: 'नक्शा नहीं बन सका',
