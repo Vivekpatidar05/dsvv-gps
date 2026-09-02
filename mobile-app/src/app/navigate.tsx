@@ -31,6 +31,7 @@ import { useCampusGraph } from '@/hooks/useCampusGraph'
 import { distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { locateNow } from '@/lib/locate'
+import { env } from '@/lib/env'
 import { isOffRoute, type Position } from '@/lib/route-progress'
 import {
   arrivalClock,
@@ -101,6 +102,8 @@ export default function NavigateScreen() {
   const [following, setFollowing] = useState(true)
   /** The upcoming-turns list, collapsed by default while walking. */
   const [stepsOpen, setStepsOpen] = useState(false)
+  /** True when the route starts at the campus gate rather than the visitor. */
+  const [fromGate, setFromGate] = useState(false)
 
   const { graph } = useCampusGraph()
   const graphRef = useRef(graph)
@@ -205,14 +208,15 @@ export default function NavigateScreen() {
 
         // Never a bare await here: getCurrentPositionAsync can hang forever
         // on Android, and this screen shows nothing until it returns.
-        const { position: first } = await locateNow()
+        const fix = await locateNow()
         if (cancelled) return
 
-        if (!first) {
-          setError(tr('noFixYet'))
+        if (!fix.position) {
+          setError(tr(fix.reason === 'services-off' ? 'locationServicesOff' : 'noFixYet'))
           setLoading(false)
           return
         }
+        const first = fix.position
 
         setPosition(first)
         await plan(first)
@@ -393,19 +397,46 @@ export default function NavigateScreen() {
     setError(null)
     setLoading(true)
     try {
-      const { position: fix } = await locateNow()
-      if (!fix) {
-        setError(tr('noFixYet'))
+      const fix = await locateNow()
+      if (!fix.position) {
+        setError(tr(fix.reason === 'services-off' ? 'locationServicesOff' : 'noFixYet'))
         setLoading(false)
         return
       }
-      setPosition(fix)
-      await plan(fix)
+      setPosition(fix.position)
+      await plan(fix.position)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : tr('couldNotPlan'))
       setLoading(false)
     }
   }, [plan, tr])
+
+  /**
+   * Plan the walk from the campus gate instead of from the visitor.
+   *
+   * A route needs a starting point, and on a handset that cannot produce a
+   * fix there is none — which leaves the screen able only to apologise. The
+   * campus centre is a truthful substitute: it shows the path and the
+   * distance between two real places, clearly labelled as not starting from
+   * you, which is far more use than nothing at all.
+   */
+  const planFromGate = useCallback(async () => {
+    setError(null)
+    setLoading(true)
+    setFromGate(true)
+    await plan({
+      coords: {
+        latitude: env.campus.lat,
+        longitude: env.campus.lng,
+        altitude: null,
+        accuracy: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+      },
+      timestamp: Date.now(),
+    } as Location.LocationObject)
+  }, [plan])
 
   /**
    * Nothing may leave this screen spinning indefinitely.
@@ -755,6 +786,16 @@ export default function NavigateScreen() {
                     onPress={retry}
                     style={styles.grow}
                   />
+                  {/* Without a fix there is nothing to route from, so offer a
+                      real starting point rather than only an apology. */}
+                  {!position && (
+                    <Button
+                      label={tr('routeFromGate')}
+                      variant="primary"
+                      onPress={planFromGate}
+                      style={styles.grow}
+                    />
+                  )}
                   {accessible && (
                     <Button
                       label={tr('anyRoute')}
@@ -801,6 +842,13 @@ export default function NavigateScreen() {
                     </View>
                   )}
                 </View>
+
+                {fromGate && !navigating && (
+                  <View style={styles.notice}>
+                    <TriangleAlert size={14} color={t.colors.accent} />
+                    <Text style={styles.noticeText}>{tr('routedFromGate')}</Text>
+                  </View>
+                )}
 
                 {source === 'campus' && !navigating && (
                   <View style={styles.campusBadge}>

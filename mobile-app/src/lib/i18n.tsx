@@ -315,7 +315,10 @@ const en = {
   dragToLookAround: 'Drag to look around',
 
   noFixYet:
-    'Could not get your location. Step outside, check that Location is on, and try again.',
+    'Could not get a location fix. If you are indoors, step outside for a moment — or turn on “Improve location accuracy” in Android’s Location settings.',
+  locationServicesOff: 'Location is switched off on this phone. Turn it on and try again.',
+  routeFromGate: 'Route from the main gate',
+  routedFromGate: 'Routed from the main gate, not from you — your location was unavailable.',
   planningTookTooLong:
     'Planning the route took too long. Check the connection and your location, then try again.',
 
@@ -611,7 +614,11 @@ const hi: Record<StrKey, string> = {
   // 360° panorama
   dragToLookAround: 'चारों ओर देखने के लिए खींचें',
 
-  noFixYet: 'आपकी लोकेशन नहीं मिल सकी। बाहर आएँ, लोकेशन चालू है यह देखें, और फिर प्रयास करें।',
+  noFixYet:
+    'लोकेशन नहीं मिल सकी। यदि आप भवन के भीतर हैं तो कुछ देर बाहर आएँ — या एंड्रॉइड की लोकेशन सेटिंग्स में “लोकेशन सटीकता बढ़ाएँ” चालू करें।',
+  locationServicesOff: 'इस फ़ोन पर लोकेशन बंद है। इसे चालू कर फिर प्रयास करें।',
+  routeFromGate: 'मुख्य द्वार से मार्ग',
+  routedFromGate: 'यह मार्ग आपसे नहीं, मुख्य द्वार से है — आपकी लोकेशन उपलब्ध नहीं थी।',
   planningTookTooLong:
     'मार्ग बनाने में बहुत समय लग गया। कनेक्शन और लोकेशन जाँचकर फिर प्रयास करें।',
 

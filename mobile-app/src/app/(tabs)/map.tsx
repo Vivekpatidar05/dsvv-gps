@@ -13,7 +13,7 @@ import { useLineReveal } from '@/hooks/useLineReveal'
 import { findCampusRoute } from '@/lib/campus-graph'
 import { env } from '@/lib/env'
 import { distanceMetres, formatDistance } from '@/lib/geo'
-import { locateNow } from '@/lib/locate'
+import { locateNow, type LocateFailure } from '@/lib/locate'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -74,8 +74,10 @@ export default function CampusMapScreen() {
    * of fixes, so the map now states which one it is.
    */
   const [styleLoaded, setStyleLoaded] = useState(false)
-  /** Set when My Location could not find the visitor, so the tap says so. */
-  const [locateFailed, setLocateFailed] = useState(false)
+  /** Why My Location could not find the visitor, so the tap says so. */
+  const [locateFailed, setLocateFailed] = useState<LocateFailure | null>(null)
+  /** True while a fix is being sought, so the button shows it is working. */
+  const [locating, setLocating] = useState(false)
   /**
    * Whether a map has been downloaded at all. The watchdog below only offers
    * to remove a download when there is one — on a slow connection a map can
@@ -115,6 +117,18 @@ export default function CampusMapScreen() {
         const granted = status === 'granted'
         setLocationGranted(granted)
         if (!granted) return
+
+        // Turn the network provider on before watching. Without this a
+        // handset in GPS-only mode reports nothing indoors, the watch never
+        // fires, and every part of the app that needs a position — the blue
+        // dot, distances, My Location, routing — silently does nothing.
+        await Location.enableNetworkProviderAsync().catch(() => undefined)
+
+        // Seed from the last known fix so the dot and distances appear at
+        // once rather than waiting for the first live reading.
+        const known = await Location.getLastKnownPositionAsync().catch(() => null)
+        if (known) setHere((current) => current ?? known)
+
         subscription = await Location.watchPositionAsync(
           { accuracy: Location.Accuracy.Balanced, distanceInterval: 10 },
           setHere,
@@ -236,12 +250,26 @@ export default function CampusMapScreen() {
     // Bounded, because getCurrentPositionAsync can hang forever on Android —
     // and a My Location button that silently never responds is worse than one
     // that admits it cannot find you.
-    const position = here ?? (await locateNow()).position
-    if (!position) {
-      setLocateFailed(true)
+    if (here) {
+      setLocateFailed(null)
+      cameraRef.current?.setCamera({
+        centerCoordinate: [here.coords.longitude, here.coords.latitude],
+        zoomLevel: 17,
+        animationDuration: 700,
+      })
       return
     }
-    setLocateFailed(false)
+
+    setLocating(true)
+    const fix = await locateNow()
+    setLocating(false)
+
+    if (!fix.position) {
+      setLocateFailed(fix.reason ?? 'no-fix')
+      return
+    }
+    setLocateFailed(null)
+    const position = fix.position
     cameraRef.current?.setCamera({
       centerCoordinate: [position.coords.longitude, position.coords.latitude],
       zoomLevel: 17,
@@ -483,9 +511,14 @@ export default function CampusMapScreen() {
         )}
 
         {locateFailed && (
-          <Pressable style={styles.pill} onPress={() => setLocateFailed(false)}>
+          <Pressable
+            style={[styles.pill, styles.wide]}
+            onPress={() => setLocateFailed(null)}
+          >
             <TriangleAlert size={16} color={t.colors.accent} />
-            <Text style={styles.pillText}>{tr('noFixYet')}</Text>
+            <Text style={styles.pillText}>
+              {tr(locateFailed === 'services-off' ? 'locationServicesOff' : 'noFixYet')}
+            </Text>
           </Pressable>
         )}
 
@@ -530,9 +563,20 @@ export default function CampusMapScreen() {
 
             {/* The one control a visitor reaches for while walking, so it is
                 the only one painted in the brand gradient. */}
-            <Pressable onPress={goToMyLocation} accessibilityLabel="My location">
+            <Pressable
+              onPress={goToMyLocation}
+              accessibilityLabel="My location"
+              disabled={locating}
+            >
               <GradientView colors={t.gradients.brand} style={styles.fabPrimary}>
-                <Locate size={20} color={t.colors.onBrand} />
+                {/* A spinner while the fix is sought: this button used to
+                    look inert for as long as it took, which is how it read
+                    as broken. */}
+                {locating ? (
+                  <ActivityIndicator size="small" color={t.colors.onBrand} />
+                ) : (
+                  <Locate size={20} color={t.colors.onBrand} />
+                )}
               </GradientView>
             </Pressable>
           </View>
