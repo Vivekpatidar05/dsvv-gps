@@ -8,7 +8,7 @@ import {
 } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Building2, ChevronRight, Clock, Footprints, Layers } from 'lucide-react-native'
+import { Building2, Clock, Footprints, Layers } from 'lucide-react-native'
 import * as Location from 'expo-location'
 import { useEffect } from 'react'
 import { usePlaces } from '@/hooks/usePlaces'
@@ -239,8 +239,6 @@ function BuildingRow({
           )}
         </View>
       </View>
-
-      <ChevronRight size={20} color={t.colors.textMuted} />
     </PressCard>
   )
 }

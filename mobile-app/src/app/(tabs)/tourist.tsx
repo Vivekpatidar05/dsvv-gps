@@ -12,7 +12,6 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import {
   CameraOff,
-  ChevronRight,
   Clock,
   Footprints,
   Landmark,
@@ -232,7 +231,6 @@ function SpotCard({
         </View>
       </View>
 
-      <ChevronRight size={20} color={t.colors.textMuted} />
     </PressCard>
   )
 }

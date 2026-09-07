@@ -74,6 +74,8 @@ export function FadeInUp({
  * Scale alone reads as flat; dropping the opacity very slightly at the same
  * time is what makes it feel like the surface moved away rather than shrank.
  */
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
+
 export function PressCard({
   children,
   onPress,
@@ -95,15 +97,25 @@ export function PressCard({
       bounciness: 6,
     }).start()
 
+  /*
+    One view, not two.
+    This used to put the caller's style on the Pressable and then wrap the
+    children in a plain Animated.View. The wrapper had no flexDirection, so a
+    card asking for a row laid its children out in a column regardless: the
+    thumbnail sat above the name instead of beside it, in every list built on a
+    PressCard. Animating the Pressable itself removes the wrapper, so the style
+    lands on the same box the children are laid out in — and properties like
+    flex, which position the card inside its own parent, keep working.
+  */
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       onPressIn={() => animate(scaleTo)}
       onPressOut={() => animate(1)}
-      style={style}
+      style={[style ?? {}, { transform: [{ scale }] }]}
     >
-      <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>
-    </Pressable>
+      {children}
+    </AnimatedPressable>
   )
 }
 
