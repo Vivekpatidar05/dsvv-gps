@@ -82,6 +82,15 @@ export function PhotoUploader({
    */
   const sessionUploads = useRef(new Set<string>())
 
+  /**
+   * The photograph the current cover was framed from.
+   *
+   * Only known for a cover framed in this session, which is enough: it stops
+   * "Adjust framing" from re-cropping a crop, the one way this editor could
+   * still lose detail now that the original is kept.
+   */
+  const coverSource = useRef<string | null>(null)
+
   async function handleFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return
 
@@ -127,11 +136,18 @@ export function PhotoUploader({
   }
 
   /**
-   * Store the framed copy and put it in the original's place.
+   * Store the framed copy as the cover and leave the gallery alone.
    *
-   * Replacing rather than adding matters on the phone: the detail header pages
-   * through the cover followed by the gallery, so keeping both would show the
-   * same photograph twice in a row, once cropped and once not.
+   * The first version of this put the framed copy in the original's place and
+   * deleted the file, to stop the phone's header paging through the same
+   * picture twice. That was the wrong trade: it silently replaced good
+   * photographs with smaller crops of themselves, and on a picture that was
+   * already small it replaced it with a far smaller one. A cover is a derived
+   * image. It must never cost the photograph it was derived from.
+   *
+   * So the framed copy lives only in `cover_photo`. The gallery keeps the real
+   * photographs, and the header shows the framed crop first and the full
+   * picture after it.
    */
   async function applyCrop(blob: Blob) {
     const source = cropSource
@@ -140,24 +156,22 @@ export function PhotoUploader({
     setCropBusy(true)
     try {
       const framed = await uploadCoverImage(blob, folder, recordId)
+      const superseded = coverPhoto
 
-      const index = photos.indexOf(source)
-      onPhotosChange(
-        index === -1
-          ? [...photos, framed.url]
-          : photos.map((url, at) => (at === index ? framed.url : url)),
-      )
       onCoverChange?.(framed.url)
-
       sessionUploads.current.add(framed.url)
-      if (sessionUploads.current.delete(source)) {
-        // Never referenced outside this session, so it can go now rather than
-        // sitting in the bucket until someone notices.
-        void deleteByUrl(source).catch(() => {})
+      coverSource.current = source
+
+      // Only a framed cover this session created is safe to remove now: it was
+      // never referenced anywhere but the field we have just overwritten. One
+      // that predates this session is still what the saved row points at, and
+      // deleting it would break that row if the form is abandoned.
+      if (superseded && isFramedCover(superseded) && sessionUploads.current.delete(superseded)) {
+        void deleteByUrl(superseded).catch(() => {})
       }
 
       setCropSource(null)
-      show('Cover framing saved.')
+      show('Cover framing saved. The original photo is untouched.')
     } catch (caught) {
       show(
         caught instanceof Error ? caught.message : 'Could not save the cover framing.',
@@ -280,7 +294,7 @@ export function PhotoUploader({
 
             <button
               type="button"
-              onClick={() => setCropSource(coverPhoto)}
+              onClick={() => setCropSource(coverSource.current ?? coverPhoto)}
               className="mt-3 inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo"
             >
               <Crop className="size-4" aria-hidden />
