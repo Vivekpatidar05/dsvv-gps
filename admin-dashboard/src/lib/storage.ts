@@ -83,6 +83,56 @@ export const MIN_LONG_EDGE = 900
 export const GOOD_LONG_EDGE = 1400
 
 // -----------------------------------------------------------------------------
+// The cover frame
+// -----------------------------------------------------------------------------
+
+/**
+ * The detail screen's photographic header, in points: HERO_HEIGHT from the
+ * mobile app's ParallaxHero against a reference phone width.
+ *
+ * A cover is stored already cropped to this shape. The app scales it to fill,
+ * so a photograph of any other proportion is cropped by the phone — silently,
+ * and differently on every handset. Cropping here instead means the framing the
+ * admin approves is the framing every visitor sees.
+ */
+export const COVER_FRAME_WIDTH = 393
+export const COVER_FRAME_HEIGHT = 330
+export const COVER_ASPECT = COVER_FRAME_WIDTH / COVER_FRAME_HEIGHT
+
+/** Three times the frame — sharp on the densest phone screens, and no larger. */
+export const COVER_OUTPUT_WIDTH = 1179
+
+/** Below this the crop has zoomed in far enough that the cover will look soft. */
+export const COVER_MIN_OUTPUT_WIDTH = 800
+
+/**
+ * Phones are not all 393 points wide. A narrower one trims the sides of this
+ * frame and a wider one trims the top and bottom, by about this fraction of
+ * each edge — which is why the cropper draws a guide inside its frame rather
+ * than pretending the whole rectangle is guaranteed.
+ */
+export const COVER_SAFE_INSET = 0.045
+
+/**
+ * Fetch an image from the bucket as both a decoded bitmap (to crop from) and a
+ * blob (to display without a second download).
+ *
+ * Deliberately not an `<img crossOrigin>`: a tainted canvas only fails at
+ * `toBlob`, after the admin has finished framing the picture, and the error it
+ * throws says nothing about why. Fetching first fails immediately and audibly.
+ */
+export async function fetchBitmap(url: string): Promise<{ bitmap: ImageBitmap; blob: Blob }> {
+  const response = await fetch(url, { mode: 'cors', cache: 'force-cache' })
+  if (!response.ok) {
+    throw new Error(`Could not load that photo to crop it (${response.status}).`)
+  }
+
+  const blob = await response.blob()
+  const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' })
+  return { bitmap, blob }
+}
+
+// -----------------------------------------------------------------------------
 // Compression
 // -----------------------------------------------------------------------------
 
@@ -101,7 +151,7 @@ export interface CompressedImage {
 }
 
 export async function compressImage(
-  file: File,
+  file: Blob,
   options: CompressOptions = IMAGE_PRESETS.photo,
 ): Promise<CompressedImage> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -277,6 +327,44 @@ export async function uploadImage(
           `soft on a large phone. A sharper copy would be worth replacing it with.`
         : undefined,
   }
+}
+
+/**
+ * Upload an already-cropped cover.
+ *
+ * The blob arrives from the cropper at the exact frame proportion and is stored
+ * as-is; re-encoding a picture that has just been encoded only loses detail. A
+ * thumbnail is still made, because the map card and the list rows ask for one
+ * with `toThumbnailUrl` and would otherwise pull the full-size file.
+ */
+export async function uploadCoverImage(
+  blob: Blob,
+  folder: MediaFolder,
+  recordId: string,
+): Promise<UploadedImage> {
+  const thumb = await compressImage(blob, IMAGE_PRESETS.thumbnail)
+
+  // `cover_` only marks these in the bucket listing; nothing parses it.
+  const name = `cover_${crypto.randomUUID()}`
+  const fullPath = buildObjectPath(folder, recordId, name)
+  const thumbPath = buildObjectPath(folder, recordId, `${THUMBNAIL_PREFIX}${name}`)
+
+  await Promise.all([putObject(fullPath, blob), putObject(thumbPath, thumb.blob)])
+
+  return {
+    url: getPublicUrl(fullPath),
+    thumbnailUrl: getPublicUrl(thumbPath),
+    bytes: blob.size + thumb.blob.size,
+  }
+}
+
+/**
+ * True for a cover that came out of the cropper, and so is already the right
+ * shape. Read off the filename `uploadCoverImage` writes, because the schema
+ * has one URL column and nowhere to record this properly.
+ */
+export function isFramedCover(url: string): boolean {
+  return /\/cover_[^/]+$/.test(url)
 }
 
 /** Panoramas get no thumbnail — nothing lists them at small size. */

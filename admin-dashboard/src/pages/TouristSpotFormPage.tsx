@@ -495,6 +495,8 @@ export default function TouristSpotFormPage() {
             recordId={recordId}
             onPhotosChange={(photos) => update('photos', photos)}
             onCoverChange={(cover) => update('cover_photo', cover)}
+            title={form.name}
+            category={form.category}
           />
 
           <Field

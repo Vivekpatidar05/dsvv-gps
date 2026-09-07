@@ -2,28 +2,27 @@ import { useId, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
+  Crop,
   ImagePlus,
   Loader2,
   Star,
   Trash2,
+  TriangleAlert,
   UploadCloud,
 } from 'lucide-react'
 import {
   ACCEPTED_IMAGE_TYPES,
+  COVER_ASPECT,
+  deleteByUrl,
+  isFramedCover,
   MIN_LONG_EDGE,
   toThumbnailUrl,
+  uploadCoverImage,
   uploadImage,
   type MediaFolder,
 } from '@/lib/storage'
 import { useToast } from '@/lib/toast-context'
-
-/**
- * The mobile detail header's panel, in points — HERO_HEIGHT in the app's
- * ParallaxHero against a typical phone width. Kept here as two numbers so the
- * preview below crops exactly as the phone does.
- */
-const APP_HERO_WIDTH = 393
-const APP_HERO_HEIGHT = 330
+import { CoverCropper } from './CoverCropper'
 
 interface PhotoUploaderProps {
   photos: string[]
@@ -38,6 +37,9 @@ interface PhotoUploaderProps {
    */
   coverPhoto?: string | null
   onCoverChange?: (cover: string | null) => void
+  /** The record's name and category, drawn into the cropper's phone mock. */
+  title?: string
+  category?: string | null
 }
 
 /**
@@ -55,6 +57,8 @@ export function PhotoUploader({
   onPhotosChange,
   coverPhoto = null,
   onCoverChange,
+  title = '',
+  category = null,
 }: PhotoUploaderProps) {
   const supportsCover = typeof onCoverChange === 'function'
 
@@ -64,6 +68,19 @@ export function PhotoUploader({
 
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(0)
+
+  /** The photo currently open in the cropper, or null when it is closed. */
+  const [cropSource, setCropSource] = useState<string | null>(null)
+  const [cropBusy, setCropBusy] = useState(false)
+
+  /**
+   * Files this session put in the bucket. A photo replaced by its own framed
+   * copy is unreferenced the moment the swap happens; if it was uploaded just
+   * now the form's save-time cleanup has never heard of it, so it would be left
+   * behind for good. Deleting it here is safe precisely because nothing but
+   * this session has ever pointed at it.
+   */
+  const sessionUploads = useRef(new Set<string>())
 
   async function handleFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return
@@ -80,6 +97,7 @@ export function PhotoUploader({
       try {
         const result = await uploadImage(file, folder, recordId)
         uploaded.push(result.url)
+        sessionUploads.current.add(result.url)
         if (result.warning) warnings.push(result.warning)
       } catch (caught) {
         show(caught instanceof Error ? caught.message : `Could not upload ${file.name}.`, 'error')
@@ -97,10 +115,57 @@ export function PhotoUploader({
     const next = [...photos, ...uploaded]
     onPhotosChange(next)
 
-    // First photo in becomes the cover unless one is already chosen.
-    if (!coverPhoto) onCoverChange?.(next[0])
-
     show(`${uploaded.length} ${uploaded.length === 1 ? 'photo' : 'photos'} uploaded.`)
+
+    // First photo in becomes the cover unless one is already chosen — and the
+    // framing step follows straight on, because a cover left unframed is
+    // cropped by the phone instead, which is the whole problem.
+    if (supportsCover && !coverPhoto) {
+      onCoverChange?.(next[0])
+      setCropSource(next[0])
+    }
+  }
+
+  /**
+   * Store the framed copy and put it in the original's place.
+   *
+   * Replacing rather than adding matters on the phone: the detail header pages
+   * through the cover followed by the gallery, so keeping both would show the
+   * same photograph twice in a row, once cropped and once not.
+   */
+  async function applyCrop(blob: Blob) {
+    const source = cropSource
+    if (!source) return
+
+    setCropBusy(true)
+    try {
+      const framed = await uploadCoverImage(blob, folder, recordId)
+
+      const index = photos.indexOf(source)
+      onPhotosChange(
+        index === -1
+          ? [...photos, framed.url]
+          : photos.map((url, at) => (at === index ? framed.url : url)),
+      )
+      onCoverChange?.(framed.url)
+
+      sessionUploads.current.add(framed.url)
+      if (sessionUploads.current.delete(source)) {
+        // Never referenced outside this session, so it can go now rather than
+        // sitting in the bucket until someone notices.
+        void deleteByUrl(source).catch(() => {})
+      }
+
+      setCropSource(null)
+      show('Cover framing saved.')
+    } catch (caught) {
+      show(
+        caught instanceof Error ? caught.message : 'Could not save the cover framing.',
+        'error',
+      )
+    } finally {
+      setCropBusy(false)
+    }
   }
 
   function move(index: number, direction: -1 | 1) {
@@ -176,28 +241,51 @@ export function PhotoUploader({
       </div>
 
       {/*
-        What the phone will actually show. The app's detail header crops the
-        cover photo to fill a fixed panel, so a picture whose subject sits near
-        an edge loses it — and until now the only way to find that out was to
-        publish and look. This is the same aspect ratio and the same cover
-        crop, at phone scale.
+        What the phone will actually show. A cover that has been through the
+        cropper is stored at exactly this shape and needs no interpretation; one
+        that has not is cropped by the phone, differently on every handset, and
+        that is worth saying plainly rather than leaving to be discovered after
+        publishing.
       */}
       {supportsCover && coverPhoto && (
         <div className="mt-4 flex flex-wrap items-center gap-4 rounded-card border border-line bg-paper/50 p-4">
           <div
             className="w-40 shrink-0 overflow-hidden rounded-xl border border-line bg-white"
-            style={{ aspectRatio: `${APP_HERO_WIDTH} / ${APP_HERO_HEIGHT}` }}
+            style={{ aspectRatio: `${COVER_ASPECT}` }}
           >
             <img src={coverPhoto} alt="" className="size-full object-cover" />
           </div>
+
           <div className="min-w-48 flex-1">
-            <p className="text-sm font-medium">How the cover looks in the app</p>
-            <p className="mt-1 text-xs text-muted">
-              The detail screen crops the cover to fill this shape. Anything outside the
-              frame — a name board at the very edge, a spire at the top — will not be
-              visible. Choose a photo whose subject sits near the middle, or set a
-              different cover below.
-            </p>
+            {isFramedCover(coverPhoto) ? (
+              <>
+                <p className="text-sm font-medium">Framed for the app</p>
+                <p className="mt-1 text-xs text-muted">
+                  This is exactly what the detail screen will show — the cover is stored
+                  at the header's own proportions, so the phone has nothing left to crop.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="flex items-center gap-1.5 text-sm font-medium">
+                  <TriangleAlert className="size-4 text-saffron" aria-hidden />
+                  Not framed yet
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  The phone will crop this photo to fill the header, and where it crops
+                  depends on the handset. Frame it here to decide that yourself.
+                </p>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setCropSource(coverPhoto)}
+              className="mt-3 inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo"
+            >
+              <Crop className="size-4" aria-hidden />
+              {isFramedCover(coverPhoto) ? 'Adjust framing' : 'Frame the cover'}
+            </button>
           </div>
         </div>
       )}
@@ -252,6 +340,14 @@ export function PhotoUploader({
                   <div className="flex items-center gap-0.5">
                     {supportsCover && (
                       <IconButton
+                        label="Frame this photo as the cover"
+                        onClick={() => setCropSource(url)}
+                      >
+                        <Crop className="size-3.5" aria-hidden />
+                      </IconButton>
+                    )}
+                    {supportsCover && (
+                      <IconButton
                         label={isCover ? 'This is the cover photo' : 'Set as cover photo'}
                         onClick={() => onCoverChange?.(url)}
                         disabled={isCover}
@@ -280,6 +376,17 @@ export function PhotoUploader({
           {supportsCover && 'The cover photo is the one shown on the map card. '}
           Removing a photo here deletes it from storage when you save.
         </p>
+      )}
+
+      {cropSource && (
+        <CoverCropper
+          src={cropSource}
+          title={title}
+          category={category}
+          busy={cropBusy}
+          onApply={(blob) => void applyCrop(blob)}
+          onCancel={() => !cropBusy && setCropSource(null)}
+        />
       )}
     </div>
   )

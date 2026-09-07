@@ -468,6 +468,8 @@ export default function BuildingFormPage() {
             recordId={recordId}
             onPhotosChange={(photos) => update('photos', photos)}
             onCoverChange={(cover) => update('cover_photo', cover)}
+            title={form.name}
+            category={form.category}
           />
         </FormSection>
 
