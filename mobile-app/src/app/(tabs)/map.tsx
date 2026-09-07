@@ -16,7 +16,7 @@ import { distanceMetres, formatDistance } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { useI18n, type StrKey } from '@/lib/i18n'
+import { useI18n, useLocalised, type StrKey } from '@/lib/i18n'
 import { useOffline } from '@/lib/net-status'
 import type { Place, PlaceKind } from '@/lib/places'
 import { PlaceMarker } from '@/components/PlaceMarker'
@@ -46,6 +46,7 @@ export default function CampusMapScreen() {
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const { t: tr } = useI18n()
+  const localised = useLocalised()
   const offline = useOffline()
   const { places, loading, error, stale, cachedAt, reload } = usePlaces()
   const { graph } = useCampusGraph()
@@ -152,8 +153,10 @@ export default function CampusMapScreen() {
       if (!term) return true
       return (
         place.name.toLowerCase().includes(term) ||
+        (place.nameHi ?? '').toLowerCase().includes(term) ||
         place.altNames.some((alias) => alias.toLowerCase().includes(term)) ||
         (place.shortDesc ?? '').toLowerCase().includes(term) ||
+        (place.shortDescHi ?? '').toLowerCase().includes(term) ||
         (place.category ?? '').toLowerCase().includes(term)
       )
     })
@@ -433,7 +436,7 @@ export default function CampusMapScreen() {
                 />
                 <View style={styles.pillBody}>
                   <Text style={styles.resultName} numberOfLines={1}>
-                    {place.name}
+                    {localised(place.name, place.nameHi)}
                   </Text>
                   {here && (
                     <Text style={styles.resultMeta}>

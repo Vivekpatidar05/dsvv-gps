@@ -26,6 +26,8 @@ import { DescriptionTabs, type DescriptionLang } from '@/components/form/Descrip
 import { PhotoUploader } from '@/components/form/PhotoUploader'
 import { CheckGroup } from '@/components/form/CheckGroup'
 import { TagInput } from '@/components/form/TagInput'
+import { BilingualField } from '@/components/form/BilingualField'
+import { PairedListEditor, type PairedRow } from '@/components/form/PairedListEditor'
 import { FloorGuideEditor } from '@/components/form/FloorGuideEditor'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 
@@ -40,9 +42,11 @@ const MapPicker = lazy(() =>
 
 interface FormState {
   name: string
+  name_hi: string
   slug: string
   category: BuildingCategory
   short_desc: string
+  short_desc_hi: string
   description: string
   description_hi: string
   description_sa: string
@@ -50,16 +54,21 @@ interface FormState {
   longitude: number | null
   floor_count: string
   capacity: string
+  capacity_hi: string
   opens_at: string
   closes_at: string
   contact: string
   email: string
   website_url: string
   in_charge: string
-  departments: string[]
+  in_charge_hi: string
+  /** English and Hindi kept on one row so the two arrays cannot drift apart. */
+  departments: PairedRow[]
   facilities: string[]
   landmark: string
+  landmark_hi: string
   nearest_gate: string
+  nearest_gate_hi: string
   entry_rule: EntryRule | ''
   closed_on: string[]
   floor_guide: FloorGuideEntry[]
@@ -75,9 +84,11 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   name: '',
+  name_hi: '',
   slug: '',
   category: 'academic',
   short_desc: '',
+  short_desc_hi: '',
   description: '',
   description_hi: '',
   description_sa: '',
@@ -85,16 +96,20 @@ const EMPTY_FORM: FormState = {
   longitude: null,
   floor_count: '',
   capacity: '',
+  capacity_hi: '',
   opens_at: '',
   closes_at: '',
   contact: '',
   email: '',
   website_url: '',
   in_charge: '',
+  in_charge_hi: '',
   departments: [],
   facilities: [],
   landmark: '',
+  landmark_hi: '',
   nearest_gate: '',
+  nearest_gate_hi: '',
   entry_rule: '',
   closed_on: [],
   floor_guide: [],
@@ -109,6 +124,21 @@ const EMPTY_FORM: FormState = {
 }
 
 type Errors = Partial<Record<keyof FormState, string>>
+
+/**
+ * Zip the two department arrays back into rows.
+ *
+ * They are stored apart and paired by position, so a Hindi list that is shorter
+ * than the English one simply leaves the last rows untranslated rather than
+ * shifting every translation up by one.
+ */
+function pairDepartments(
+  english: string[] | null | undefined,
+  hindi: string[] | null | undefined,
+): PairedRow[] {
+  const translations = hindi ?? []
+  return (english ?? []).map((en, index) => ({ en, hi: translations[index] ?? '' }))
+}
 
 /** Postgres `time` comes back as HH:MM:SS; <input type="time"> wants HH:MM. */
 function toTimeInput(value: string | null): string {
@@ -160,9 +190,11 @@ export default function BuildingFormPage() {
         originalPhotosRef.current = building.photos
         setForm({
           name: building.name,
+          name_hi: building.name_hi ?? '',
           slug: building.slug,
           category: building.category,
           short_desc: building.short_desc ?? '',
+          short_desc_hi: building.short_desc_hi ?? '',
           description: building.description ?? '',
           description_hi: building.description_hi ?? '',
           description_sa: building.description_sa ?? '',
@@ -170,16 +202,20 @@ export default function BuildingFormPage() {
           longitude: building.longitude,
           floor_count: building.floor_count?.toString() ?? '',
           capacity: building.capacity ?? '',
+          capacity_hi: building.capacity_hi ?? '',
           opens_at: toTimeInput(building.opens_at),
           closes_at: toTimeInput(building.closes_at),
           contact: building.contact ?? '',
           email: building.email ?? '',
           website_url: building.website_url ?? '',
           in_charge: building.in_charge ?? '',
-          departments: building.departments ?? [],
+          in_charge_hi: building.in_charge_hi ?? '',
+          departments: pairDepartments(building.departments, building.departments_hi),
           facilities: building.facilities ?? [],
           landmark: building.landmark ?? '',
+          landmark_hi: building.landmark_hi ?? '',
           nearest_gate: building.nearest_gate ?? '',
+          nearest_gate_hi: building.nearest_gate_hi ?? '',
           entry_rule: (building.entry_rule as EntryRule | null) ?? '',
           closed_on: building.closed_on ?? [],
           floor_guide: parseFloorGuide(building.floor_guide),
@@ -290,12 +326,18 @@ export default function BuildingFormPage() {
 
     setSaving(true)
 
+    const departmentRows = form.departments
+      .map((row) => ({ en: row.en.trim(), hi: row.hi.trim() }))
+      .filter((row) => row.en !== '')
+
     const payload: BuildingInsert = {
       id: recordId,
       slug: form.slug.trim(),
       name: form.name.trim(),
+      name_hi: orNull(form.name_hi),
       category: form.category,
       short_desc: orNull(form.short_desc),
+      short_desc_hi: orNull(form.short_desc_hi),
       description: orNull(form.description),
       description_hi: orNull(form.description_hi),
       description_sa: orNull(form.description_sa),
@@ -303,16 +345,23 @@ export default function BuildingFormPage() {
       longitude: form.longitude!,
       floor_count: form.floor_count === '' ? null : Number(form.floor_count),
       capacity: orNull(form.capacity),
+      capacity_hi: orNull(form.capacity_hi),
       opens_at: orNull(form.opens_at),
       closes_at: orNull(form.closes_at),
       contact: orNull(form.contact),
       email: orNull(form.email),
       website_url: orNull(form.website_url),
       in_charge: orNull(form.in_charge),
-      departments: form.departments,
+      in_charge_hi: orNull(form.in_charge_hi),
+      // Split back into two arrays, dropping rows with no English: the Hindi is
+      // a translation of it, so on its own it has nothing to be paired with.
+      departments: departmentRows.map((row) => row.en),
+      departments_hi: departmentRows.map((row) => row.hi),
       facilities: form.facilities,
       landmark: orNull(form.landmark),
+      landmark_hi: orNull(form.landmark_hi),
       nearest_gate: orNull(form.nearest_gate),
+      nearest_gate_hi: orNull(form.nearest_gate_hi),
       entry_rule: form.entry_rule === '' ? null : form.entry_rule,
       closed_on: form.closed_on,
       // Half-typed rows are dropped rather than saved blank: an empty line in
@@ -419,18 +468,17 @@ export default function BuildingFormPage() {
 
       <div className="mt-6 space-y-6">
         <FormSection title="Basics">
-          <Field label="Name" required error={errors.name}>
-            {(props) => (
-              <input
-                {...props}
-                type="text"
-                value={form.name}
-                onChange={(event) => handleNameChange(event.target.value)}
-                placeholder="[BUILDING NAME]"
-                className={INPUT_CLASSES}
-              />
-            )}
-          </Field>
+          <BilingualField
+            label="Name"
+            required
+            error={errors.name}
+            english={form.name}
+            hindi={form.name_hi}
+            onEnglishChange={handleNameChange}
+            onHindiChange={(value) => update('name_hi', value)}
+            placeholder="[BUILDING NAME]"
+            placeholderHindi="अरविंद भवन छात्रावास"
+          />
 
           <Field
             label="Web address (slug)"
@@ -471,23 +519,18 @@ export default function BuildingFormPage() {
             )}
           </Field>
 
-          <Field
+          <BilingualField
             label="Short description"
             hint="One line, shown on the map card."
             error={errors.short_desc}
-          >
-            {(props) => (
-              <input
-                {...props}
-                type="text"
-                value={form.short_desc}
-                onChange={(event) => update('short_desc', event.target.value)}
-                maxLength={120}
-                placeholder="Girls’ hostel with 400 rooms"
-                className={INPUT_CLASSES}
-              />
-            )}
-          </Field>
+            english={form.short_desc}
+            hindi={form.short_desc_hi}
+            onEnglishChange={(value) => update('short_desc', value)}
+            onHindiChange={(value) => update('short_desc_hi', value)}
+            maxLength={120}
+            placeholder="Girls’ hostel with 400 rooms"
+            placeholderHindi="400 कमरों वाला छात्रावास"
+          />
         </FormSection>
 
         <FormSection
@@ -567,17 +610,17 @@ export default function BuildingFormPage() {
               )}
             </Field>
 
-            <Field label="Capacity" hint="Free text, e.g. “400 students”.">
-              {(props) => (
-                <input
-                  {...props}
-                  type="text"
-                  value={form.capacity}
-                  onChange={(event) => update('capacity', event.target.value)}
-                  className={INPUT_CLASSES}
-                />
-              )}
-            </Field>
+            <BilingualField
+              label="Capacity"
+              hint="Free text, e.g. “400 students”."
+              layout="stacked"
+              english={form.capacity}
+              hindi={form.capacity_hi}
+              onEnglishChange={(value) => update('capacity', value)}
+              onHindiChange={(value) => update('capacity_hi', value)}
+              placeholder="400 students"
+              placeholderHindi="400 विद्यार्थी"
+            />
 
             <Field label="Opens at">
               {(props) => (
@@ -702,33 +745,30 @@ export default function BuildingFormPage() {
           title="Departments and people"
           description="Who is based here, and how a visitor reaches them."
         >
-          <Field
-            label="Departments housed here"
-            hint="Type one and press Enter. Repeat for each."
+          <FieldSet
+            legend="Departments housed here"
+            hint="One per row, in English and Hindi. A row with no English is not saved."
           >
-            {(props) => (
-              <TagInput
-                id={props.id}
-                describedBy={props['aria-describedby']}
-                values={form.departments}
-                onChange={(next) => update('departments', next)}
-                placeholder="Computer Science"
-              />
-            )}
-          </Field>
+            <PairedListEditor
+              rows={form.departments}
+              onChange={(next) => update('departments', next)}
+              placeholder="Computer Science"
+              placeholderHindi="कंप्यूटर विज्ञान"
+              addLabel="Add a department"
+              itemLabel="department"
+            />
+          </FieldSet>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="In charge" hint="Head, warden or office in-charge.">
-              {(props) => (
-                <input
-                  {...props}
-                  type="text"
-                  value={form.in_charge}
-                  onChange={(event) => update('in_charge', event.target.value)}
-                  className={INPUT_CLASSES}
-                />
-              )}
-            </Field>
+            <BilingualField
+              label="In charge"
+              hint="Head, warden or office in-charge."
+              layout="stacked"
+              english={form.in_charge}
+              hindi={form.in_charge_hi}
+              onEnglishChange={(value) => update('in_charge', value)}
+              onHindiChange={(value) => update('in_charge_hi', value)}
+            />
 
             <Field label="Email" error={errors.email}>
               {(props) => (
@@ -780,31 +820,28 @@ export default function BuildingFormPage() {
           description="What the map cannot tell someone standing at the wrong door."
         >
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Landmark" hint="What it is next to, in plain words.">
-              {(props) => (
-                <input
-                  {...props}
-                  type="text"
-                  value={form.landmark}
-                  onChange={(event) => update('landmark', event.target.value)}
-                  placeholder="Behind the Gayatri temple"
-                  className={INPUT_CLASSES}
-                />
-              )}
-            </Field>
+            <BilingualField
+              label="Landmark"
+              hint="What it is next to, in plain words."
+              layout="stacked"
+              english={form.landmark}
+              hindi={form.landmark_hi}
+              onEnglishChange={(value) => update('landmark', value)}
+              onHindiChange={(value) => update('landmark_hi', value)}
+              placeholder="Behind the Gayatri temple"
+              placeholderHindi="गायत्री मंदिर के पीछे"
+            />
 
-            <Field label="Nearest gate">
-              {(props) => (
-                <input
-                  {...props}
-                  type="text"
-                  value={form.nearest_gate}
-                  onChange={(event) => update('nearest_gate', event.target.value)}
-                  placeholder="Main Gate"
-                  className={INPUT_CLASSES}
-                />
-              )}
-            </Field>
+            <BilingualField
+              label="Nearest gate"
+              layout="stacked"
+              english={form.nearest_gate}
+              hindi={form.nearest_gate_hi}
+              onEnglishChange={(value) => update('nearest_gate', value)}
+              onHindiChange={(value) => update('nearest_gate_hi', value)}
+              placeholder="Main Gate"
+              placeholderHindi="मुख्य द्वार"
+            />
           </div>
 
           <FieldSet legend="Entry" hint="What a visitor should expect at the door.">

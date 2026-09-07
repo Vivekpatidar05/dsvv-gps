@@ -17,7 +17,7 @@ import { toThumbnailUrl } from '@/lib/details'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { categoryKey, useI18n, type StrKey } from '@/lib/i18n'
+import { categoryKey, useI18n, useLocalised, type StrKey } from '@/lib/i18n'
 import { GradientTile, GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
 import { CategoryIcon } from '@/components/ui/CategoryIcon'
@@ -94,8 +94,10 @@ export default function BuildingsScreen() {
       if (!term) return true
       return (
         place.name.toLowerCase().includes(term) ||
+        (place.nameHi ?? '').toLowerCase().includes(term) ||
         place.altNames.some((alias) => alias.toLowerCase().includes(term)) ||
         (place.shortDesc ?? '').toLowerCase().includes(term) ||
+        (place.shortDescHi ?? '').toLowerCase().includes(term) ||
         (place.category ?? '').toLowerCase().includes(term)
       )
     })
@@ -191,6 +193,7 @@ function BuildingRow({
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { t: tr } = useI18n()
+  const localised = useLocalised()
   const tone = t.categoryColor(place.category ?? '')
   const catKey = categoryKey(place.category)
 
@@ -213,11 +216,11 @@ function BuildingRow({
 
       <View style={styles.rowBody}>
         <Text style={styles.rowName} numberOfLines={1}>
-          {place.name}
+          {localised(place.name, place.nameHi)}
         </Text>
         {place.shortDesc ? (
           <Text style={styles.rowDesc} numberOfLines={1}>
-            {place.shortDesc}
+            {localised(place.shortDesc, place.shortDescHi)}
           </Text>
         ) : null}
 

@@ -779,6 +779,55 @@ export function useI18n(): I18n {
 }
 
 /** The key for the current hour's greeting. */
+/**
+ * Choose between the English and Hindi versions of a value from the database.
+ *
+ * Interface text comes from the tables above, but a building's name, its
+ * landmark and its capacity come from Supabase, and until now they stayed
+ * English whichever language was chosen — a Hindi reader got a Hindi page with
+ * English words in the middle of it.
+ *
+ * Falls back to English whenever the Hindi is missing or blank, which will be
+ * the common case for a long while yet. A half-translated row has to read as a
+ * page in two languages; it must never read as a page with holes in it.
+ */
+export function useLocalised() {
+  const { lang } = useI18n()
+
+  return useCallback(
+    (en: string | null | undefined, hi: string | null | undefined): string | null => {
+      if (lang === 'hi' && hi && hi.trim() !== '') return hi
+      return en && en.trim() !== '' ? en : null
+    },
+    [lang],
+  )
+}
+
+/**
+ * The same, for a list stored as two arrays paired by position.
+ *
+ * Each entry falls back on its own, so a departments list translated halfway
+ * shows the Hindi it has and the English it does not — rather than dropping to
+ * English wholesale because one entry is missing.
+ */
+export function useLocalisedList() {
+  const { lang } = useI18n()
+
+  return useCallback(
+    (en: string[] | null | undefined, hi: string[] | null | undefined): string[] => {
+      const base = en ?? []
+      if (lang !== 'hi') return base
+
+      const translated = hi ?? []
+      return base.map((value, index) => {
+        const alternative = translated[index]
+        return alternative && alternative.trim() !== '' ? alternative : value
+      })
+    },
+    [lang],
+  )
+}
+
 export function greetingKey(now = new Date()): StrKey {
   const hour = now.getHours()
   if (hour < 12) return 'goodMorning'

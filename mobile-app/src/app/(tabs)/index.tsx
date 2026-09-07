@@ -20,7 +20,7 @@ import { toThumbnailUrl } from '@/lib/details'
 import { fonts, radius, spacing, type Gradient } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { greetingKey, useI18n, type StrKey } from '@/lib/i18n'
+import { greetingKey, useI18n, useLocalised, type StrKey } from '@/lib/i18n'
 import { GradientTile, GradientView } from '@/components/ui/Gradient'
 import { MeshGradient } from '@/components/ui/Mesh'
 import { BlurView } from 'expo-blur'
@@ -439,6 +439,7 @@ function NearCard({
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { t: tr } = useI18n()
+  const localised = useLocalised()
   return (
     <PressCard onPress={onPress}>
       <View style={styles.nearCard}>
@@ -458,7 +459,7 @@ function NearCard({
         </GradientView>
 
         <Text style={styles.nearName} numberOfLines={2}>
-          {place.name}
+          {localised(place.name, place.nameHi)}
         </Text>
 
         {metres !== null ? (

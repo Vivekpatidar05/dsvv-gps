@@ -27,7 +27,7 @@ import { toThumbnailUrl } from '@/lib/details'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { useI18n } from '@/lib/i18n'
+import { useI18n, useLocalised } from '@/lib/i18n'
 import { GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
 import { CategoryIcon } from '@/components/ui/CategoryIcon'
@@ -179,6 +179,7 @@ function SpotCard({
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { t: tr } = useI18n()
+  const localised = useLocalised()
   return (
     <PressCard style={styles.card} onPress={onPress}>
       <GradientView colors={t.categoryGradient(spot.category)} style={styles.thumb}>
@@ -191,7 +192,7 @@ function SpotCard({
 
       <View style={styles.cardBody}>
         <Text style={styles.name} numberOfLines={2}>
-          {spot.name}
+          {localised(spot.name, spot.name_hi)}
         </Text>
 
         <View style={styles.pills}>
@@ -208,10 +209,16 @@ function SpotCard({
 
         <View style={styles.badges}>
           {spot.best_visit_time ? (
-            <Badge icon={<Clock size={11} color={t.colors.accent} />} text={spot.best_visit_time} />
+            <Badge
+              icon={<Clock size={11} color={t.colors.accent} />}
+              text={localised(spot.best_visit_time, spot.best_visit_time_hi) ?? ''}
+            />
           ) : null}
           {spot.dress_code ? (
-            <Badge icon={<Shirt size={11} color={t.colors.brand} />} text={spot.dress_code} />
+            <Badge
+              icon={<Shirt size={11} color={t.colors.brand} />}
+              text={localised(spot.dress_code, spot.dress_code_hi) ?? ''}
+            />
           ) : null}
           {!spot.photography_allowed && (
             <Badge

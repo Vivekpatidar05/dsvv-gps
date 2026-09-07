@@ -19,7 +19,7 @@ import { distanceMetres, formatDistance } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { useI18n } from '@/lib/i18n'
+import { useI18n, useLocalised } from '@/lib/i18n'
 import type { TouristSpot } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
@@ -40,6 +40,7 @@ export default function TouristSpotDetailScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { t: tr } = useI18n()
+  const localised = useLocalised()
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const router = useRouter()
   const scrollY = useRef(new Animated.Value(0)).current
@@ -109,11 +110,16 @@ export default function TouristSpotDetailScreen() {
     }
   }
 
+  // Used for the heading, and for the name carried into directions, the
+  // compass and a shared link — a visitor reading Hindi should see the same
+  // words wherever the place is named.
+  const displayName = localised(spot.name, spot.name_hi) ?? spot.name
+
   const goNavigate = () =>
     router.push({
       pathname: '/navigate',
       params: {
-        name: spot.name,
+        name: displayName,
         lat: String(spot.latitude),
         lng: String(spot.longitude),
       },
@@ -123,7 +129,7 @@ export default function TouristSpotDetailScreen() {
     router.push({
       pathname: '/ar',
       params: {
-        name: spot.name,
+        name: displayName,
         lat: String(spot.latitude),
         lng: String(spot.longitude),
       },
@@ -131,7 +137,7 @@ export default function TouristSpotDetailScreen() {
 
   const share = () =>
     Share.share({
-      message: tr('shareMessage', { name: spot.name, link: `dsvvgps://spot/${spot.slug}` }),
+      message: tr('shareMessage', { name: displayName, link: `dsvvgps://spot/${spot.slug}` }),
     }).catch(() => undefined)
 
   return (
@@ -164,7 +170,7 @@ export default function TouristSpotDetailScreen() {
               </Text>
             </View>
 
-            <Text style={styles.name}>{spot.name}</Text>
+            <Text style={styles.name}>{displayName}</Text>
 
             <MetaChipRow>
               {metres !== null && (
@@ -179,7 +185,9 @@ export default function TouristSpotDetailScreen() {
               {spot.best_visit_time ? (
                 <MetaChip
                   icon={<Clock size={13} color={t.colors.textMuted} />}
-                  label={tr('bestPrefix', { time: spot.best_visit_time })}
+                  label={tr('bestPrefix', {
+                    time: localised(spot.best_visit_time, spot.best_visit_time_hi) ?? '',
+                  })}
                 />
               ) : null}
               <MetaChip
@@ -204,7 +212,11 @@ export default function TouristSpotDetailScreen() {
               </View>
             )}
 
-            {spot.short_desc ? <Text style={styles.lede}>{spot.short_desc}</Text> : null}
+            {spot.short_desc ? (
+              <Text style={styles.lede}>
+                {localised(spot.short_desc, spot.short_desc_hi)}
+              </Text>
+            ) : null}
 
             {/* Above anything else: someone deciding whether to walk over needs
                 the rules, not the history. */}
@@ -213,7 +225,9 @@ export default function TouristSpotDetailScreen() {
                 <Shirt size={16} color={t.colors.accent} />
                 <View style={styles.noticeBody}>
                   <Text style={styles.noticeLabel}>{tr('dressCode')}</Text>
-                  <Text style={styles.noticeText}>{spot.dress_code}</Text>
+                  <Text style={styles.noticeText}>
+                    {localised(spot.dress_code, spot.dress_code_hi)}
+                  </Text>
                 </View>
               </View>
             ) : null}
@@ -230,16 +244,35 @@ export default function TouristSpotDetailScreen() {
             {spot.spiritual_significance ? (
               <FadeInUp index={1}>
                 <SectionTitle>{tr('spiritualSignificance')}</SectionTitle>
-                <ExpandableParagraph text={spot.spiritual_significance} />
+                <ExpandableParagraph
+                  text={
+                    localised(
+                      spot.spiritual_significance,
+                      spot.spiritual_significance_hi,
+                    ) ?? ''
+                  }
+                />
               </FadeInUp>
             ) : null}
 
             <FadeInUp index={2}>
               <SectionTitle>{tr('visiting')}</SectionTitle>
               <View style={styles.facts}>
-                <Fact icon={Clock} label={tr('bestTime')} value={spot.best_visit_time} />
-                <Fact icon={Sparkles} label={tr('period')} value={spot.historical_period} />
-                <Fact icon={Shirt} label={tr('dressCode')} value={spot.dress_code} />
+                <Fact
+                  icon={Clock}
+                  label={tr('bestTime')}
+                  value={localised(spot.best_visit_time, spot.best_visit_time_hi)}
+                />
+                <Fact
+                  icon={Sparkles}
+                  label={tr('period')}
+                  value={localised(spot.historical_period, spot.historical_period_hi)}
+                />
+                <Fact
+                  icon={Shirt}
+                  label={tr('dressCode')}
+                  value={localised(spot.dress_code, spot.dress_code_hi)}
+                />
                 <Fact
                   icon={Camera}
                   label={tr('photography')}

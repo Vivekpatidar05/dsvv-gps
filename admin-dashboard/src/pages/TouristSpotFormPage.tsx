@@ -16,6 +16,7 @@ import { Field, FormSection, INPUT_CLASSES } from '@/components/form/Field'
 import { CategoryPicker } from '@/components/form/CategoryPicker'
 import { DescriptionTabs, type DescriptionLang } from '@/components/form/DescriptionTabs'
 import { PhotoUploader } from '@/components/form/PhotoUploader'
+import { BilingualField } from '@/components/form/BilingualField'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 
 const MapPicker = lazy(() =>
@@ -27,16 +28,22 @@ const MARKER_COLOR = 'var(--color-saffron)'
 
 interface FormState {
   name: string
+  name_hi: string
   slug: string
   category: TouristCategory
   short_desc: string
+  short_desc_hi: string
   description: string
   description_hi: string
   description_sa: string
   spiritual_significance: string
+  spiritual_significance_hi: string
   historical_period: string
+  historical_period_hi: string
   best_visit_time: string
+  best_visit_time_hi: string
   dress_code: string
+  dress_code_hi: string
   photography_allowed: boolean
   latitude: number | null
   longitude: number | null
@@ -48,16 +55,22 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   name: '',
+  name_hi: '',
   slug: '',
   category: 'temple',
   short_desc: '',
+  short_desc_hi: '',
   description: '',
   description_hi: '',
   description_sa: '',
   spiritual_significance: '',
+  spiritual_significance_hi: '',
   historical_period: '',
+  historical_period_hi: '',
   best_visit_time: '',
+  best_visit_time_hi: '',
   dress_code: '',
+  dress_code_hi: '',
   photography_allowed: true,
   latitude: null,
   longitude: null,
@@ -105,16 +118,22 @@ export default function TouristSpotFormPage() {
         originalPhotosRef.current = spot.photos
         setForm({
           name: spot.name,
+          name_hi: spot.name_hi ?? '',
           slug: spot.slug,
           category: spot.category,
           short_desc: spot.short_desc ?? '',
+          short_desc_hi: spot.short_desc_hi ?? '',
           description: spot.description ?? '',
           description_hi: spot.description_hi ?? '',
           description_sa: spot.description_sa ?? '',
           spiritual_significance: spot.spiritual_significance ?? '',
+          spiritual_significance_hi: spot.spiritual_significance_hi ?? '',
           historical_period: spot.historical_period ?? '',
+          historical_period_hi: spot.historical_period_hi ?? '',
           best_visit_time: spot.best_visit_time ?? '',
+          best_visit_time_hi: spot.best_visit_time_hi ?? '',
           dress_code: spot.dress_code ?? '',
+          dress_code_hi: spot.dress_code_hi ?? '',
           photography_allowed: spot.photography_allowed,
           latitude: spot.latitude,
           longitude: spot.longitude,
@@ -197,15 +216,21 @@ export default function TouristSpotFormPage() {
       id: recordId,
       slug: form.slug.trim(),
       name: form.name.trim(),
+      name_hi: orNull(form.name_hi),
       category: form.category,
       short_desc: orNull(form.short_desc),
+      short_desc_hi: orNull(form.short_desc_hi),
       description: orNull(form.description),
       description_hi: orNull(form.description_hi),
       description_sa: orNull(form.description_sa),
       spiritual_significance: orNull(form.spiritual_significance),
+      spiritual_significance_hi: orNull(form.spiritual_significance_hi),
       historical_period: orNull(form.historical_period),
+      historical_period_hi: orNull(form.historical_period_hi),
       best_visit_time: orNull(form.best_visit_time),
+      best_visit_time_hi: orNull(form.best_visit_time_hi),
       dress_code: orNull(form.dress_code),
+      dress_code_hi: orNull(form.dress_code_hi),
       photography_allowed: form.photography_allowed,
       latitude: form.latitude!,
       longitude: form.longitude!,
@@ -299,18 +324,16 @@ export default function TouristSpotFormPage() {
 
       <div className="mt-6 space-y-6">
         <FormSection title="Basics">
-          <Field label="Name" required error={errors.name}>
-            {(props) => (
-              <input
-                {...props}
-                type="text"
-                value={form.name}
-                onChange={(event) => handleNameChange(event.target.value)}
-                placeholder="[SPOT NAME]"
-                className={INPUT_CLASSES}
-              />
-            )}
-          </Field>
+          <BilingualField
+            label="Name"
+            required
+            error={errors.name}
+            english={form.name}
+            hindi={form.name_hi}
+            onEnglishChange={handleNameChange}
+            onHindiChange={(value) => update('name_hi', value)}
+            placeholder="[SPOT NAME]"
+          />
 
           <Field
             label="Web address (slug)"
@@ -351,19 +374,16 @@ export default function TouristSpotFormPage() {
             )}
           </Field>
 
-          <Field label="Short description" hint="One line, shown on the map card.">
-            {(props) => (
-              <input
-                {...props}
-                type="text"
-                value={form.short_desc}
-                onChange={(event) => update('short_desc', event.target.value)}
-                maxLength={120}
-                placeholder="[ONE-LINE SUMMARY]"
-                className={INPUT_CLASSES}
-              />
-            )}
-          </Field>
+          <BilingualField
+            label="Short description"
+            hint="One line, shown on the map card."
+            english={form.short_desc}
+            hindi={form.short_desc_hi}
+            onEnglishChange={(value) => update('short_desc', value)}
+            onHindiChange={(value) => update('short_desc_hi', value)}
+            maxLength={120}
+            placeholder="[ONE-LINE SUMMARY]"
+          />
         </FormSection>
 
         <FormSection
@@ -416,65 +436,51 @@ export default function TouristSpotFormPage() {
           title="For visitors"
           description="Practical guidance a first-time visitor needs before arriving."
         >
-          <Field
+          <BilingualField
             label="Spiritual significance"
             hint="Why this place matters — read aloud after the main description."
-          >
-            {(props) => (
-              <textarea
-                {...props}
-                rows={4}
-                value={form.spiritual_significance}
-                onChange={(event) => update('spiritual_significance', event.target.value)}
-                placeholder="[SIGNIFICANCE]"
-                className={INPUT_CLASSES}
-              />
-            )}
-          </Field>
+            rows={4}
+            english={form.spiritual_significance}
+            hindi={form.spiritual_significance_hi}
+            onEnglishChange={(value) => update('spiritual_significance', value)}
+            onHindiChange={(value) => update('spiritual_significance_hi', value)}
+            placeholder="[SIGNIFICANCE]"
+          />
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Historical period" hint="Free text, e.g. “Founded 1971”.">
-              {(props) => (
-                <input
-                  {...props}
-                  type="text"
-                  value={form.historical_period}
-                  onChange={(event) => update('historical_period', event.target.value)}
-                  placeholder="[PERIOD]"
-                  className={INPUT_CLASSES}
-                />
-              )}
-            </Field>
+            <BilingualField
+              label="Historical period"
+              hint="Free text, e.g. “Founded 1971”."
+              layout="stacked"
+              english={form.historical_period}
+              hindi={form.historical_period_hi}
+              onEnglishChange={(value) => update('historical_period', value)}
+              onHindiChange={(value) => update('historical_period_hi', value)}
+              placeholder="[PERIOD]"
+            />
 
-            <Field label="Best time to visit" hint="e.g. “Early morning aarti, 5–6 am”.">
-              {(props) => (
-                <input
-                  {...props}
-                  type="text"
-                  value={form.best_visit_time}
-                  onChange={(event) => update('best_visit_time', event.target.value)}
-                  placeholder="[BEST TIME]"
-                  className={INPUT_CLASSES}
-                />
-              )}
-            </Field>
+            <BilingualField
+              label="Best time to visit"
+              hint="e.g. “Early morning aarti, 5–6 am”."
+              layout="stacked"
+              english={form.best_visit_time}
+              hindi={form.best_visit_time_hi}
+              onEnglishChange={(value) => update('best_visit_time', value)}
+              onHindiChange={(value) => update('best_visit_time_hi', value)}
+              placeholder="[BEST TIME]"
+            />
           </div>
 
-          <Field
+          <BilingualField
             label="Dress code"
             hint="Shown prominently before a visitor sets off, so nobody is turned away at the gate."
-          >
-            {(props) => (
-              <input
-                {...props}
-                type="text"
-                value={form.dress_code}
-                onChange={(event) => update('dress_code', event.target.value)}
-                placeholder="[DRESS CODE]"
-                className={INPUT_CLASSES}
-              />
-            )}
-          </Field>
+            english={form.dress_code}
+            hindi={form.dress_code_hi}
+            onEnglishChange={(value) => update('dress_code', value)}
+            onHindiChange={(value) => update('dress_code_hi', value)}
+            placeholder="[DRESS CODE]"
+            placeholderHindi="कुर्ता पजामा"
+          />
 
           <Toggle
             label="Photography allowed"

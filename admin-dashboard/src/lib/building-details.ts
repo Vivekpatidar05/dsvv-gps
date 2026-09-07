@@ -63,6 +63,13 @@ export type EntryRule = (typeof ENTRY_RULES)[number]['key']
 export interface FloorGuideEntry {
   floor: string
   use: string
+  /**
+   * The Hindi of the two above, kept inside the same entry rather than in a
+   * parallel column: a floor and its translation cannot then drift apart when
+   * one of them is reordered or removed.
+   */
+  floor_hi?: string
+  use_hi?: string
 }
 
 /**
@@ -79,10 +86,20 @@ export function parseFloorGuide(value: unknown): FloorGuideEntry[] {
   return value.flatMap((entry) => {
     if (typeof entry !== 'object' || entry === null) return []
 
-    const { floor, use } = entry as Record<string, unknown>
+    const { floor, use, floor_hi: floorHi, use_hi: useHi } = entry as Record<string, unknown>
     if (typeof floor !== 'string' || typeof use !== 'string') return []
     if (floor.trim() === '' && use.trim() === '') return []
 
-    return [{ floor: floor.trim(), use: use.trim() }]
+    const text = (value: unknown) =>
+      typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
+
+    return [
+      {
+        floor: floor.trim(),
+        use: use.trim(),
+        floor_hi: text(floorHi),
+        use_hi: text(useHi),
+      },
+    ]
   })
 }

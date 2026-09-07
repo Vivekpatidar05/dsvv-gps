@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { useI18n } from '@/lib/i18n'
+import { useI18n, useLocalised } from '@/lib/i18n'
 import { facilitiesOf, type FloorGuideEntry } from '@/lib/building-details'
 
 /**
@@ -43,6 +43,7 @@ export function FacilityGrid({ facilities }: { facilities: string[] | null | und
  */
 export function FloorGuide({ floors }: { floors: FloorGuideEntry[] }) {
   const styles = useThemedStyles(makeStyles)
+  const localised = useLocalised()
   if (floors.length === 0) return null
 
   return (
@@ -51,10 +52,10 @@ export function FloorGuide({ floors }: { floors: FloorGuideEntry[] }) {
         <View key={`${row.floor}-${index}`} style={styles.floorRow}>
           <View style={styles.floorBadge}>
             <Text style={styles.floorBadgeText} numberOfLines={1}>
-              {row.floor}
+              {localised(row.floor, row.floor_hi)}
             </Text>
           </View>
-          <Text style={styles.floorUse}>{row.use}</Text>
+          <Text style={styles.floorUse}>{localised(row.use, row.use_hi)}</Text>
         </View>
       ))}
     </View>

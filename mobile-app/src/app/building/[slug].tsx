@@ -28,7 +28,7 @@ import { distanceMetres, formatDistance } from '@/lib/geo'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { categoryKey, useI18n } from '@/lib/i18n'
+import { categoryKey, useI18n, useLocalised, useLocalisedList } from '@/lib/i18n'
 import type { Building } from '@/types/database'
 import { AudioGuide } from '@/components/AudioGuide'
 import { OfflineNotice } from '@/components/OfflineNotice'
@@ -66,6 +66,8 @@ export default function BuildingDetailScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { t: tr } = useI18n()
+  const localised = useLocalised()
+  const localisedList = useLocalisedList()
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const router = useRouter()
   const scrollY = useRef(new Animated.Value(0)).current
@@ -136,10 +138,11 @@ export default function BuildingDetailScreen() {
       floors: parseFloorGuide(building.floor_guide),
       closedDays,
       entryRule,
-      departments: (building.departments ?? []).join(', ') || null,
+      departments:
+        localisedList(building.departments, building.departments_hi).join(', ') || null,
       altNames: (building.alt_names ?? []).join(', ') || null,
     }
-  }, [building])
+  }, [building, localisedList])
 
   if (query.loading || query.error || building === null || extras === null) {
     return (
@@ -163,11 +166,16 @@ export default function BuildingDetailScreen() {
   const catKey = categoryKey(building.category)
   const categoryName = catKey ? tr(catKey) : building.category
 
+  // Used for the heading, and for the name carried into directions, the
+  // compass and a shared link — a visitor reading Hindi should see the same
+  // words wherever the building is named.
+  const displayName = localised(building.name, building.name_hi) ?? building.name
+
   const goNavigate = () =>
     router.push({
       pathname: '/navigate',
       params: {
-        name: building.name,
+        name: displayName,
         lat: String(building.latitude),
         lng: String(building.longitude),
       },
@@ -177,7 +185,7 @@ export default function BuildingDetailScreen() {
     router.push({
       pathname: '/ar',
       params: {
-        name: building.name,
+        name: displayName,
         lat: String(building.latitude),
         lng: String(building.longitude),
       },
@@ -186,7 +194,7 @@ export default function BuildingDetailScreen() {
   const share = () =>
     Share.share({
       message: tr('shareMessage', {
-        name: building.name,
+        name: displayName,
         link: `dsvvgps://building/${building.slug}`,
       }),
     }).catch(() => undefined)
@@ -219,7 +227,7 @@ export default function BuildingDetailScreen() {
               <Text style={[styles.categoryText, { color: tone }]}>{categoryName}</Text>
             </View>
 
-            <Text style={styles.name}>{building.name}</Text>
+            <Text style={styles.name}>{displayName}</Text>
 
             {/* The decisions a visitor makes at a glance, lifted out of the
                 facts table: is it open, how far, can I avoid steps. */}
@@ -324,9 +332,21 @@ export default function BuildingDetailScreen() {
                   label={tr('established')}
                   value={building.established_year?.toString()}
                 />
-                <Fact icon={Users} label={tr('capacity')} value={building.capacity} />
-                <Fact icon={Landmark} label={tr('landmark')} value={building.landmark} />
-                <Fact icon={Milestone} label={tr('nearestGate')} value={building.nearest_gate} />
+                <Fact
+                  icon={Users}
+                  label={tr('capacity')}
+                  value={localised(building.capacity, building.capacity_hi)}
+                />
+                <Fact
+                  icon={Landmark}
+                  label={tr('landmark')}
+                  value={localised(building.landmark, building.landmark_hi)}
+                />
+                <Fact
+                  icon={Milestone}
+                  label={tr('nearestGate')}
+                  value={localised(building.nearest_gate, building.nearest_gate_hi)}
+                />
                 <Fact icon={Building2} label={tr('categoryLabel')} value={categoryName} />
                 <Fact icon={Tag} label={tr('alsoKnownAs')} value={extras.altNames} />
               </View>
@@ -359,7 +379,11 @@ export default function BuildingDetailScreen() {
                     label={tr('departments')}
                     value={extras.departments}
                   />
-                  <Fact icon={User} label={tr('inCharge')} value={building.in_charge} />
+                  <Fact
+                    icon={User}
+                    label={tr('inCharge')}
+                    value={localised(building.in_charge, building.in_charge_hi)}
+                  />
                   <Fact
                     icon={Phone}
                     label={tr('contact')}

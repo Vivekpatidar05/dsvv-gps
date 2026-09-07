@@ -61,9 +61,12 @@ export type BuildingRow = {
   /** Used in the QR deep link: dsvvgps://building/{slug} */
   slug: string
   name: string
+  /** Hindi name, shown when Hindi is chosen. */
+  name_hi: string | null
   category: BuildingCategory
   /** One line shown on the map card. */
   short_desc: string | null
+  short_desc_hi: string | null
   /** Full text, spoken by the audio guide. */
   description: string | null
   description_hi: string | null
@@ -72,6 +75,7 @@ export type BuildingRow = {
   longitude: number
   floor_count: number | null
   capacity: string | null
+  capacity_hi: string | null
   opens_at: TimeOfDay | null
   closes_at: TimeOfDay | null
   contact: string | null
@@ -79,13 +83,18 @@ export type BuildingRow = {
   website_url: string | null
   /** Head, warden or in-charge. */
   in_charge: string | null
+  in_charge_hi: string | null
   /** Departments housed here, as free text. */
   departments: string[]
+  /** Paired with `departments` by position; short lists fall back. */
+  departments_hi: string[]
   /** Amenity keys — see FACILITIES in lib/building-details. */
   facilities: string[]
   /** How a visitor finds it when the map is not enough. */
   landmark: string | null
+  landmark_hi: string | null
   nearest_gate: string | null
+  nearest_gate_hi: string | null
   /** open | permission | residents */
   entry_rule: string | null
   /** Weekday keys: sun mon tue wed thu fri sat */
@@ -119,15 +128,21 @@ export type TouristSpotRow = {
   /** Used in the QR deep link: dsvvgps://spot/{slug} */
   slug: string
   name: string
+  name_hi: string | null
   category: TouristCategory
   short_desc: string | null
+  short_desc_hi: string | null
   description: string | null
   description_hi: string | null
   description_sa: string | null
   spiritual_significance: string | null
+  spiritual_significance_hi: string | null
   historical_period: string | null
+  historical_period_hi: string | null
   best_visit_time: string | null
+  best_visit_time_hi: string | null
   dress_code: string | null
+  dress_code_hi: string | null
   photography_allowed: boolean
   latitude: number
   longitude: number
@@ -142,9 +157,12 @@ export type TouristSpotRow = {
 export type PhotoSpotRow = {
   id: string
   name: string
+  name_hi: string | null
   description: string | null
+  description_hi: string | null
   /** e.g. 'Golden hour', 'Sunrise'. */
   best_time: string | null
+  best_time_hi: string | null
   latitude: number
   longitude: number
   sample_photos: string[]

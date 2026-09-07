@@ -9,8 +9,9 @@ import {
 import { deleteByUrl, MEDIA_FOLDERS } from '@/lib/storage'
 import { useToast } from '@/lib/toast-context'
 import type { PhotoSpotInsert } from '@/types/database'
-import { Field, FormSection, INPUT_CLASSES } from '@/components/form/Field'
+import { FormSection } from '@/components/form/Field'
 import { PhotoUploader } from '@/components/form/PhotoUploader'
+import { BilingualField } from '@/components/form/BilingualField'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 
 const MapPicker = lazy(() =>
@@ -42,8 +43,11 @@ const BEST_TIME_SUGGESTIONS = [
 
 interface FormState {
   name: string
+  name_hi: string
   description: string
+  description_hi: string
   best_time: string
+  best_time_hi: string
   latitude: number | null
   longitude: number | null
   sample_photos: string[]
@@ -52,8 +56,11 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   name: '',
+  name_hi: '',
   description: '',
+  description_hi: '',
   best_time: '',
+  best_time_hi: '',
   latitude: null,
   longitude: null,
   sample_photos: [],
@@ -96,8 +103,11 @@ export default function PhotoSpotFormPage() {
         originalPhotosRef.current = spot.sample_photos
         setForm({
           name: spot.name,
+          name_hi: spot.name_hi ?? '',
           description: spot.description ?? '',
+          description_hi: spot.description_hi ?? '',
           best_time: spot.best_time ?? '',
+          best_time_hi: spot.best_time_hi ?? '',
           latitude: spot.latitude,
           longitude: spot.longitude,
           sample_photos: spot.sample_photos,
@@ -148,8 +158,11 @@ export default function PhotoSpotFormPage() {
     const payload: PhotoSpotInsert = {
       id: recordId,
       name: form.name.trim(),
+      name_hi: orNull(form.name_hi),
       description: orNull(form.description),
+      description_hi: orNull(form.description_hi),
       best_time: orNull(form.best_time),
+      best_time_hi: orNull(form.best_time_hi),
       latitude: form.latitude!,
       longitude: form.longitude!,
       sample_photos: form.sample_photos,
@@ -241,58 +254,44 @@ export default function PhotoSpotFormPage() {
 
       <div className="mt-6 space-y-6">
         <FormSection title="Basics">
-          <Field label="Name" required error={errors.name}>
-            {(props) => (
-              <input
-                {...props}
-                type="text"
-                value={form.name}
-                onChange={(event) => update('name', event.target.value)}
-                placeholder="[SPOT NAME]"
-                className={INPUT_CLASSES}
-              />
-            )}
-          </Field>
+          <BilingualField
+            label="Name"
+            required
+            error={errors.name}
+            english={form.name}
+            hindi={form.name_hi}
+            onEnglishChange={(value) => update('name', value)}
+            onHindiChange={(value) => update('name_hi', value)}
+            placeholder="[SPOT NAME]"
+          />
 
-          <Field
+          <BilingualField
             label="Best time"
             hint="When the light is right. Pick a suggestion or write your own."
-          >
-            {(props) => (
-              <>
-                <input
-                  {...props}
-                  type="text"
-                  list="best-time-suggestions"
-                  value={form.best_time}
-                  onChange={(event) => update('best_time', event.target.value)}
-                  placeholder="Golden hour"
-                  className={INPUT_CLASSES}
-                />
-                <datalist id="best-time-suggestions">
-                  {BEST_TIME_SUGGESTIONS.map((suggestion) => (
-                    <option key={suggestion} value={suggestion} />
-                  ))}
-                </datalist>
-              </>
-            )}
-          </Field>
+            listId="best-time-suggestions"
+            english={form.best_time}
+            hindi={form.best_time_hi}
+            onEnglishChange={(value) => update('best_time', value)}
+            onHindiChange={(value) => update('best_time_hi', value)}
+            placeholder="Golden hour"
+            placeholderHindi="सुनहरा प्रकाश"
+          />
+          <datalist id="best-time-suggestions">
+            {BEST_TIME_SUGGESTIONS.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
 
-          <Field
+          <BilingualField
             label="Description"
             hint="What makes this spot worth the walk — which direction to face, what is in frame."
-          >
-            {(props) => (
-              <textarea
-                {...props}
-                rows={4}
-                value={form.description}
-                onChange={(event) => update('description', event.target.value)}
-                placeholder="[WHAT MAKES THIS SPOT GOOD]"
-                className={INPUT_CLASSES}
-              />
-            )}
-          </Field>
+            rows={4}
+            english={form.description}
+            hindi={form.description_hi}
+            onEnglishChange={(value) => update('description', value)}
+            onHindiChange={(value) => update('description_hi', value)}
+            placeholder="[WHAT MAKES THIS SPOT GOOD]"
+          />
         </FormSection>
 
         <FormSection

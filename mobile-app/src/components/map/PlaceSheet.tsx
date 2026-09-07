@@ -5,7 +5,7 @@ import { Footprints, MapPin, Route } from 'lucide-react-native'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { categoryKey, useI18n, type StrKey } from '@/lib/i18n'
+import { categoryKey, useI18n, useLocalised, type StrKey } from '@/lib/i18n'
 import { Button, ButtonRow } from '@/components/ui/Button'
 import { GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
@@ -50,6 +50,7 @@ export const PlaceSheet = forwardRef<
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { t: tr } = useI18n()
+  const localised = useLocalised()
 
   const snapPoints = useMemo(() => [332, '62%'] as const, [])
   const catKey = categoryKey(place.category)
@@ -116,7 +117,7 @@ export const PlaceSheet = forwardRef<
         </View>
 
         <Text style={styles.name} numberOfLines={2}>
-          {place.name}
+          {localised(place.name, place.nameHi)}
         </Text>
         <View style={styles.metaRow}>
           <MapPin size={13} color={t.colors.textMuted} />
@@ -147,7 +148,9 @@ export const PlaceSheet = forwardRef<
         {place.shortDesc ? (
           <>
             <Text style={styles.aboutTitle}>{tr('aboutPlace')}</Text>
-            <Text style={styles.about}>{place.shortDesc}</Text>
+            <Text style={styles.about}>
+              {localised(place.shortDesc, place.shortDescHi)}
+            </Text>
           </>
         ) : null}
       </BottomSheetScrollView>

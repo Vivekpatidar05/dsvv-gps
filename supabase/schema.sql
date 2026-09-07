@@ -29,8 +29,10 @@ create table if not exists buildings (
   id uuid primary key default gen_random_uuid(),
   slug text unique not null,              -- 'chaitanya-bhawan' — used in QR deep links
   name text not null,
+  name_hi text,                           -- Hindi name, shown when Hindi is chosen
   category text not null,                 -- academic | hostel | temple | admin | sports | facility
   short_desc text,                        -- one line shown on the map card
+  short_desc_hi text,
   description text,                       -- full text, spoken by the audio guide
   description_hi text,                    -- Hindi narration script
   description_sa text,                    -- Sanskrit narration script
@@ -38,20 +40,25 @@ create table if not exists buildings (
   longitude double precision not null,
   floor_count int,
   capacity text,
+  capacity_hi text,
   opens_at time,
   closes_at time,
   contact text,
   email text,
   website_url text,
   in_charge text,                         -- head, warden or in-charge
+  in_charge_hi text,
   departments text[] default '{}',        -- departments housed here
+  departments_hi text[] default '{}',     -- paired with departments by position
   facilities text[] default '{}',         -- amenity keys; see FACILITIES in the apps
   landmark text,                          -- 'behind the Gayatri temple'
+  landmark_hi text,
   nearest_gate text,
+  nearest_gate_hi text,
   entry_rule text                         -- open | permission | residents
     check (entry_rule is null or entry_rule in ('open', 'permission', 'residents')),
   closed_on text[] default '{}',          -- weekday keys: sun mon tue wed thu fri sat
-  floor_guide jsonb default '[]'::jsonb   -- [{ floor, use }, ...]
+  floor_guide jsonb default '[]'::jsonb   -- [{ floor, use, floor_hi, use_hi }, ...]
     check (jsonb_typeof(floor_guide) = 'array'),
   established_year int
     check (established_year is null
@@ -72,15 +79,21 @@ create table if not exists tourist_spots (
   id uuid primary key default gen_random_uuid(),
   slug text unique not null,
   name text not null,
+  name_hi text,
   category text not null,                 -- temple | heritage | garden | research
   short_desc text,
+  short_desc_hi text,
   description text,
   description_hi text,
   description_sa text,
   spiritual_significance text,
+  spiritual_significance_hi text,
   historical_period text,
+  historical_period_hi text,
   best_visit_time text,
+  best_visit_time_hi text,
   dress_code text,
+  dress_code_hi text,
   photography_allowed boolean default true,
   latitude double precision not null,
   longitude double precision not null,
@@ -96,8 +109,11 @@ create table if not exists tourist_spots (
 create table if not exists photo_spots (
   id uuid primary key default gen_random_uuid(),
   name text not null,
+  name_hi text,
   description text,
+  description_hi text,
   best_time text,                         -- 'Golden hour', 'Sunrise'
+  best_time_hi text,
   latitude double precision not null,
   longitude double precision not null,
   sample_photos text[] default '{}',

@@ -17,8 +17,11 @@ export interface Place {
   /** Photo spots have no slug — they are not deep-linked or QR-coded. */
   slug: string | null
   name: string
+  /** Null until someone has translated it; every reader falls back to `name`. */
+  nameHi: string | null
   category: string | null
   shortDesc: string | null
+  shortDescHi: string | null
   latitude: number
   longitude: number
   coverPhoto: string | null
@@ -38,53 +41,67 @@ export interface Place {
  * policy already restricts it to published rows, so an unfinished building
  * cannot leak onto a visitor's map even by mistake.
  */
-/** The columns the map needs from `buildings`, before alt_names existed. */
-const BUILDING_COLUMNS =
-  'id, slug, name, category, short_desc, latitude, longitude, cover_photo'
-
-/** What the map uses. `alt_names` is absent on a database yet to be migrated. */
-type BuildingPlaceRow = {
+/** Everything the map reads, whichever table the row came from. */
+type PlaceRow = {
   id: string
-  slug: string
+  slug?: string
   name: string
-  category: string
-  short_desc: string | null
+  name_hi?: string | null
+  category?: string
+  short_desc?: string | null
+  short_desc_hi?: string | null
+  description?: string | null
+  description_hi?: string | null
   latitude: number
   longitude: number
-  cover_photo: string | null
+  cover_photo?: string | null
   alt_names?: string[] | null
 }
 
-/**
- * Fetch the buildings, asking for `alt_names` but not depending on it.
- *
- * Postgres rejects the whole query when a selected column does not exist, so a
- * phone that has picked up this code before the migration has been run would
- * show an empty map rather than a map without aliases. The app ships over the
- * air and the migration is applied by hand; they cannot be made simultaneous,
- * so the richer select is tried first and quietly narrowed if it is refused.
- */
-async function fetchBuildingRows(): Promise<{
-  data: BuildingPlaceRow[] | null
-  error: { message: string } | null
-}> {
-  const rich = await supabase.from('buildings').select(`${BUILDING_COLUMNS}, alt_names`)
-  if (!rich.error) return { data: rich.data as BuildingPlaceRow[], error: null }
+type Fetched = { data: PlaceRow[] | null; error: { message: string } | null }
 
-  const plain = await supabase.from('buildings').select(BUILDING_COLUMNS)
+/**
+ * Select the newer columns without depending on them.
+ *
+ * Postgres rejects an entire query when one selected column does not exist, so
+ * a phone that has picked up this code before the migrations have been run
+ * would show an empty map rather than a map without translations. The app ships
+ * over the air and the migrations are applied by hand; the two cannot be made
+ * simultaneous, so the richer select is tried first and quietly narrowed if it
+ * is refused.
+ */
+async function selectPlaces(
+  table: 'buildings' | 'tourist_spots' | 'photo_spots',
+  base: string,
+  extra: string,
+): Promise<Fetched> {
+  // Cast through `unknown`: the client infers a row type by parsing the select
+  // string at compile time, and it cannot parse one assembled at runtime. The
+  // shape is asserted by PlaceRow instead, whose fields are all optional
+  // precisely because the narrowed query returns fewer of them.
+  const rich = await supabase.from(table).select(`${base}, ${extra}`)
+  if (!rich.error) return { data: rich.data as unknown as PlaceRow[], error: null }
+
+  const plain = await supabase.from(table).select(base)
   return {
-    data: plain.data as BuildingPlaceRow[] | null,
+    data: (plain.data ?? null) as unknown as PlaceRow[] | null,
     error: plain.error ? { message: plain.error.message } : null,
   }
 }
 
+const MAPPED_COLUMNS = 'id, slug, name, category, short_desc, latitude, longitude, cover_photo'
+const MAPPED_EXTRAS = 'name_hi, short_desc_hi'
+
+
 export async function fetchPlaces(): Promise<Place[]> {
   const [buildings, spots, photos] = await Promise.all([
-    fetchBuildingRows(),
-    supabase
-      .from('tourist_spots')
-      .select('id, slug, name, category, short_desc, latitude, longitude, cover_photo'),
-    supabase.from('photo_spots').select('id, name, description, latitude, longitude'),
+    selectPlaces('buildings', MAPPED_COLUMNS, `${MAPPED_EXTRAS}, alt_names`),
+    selectPlaces('tourist_spots', MAPPED_COLUMNS, MAPPED_EXTRAS),
+    selectPlaces(
+      'photo_spots',
+      'id, name, description, latitude, longitude',
+      'name_hi, description_hi',
+    ),
   ])
 
   const failure = buildings.error ?? spots.error ?? photos.error
@@ -95,28 +112,32 @@ export async function fetchPlaces(): Promise<Place[]> {
       (row): Place => ({
         id: row.id,
         kind: 'building',
-        slug: row.slug,
+        slug: row.slug ?? null,
         name: row.name,
-        category: row.category,
-        shortDesc: row.short_desc,
+        nameHi: row.name_hi ?? null,
+        category: row.category ?? null,
+        shortDesc: row.short_desc ?? null,
+        shortDescHi: row.short_desc_hi ?? null,
         latitude: row.latitude,
         longitude: row.longitude,
-        coverPhoto: row.cover_photo,
+        coverPhoto: row.cover_photo ?? null,
         altNames: row.alt_names ?? [],
-        color: markerColorFor(row.category),
+        color: markerColorFor(row.category ?? null),
       }),
     ),
     ...(spots.data ?? []).map(
       (row): Place => ({
         id: row.id,
         kind: 'spot',
-        slug: row.slug,
+        slug: row.slug ?? null,
         name: row.name,
-        category: row.category,
-        shortDesc: row.short_desc,
+        nameHi: row.name_hi ?? null,
+        category: row.category ?? null,
+        shortDesc: row.short_desc ?? null,
+        shortDescHi: row.short_desc_hi ?? null,
         latitude: row.latitude,
         longitude: row.longitude,
-        coverPhoto: row.cover_photo,
+        coverPhoto: row.cover_photo ?? null,
         altNames: [],
         color: touristSpotColor,
       }),
@@ -127,8 +148,10 @@ export async function fetchPlaces(): Promise<Place[]> {
         kind: 'photo',
         slug: null,
         name: row.name,
+        nameHi: row.name_hi ?? null,
         category: null,
-        shortDesc: row.description,
+        shortDesc: row.description ?? null,
+        shortDescHi: row.description_hi ?? null,
         latitude: row.latitude,
         longitude: row.longitude,
         coverPhoto: null,

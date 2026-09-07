@@ -7,6 +7,7 @@ import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientView } from '@/components/ui/Gradient'
 import { Pulse } from '@/components/ui/Motion'
 import type { Place } from '@/lib/places'
+import { useLocalised } from '@/lib/i18n'
 
 const ICONS = {
   building: Building2,
@@ -34,6 +35,7 @@ export const PlaceMarker = memo(function PlaceMarker({
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const localised = useLocalised()
   const Icon = ICONS[place.kind]
   const size = selected ? 42 : 32
 
@@ -50,7 +52,7 @@ export const PlaceMarker = memo(function PlaceMarker({
         // screen while walking.
         hitSlop={12}
         accessibilityRole="button"
-        accessibilityLabel={place.name}
+        accessibilityLabel={localised(place.name, place.nameHi) ?? place.name}
       >
         {/* A ring that breathes outwards, so the chosen pin is findable
             again after the map has moved. */}
