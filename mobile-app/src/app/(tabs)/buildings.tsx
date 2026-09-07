@@ -94,6 +94,7 @@ export default function BuildingsScreen() {
       if (!term) return true
       return (
         place.name.toLowerCase().includes(term) ||
+        place.altNames.some((alias) => alias.toLowerCase().includes(term)) ||
         (place.shortDesc ?? '').toLowerCase().includes(term) ||
         (place.category ?? '').toLowerCase().includes(term)
       )

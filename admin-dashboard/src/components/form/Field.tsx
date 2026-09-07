@@ -55,6 +55,33 @@ export function Field({ label, hint, error, required, children }: FieldProps) {
   )
 }
 
+/**
+ * A group of controls that share one label — tick-boxes, radios, a repeating
+ * list.
+ *
+ * `Field` is the wrong tool for these: it renders a `<label for>` pointing at a
+ * single id, and a label aimed at a group of ten checkboxes points at nothing.
+ * A fieldset and legend say the same thing in the way assistive technology
+ * already understands.
+ */
+export function FieldSet({
+  legend,
+  hint,
+  children,
+}: {
+  legend: string
+  hint?: string
+  children: ReactNode
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="text-sm font-medium">{legend}</legend>
+      {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
+      <div className="mt-2">{children}</div>
+    </fieldset>
+  )
+}
+
 /** Groups related fields under a heading, so the form is scannable. */
 export function FormSection({
   title,

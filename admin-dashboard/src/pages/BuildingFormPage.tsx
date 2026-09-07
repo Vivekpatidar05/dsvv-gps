@@ -7,15 +7,26 @@ import {
   updateBuilding,
 } from '@/lib/buildings'
 import { BUILDING_CATEGORY_META } from '@/lib/categories'
+import {
+  ENTRY_RULES,
+  FACILITIES,
+  WEEKDAYS,
+  parseFloorGuide,
+  type EntryRule,
+  type FloorGuideEntry,
+} from '@/lib/building-details'
 import { isValidSlug, slugify } from '@/lib/slug'
 import { deleteByUrl, MEDIA_FOLDERS, uploadPanorama } from '@/lib/storage'
 import { useToast } from '@/lib/toast-context'
 import { BUILDING_CATEGORIES } from '@/types/database'
 import type { BuildingCategory, BuildingInsert } from '@/types/database'
-import { Field, FormSection, INPUT_CLASSES } from '@/components/form/Field'
+import { Field, FieldSet, FormSection, INPUT_CLASSES } from '@/components/form/Field'
 import { CategoryPicker } from '@/components/form/CategoryPicker'
 import { DescriptionTabs, type DescriptionLang } from '@/components/form/DescriptionTabs'
 import { PhotoUploader } from '@/components/form/PhotoUploader'
+import { CheckGroup } from '@/components/form/CheckGroup'
+import { TagInput } from '@/components/form/TagInput'
+import { FloorGuideEditor } from '@/components/form/FloorGuideEditor'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 
 /**
@@ -42,6 +53,18 @@ interface FormState {
   opens_at: string
   closes_at: string
   contact: string
+  email: string
+  website_url: string
+  in_charge: string
+  departments: string[]
+  facilities: string[]
+  landmark: string
+  nearest_gate: string
+  entry_rule: EntryRule | ''
+  closed_on: string[]
+  floor_guide: FloorGuideEntry[]
+  established_year: string
+  alt_names: string[]
   photos: string[]
   cover_photo: string | null
   video_url: string
@@ -65,6 +88,18 @@ const EMPTY_FORM: FormState = {
   opens_at: '',
   closes_at: '',
   contact: '',
+  email: '',
+  website_url: '',
+  in_charge: '',
+  departments: [],
+  facilities: [],
+  landmark: '',
+  nearest_gate: '',
+  entry_rule: '',
+  closed_on: [],
+  floor_guide: [],
+  established_year: '',
+  alt_names: [],
   photos: [],
   cover_photo: null,
   video_url: '',
@@ -138,6 +173,18 @@ export default function BuildingFormPage() {
           opens_at: toTimeInput(building.opens_at),
           closes_at: toTimeInput(building.closes_at),
           contact: building.contact ?? '',
+          email: building.email ?? '',
+          website_url: building.website_url ?? '',
+          in_charge: building.in_charge ?? '',
+          departments: building.departments ?? [],
+          facilities: building.facilities ?? [],
+          landmark: building.landmark ?? '',
+          nearest_gate: building.nearest_gate ?? '',
+          entry_rule: (building.entry_rule as EntryRule | null) ?? '',
+          closed_on: building.closed_on ?? [],
+          floor_guide: parseFloorGuide(building.floor_guide),
+          established_year: building.established_year?.toString() ?? '',
+          alt_names: building.alt_names ?? [],
           photos: building.photos,
           cover_photo: building.cover_photo,
           video_url: building.video_url ?? '',
@@ -199,6 +246,21 @@ export default function BuildingFormPage() {
     if (form.opens_at && form.closes_at && form.opens_at >= form.closes_at) {
       next.closes_at = 'Closing time must be after opening time.'
     }
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      next.email = 'That does not look like an email address.'
+    }
+    if (form.website_url.trim() && !/^https?:\/\//i.test(form.website_url.trim())) {
+      next.website_url = 'Start the address with http:// or https://.'
+    }
+    if (form.established_year !== '') {
+      // Matches the check constraint on the column, so a bad year is caught
+      // here with a sentence rather than in Postgres with a stack trace.
+      const year = Number(form.established_year)
+      const limit = new Date().getFullYear() + 1
+      if (!Number.isInteger(year) || year < 1800 || year > limit) {
+        next.established_year = `Use a four-digit year between 1800 and ${limit}.`
+      }
+    }
 
     setErrors(next)
     return Object.keys(next).length === 0
@@ -244,6 +306,23 @@ export default function BuildingFormPage() {
       opens_at: orNull(form.opens_at),
       closes_at: orNull(form.closes_at),
       contact: orNull(form.contact),
+      email: orNull(form.email),
+      website_url: orNull(form.website_url),
+      in_charge: orNull(form.in_charge),
+      departments: form.departments,
+      facilities: form.facilities,
+      landmark: orNull(form.landmark),
+      nearest_gate: orNull(form.nearest_gate),
+      entry_rule: form.entry_rule === '' ? null : form.entry_rule,
+      closed_on: form.closed_on,
+      // Half-typed rows are dropped rather than saved blank: an empty line in
+      // the floor guide reads as missing information in the app.
+      floor_guide: form.floor_guide
+        .map((row) => ({ floor: row.floor.trim(), use: row.use.trim() }))
+        .filter((row) => row.floor !== '' || row.use !== ''),
+      established_year:
+        form.established_year === '' ? null : Number(form.established_year),
+      alt_names: form.alt_names,
       photos: form.photos,
       cover_photo: form.cover_photo,
       video_url: orNull(form.video_url),
@@ -551,7 +630,39 @@ export default function BuildingFormPage() {
                 />
               )}
             </Field>
+
+            <Field
+              label="Established"
+              hint="The year it was built or opened."
+              error={errors.established_year}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  type="number"
+                  value={form.established_year}
+                  onChange={(event) => update('established_year', event.target.value)}
+                  placeholder="1990"
+                  className={INPUT_CLASSES}
+                />
+              )}
+            </Field>
           </div>
+
+          <Field
+            label="Other names"
+            hint="Names people also use for this building. The search in the app matches these too, so “Arvind Hostel” finds “Arvind Bhawan Hostel”."
+          >
+            {(props) => (
+              <TagInput
+                id={props.id}
+                describedBy={props['aria-describedby']}
+                values={form.alt_names}
+                onChange={(next) => update('alt_names', next)}
+                placeholder="Arvind Hostel"
+              />
+            )}
+          </Field>
 
           <Field
             label="360° panorama"
@@ -585,6 +696,169 @@ export default function BuildingFormPage() {
               </div>
             )}
           </Field>
+        </FormSection>
+
+        <FormSection
+          title="Departments and people"
+          description="Who is based here, and how a visitor reaches them."
+        >
+          <Field
+            label="Departments housed here"
+            hint="Type one and press Enter. Repeat for each."
+          >
+            {(props) => (
+              <TagInput
+                id={props.id}
+                describedBy={props['aria-describedby']}
+                values={form.departments}
+                onChange={(next) => update('departments', next)}
+                placeholder="Computer Science"
+              />
+            )}
+          </Field>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="In charge" hint="Head, warden or office in-charge.">
+              {(props) => (
+                <input
+                  {...props}
+                  type="text"
+                  value={form.in_charge}
+                  onChange={(event) => update('in_charge', event.target.value)}
+                  className={INPUT_CLASSES}
+                />
+              )}
+            </Field>
+
+            <Field label="Email" error={errors.email}>
+              {(props) => (
+                <input
+                  {...props}
+                  type="email"
+                  value={form.email}
+                  onChange={(event) => update('email', event.target.value)}
+                  placeholder="office@dsvv.ac.in"
+                  className={INPUT_CLASSES}
+                />
+              )}
+            </Field>
+          </div>
+
+          <Field
+            label="Website"
+            hint="The department or building page, if it has one."
+            error={errors.website_url}
+          >
+            {(props) => (
+              <input
+                {...props}
+                type="url"
+                value={form.website_url}
+                onChange={(event) => update('website_url', event.target.value)}
+                placeholder="https://dsvv.ac.in/…"
+                className={INPUT_CLASSES}
+              />
+            )}
+          </Field>
+        </FormSection>
+
+        <FormSection
+          title="Facilities"
+          description="Shown in the app as a row of icons, so a visitor standing outside can see what is inside."
+        >
+          <FieldSet legend="Available in this building">
+            <CheckGroup
+              options={FACILITIES}
+              selected={form.facilities}
+              onChange={(next) => update('facilities', next)}
+            />
+          </FieldSet>
+        </FormSection>
+
+        <FormSection
+          title="Finding it and getting in"
+          description="What the map cannot tell someone standing at the wrong door."
+        >
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Landmark" hint="What it is next to, in plain words.">
+              {(props) => (
+                <input
+                  {...props}
+                  type="text"
+                  value={form.landmark}
+                  onChange={(event) => update('landmark', event.target.value)}
+                  placeholder="Behind the Gayatri temple"
+                  className={INPUT_CLASSES}
+                />
+              )}
+            </Field>
+
+            <Field label="Nearest gate">
+              {(props) => (
+                <input
+                  {...props}
+                  type="text"
+                  value={form.nearest_gate}
+                  onChange={(event) => update('nearest_gate', event.target.value)}
+                  placeholder="Main Gate"
+                  className={INPUT_CLASSES}
+                />
+              )}
+            </Field>
+          </div>
+
+          <FieldSet legend="Entry" hint="What a visitor should expect at the door.">
+            <div className="space-y-2.5">
+              {ENTRY_RULES.map((rule) => (
+                <label key={rule.key} className="flex cursor-pointer items-start gap-2.5">
+                  <input
+                    type="radio"
+                    name="entry_rule"
+                    checked={form.entry_rule === rule.key}
+                    onChange={() => update('entry_rule', rule.key)}
+                    className="mt-0.5 size-4 accent-indigo"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{rule.label}</span>
+                    <span className="block text-xs text-muted">{rule.hint}</span>
+                  </span>
+                </label>
+              ))}
+
+              {form.entry_rule !== '' && (
+                <button
+                  type="button"
+                  onClick={() => update('entry_rule', '')}
+                  className="text-xs font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+                >
+                  Clear this — nothing will be shown
+                </button>
+              )}
+            </div>
+          </FieldSet>
+
+          <FieldSet
+            legend="Closed on"
+            hint="Days it is shut regardless of the opening hours above."
+          >
+            <CheckGroup
+              options={WEEKDAYS}
+              selected={form.closed_on}
+              onChange={(next) => update('closed_on', next)}
+            />
+          </FieldSet>
+        </FormSection>
+
+        <FormSection
+          title="Floor guide"
+          description="What is on each floor. It is listed in this order in the app, so put the ground floor first."
+        >
+          <FieldSet legend="Floors">
+            <FloorGuideEditor
+              rows={form.floor_guide}
+              onChange={(next) => update('floor_guide', next)}
+            />
+          </FieldSet>
         </FormSection>
 
         <FormSection title="Visibility">

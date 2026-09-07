@@ -330,6 +330,44 @@ const en = {
   mapBlankBody: 'Removing the downloaded map usually fixes this. Tap to remove it.',
   removeDownloadedMap: 'Remove downloaded map',
   downloadedMapRemoved: 'Downloaded map removed — reopen the Map tab.',
+
+  // Building details
+  facilities: 'Facilities',
+  departments: 'Departments',
+  inCharge: 'In charge',
+  email: 'Email',
+  website: 'Website',
+  landmark: 'Landmark',
+  nearestGate: 'Nearest gate',
+  entry: 'Entry',
+  entryOpen: 'Open to visitors',
+  entryPermission: 'Permission needed',
+  entryResidents: 'Residents only',
+  closedOn: 'Closed on',
+  floorGuide: 'Floor guide',
+  established: 'Established',
+  alsoKnownAs: 'Also known as',
+
+  // Facilities. The keys these belong to live in lib/building-details.
+  facilityDrinkingWater: 'Drinking water',
+  facilityToilets: 'Toilets',
+  facilityLift: 'Lift',
+  facilityRamp: 'Wheelchair ramp',
+  facilityParking: 'Parking',
+  facilityWifi: 'Wi-Fi',
+  facilityCanteen: 'Canteen',
+  facilityAtm: 'ATM',
+  facilityMedical: 'Medical room',
+  facilityLibrary: 'Library',
+
+  // Weekdays, for the days a building is shut
+  dayMon: 'Monday',
+  dayTue: 'Tuesday',
+  dayWed: 'Wednesday',
+  dayThu: 'Thursday',
+  dayFri: 'Friday',
+  daySat: 'Saturday',
+  daySun: 'Sunday',
 } as const
 
 export type StrKey = keyof typeof en
@@ -633,6 +671,44 @@ const hi: Record<StrKey, string> = {
   mapBlankBody: 'डाउनलोड किया गया नक्शा हटाने से यह प्रायः ठीक हो जाता है। हटाने के लिए टैप करें।',
   removeDownloadedMap: 'डाउनलोड किया नक्शा हटाएँ',
   downloadedMapRemoved: 'डाउनलोड किया नक्शा हटा दिया गया — नक्शा टैब फिर खोलें।',
+
+  // Building details
+  facilities: 'सुविधाएँ',
+  departments: 'विभाग',
+  inCharge: 'प्रभारी',
+  email: 'ईमेल',
+  website: 'वेबसाइट',
+  landmark: 'पहचान चिह्न',
+  nearestGate: 'निकटतम द्वार',
+  entry: 'प्रवेश',
+  entryOpen: 'आगंतुकों के लिए खुला',
+  entryPermission: 'अनुमति आवश्यक',
+  entryResidents: 'केवल निवासियों के लिए',
+  closedOn: 'बंद रहता है',
+  floorGuide: 'तल निर्देशिका',
+  established: 'स्थापना',
+  alsoKnownAs: 'अन्य नाम',
+
+  // Facilities
+  facilityDrinkingWater: 'पीने का पानी',
+  facilityToilets: 'शौचालय',
+  facilityLift: 'लिफ़्ट',
+  facilityRamp: 'व्हीलचेयर रैंप',
+  facilityParking: 'पार्किंग',
+  facilityWifi: 'वाई-फ़ाई',
+  facilityCanteen: 'कैंटीन',
+  facilityAtm: 'एटीएम',
+  facilityMedical: 'चिकित्सा कक्ष',
+  facilityLibrary: 'पुस्तकालय',
+
+  // Weekdays
+  dayMon: 'सोमवार',
+  dayTue: 'मंगलवार',
+  dayWed: 'बुधवार',
+  dayThu: 'गुरुवार',
+  dayFri: 'शुक्रवार',
+  daySat: 'शनिवार',
+  daySun: 'रविवार',
 }
 
 const TABLES: Record<Language, Record<StrKey, string>> = { en, hi }

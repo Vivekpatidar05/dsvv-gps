@@ -75,6 +75,32 @@ export type BuildingRow = {
   opens_at: TimeOfDay | null
   closes_at: TimeOfDay | null
   contact: string | null
+  email: string | null
+  website_url: string | null
+  /** Head, warden or in-charge. */
+  in_charge: string | null
+  /** Departments housed here, as free text. */
+  departments: string[]
+  /** Amenity keys — see FACILITIES in lib/building-details. */
+  facilities: string[]
+  /** How a visitor finds it when the map is not enough. */
+  landmark: string | null
+  nearest_gate: string | null
+  /** open | permission | residents */
+  entry_rule: string | null
+  /** Weekday keys: sun mon tue wed thu fri sat */
+  closed_on: string[]
+  /**
+   * [{ floor, use }] as jsonb.
+   *
+   * Deliberately `unknown`: it is hand-edited through a form whose shape has
+   * changed once already, so every reader must go through parseFloorGuide and
+   * decide what to do with a malformed row rather than trusting the cast.
+   */
+  floor_guide: unknown
+  established_year: number | null
+  /** Also matched by search, so 'Arvind Hostel' finds 'Arvind Bhawan Hostel'. */
+  alt_names: string[]
   /** Supabase Storage public URLs. */
   photos: string[]
   cover_photo: string | null

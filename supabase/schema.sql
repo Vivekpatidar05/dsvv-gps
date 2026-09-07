@@ -41,6 +41,22 @@ create table if not exists buildings (
   opens_at time,
   closes_at time,
   contact text,
+  email text,
+  website_url text,
+  in_charge text,                         -- head, warden or in-charge
+  departments text[] default '{}',        -- departments housed here
+  facilities text[] default '{}',         -- amenity keys; see FACILITIES in the apps
+  landmark text,                          -- 'behind the Gayatri temple'
+  nearest_gate text,
+  entry_rule text                         -- open | permission | residents
+    check (entry_rule is null or entry_rule in ('open', 'permission', 'residents')),
+  closed_on text[] default '{}',          -- weekday keys: sun mon tue wed thu fri sat
+  floor_guide jsonb default '[]'::jsonb   -- [{ floor, use }, ...]
+    check (jsonb_typeof(floor_guide) = 'array'),
+  established_year int
+    check (established_year is null
+           or established_year between 1800 and extract(year from now())::int + 1),
+  alt_names text[] default '{}',          -- also matched by search
   photos text[] default '{}',             -- Supabase Storage public URLs
   cover_photo text,
   video_url text,

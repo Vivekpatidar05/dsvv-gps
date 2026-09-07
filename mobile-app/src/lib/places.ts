@@ -22,6 +22,11 @@ export interface Place {
   latitude: number
   longitude: number
   coverPhoto: string | null
+  /**
+   * Other names people use for the place, matched by search alongside the name
+   * so "Arvind Hostel" finds "Arvind Bhawan Hostel". Never displayed.
+   */
+  altNames: string[]
   /** Marker colour, resolved from the design system. */
   color: string
 }
@@ -33,11 +38,49 @@ export interface Place {
  * policy already restricts it to published rows, so an unfinished building
  * cannot leak onto a visitor's map even by mistake.
  */
+/** The columns the map needs from `buildings`, before alt_names existed. */
+const BUILDING_COLUMNS =
+  'id, slug, name, category, short_desc, latitude, longitude, cover_photo'
+
+/** What the map uses. `alt_names` is absent on a database yet to be migrated. */
+type BuildingPlaceRow = {
+  id: string
+  slug: string
+  name: string
+  category: string
+  short_desc: string | null
+  latitude: number
+  longitude: number
+  cover_photo: string | null
+  alt_names?: string[] | null
+}
+
+/**
+ * Fetch the buildings, asking for `alt_names` but not depending on it.
+ *
+ * Postgres rejects the whole query when a selected column does not exist, so a
+ * phone that has picked up this code before the migration has been run would
+ * show an empty map rather than a map without aliases. The app ships over the
+ * air and the migration is applied by hand; they cannot be made simultaneous,
+ * so the richer select is tried first and quietly narrowed if it is refused.
+ */
+async function fetchBuildingRows(): Promise<{
+  data: BuildingPlaceRow[] | null
+  error: { message: string } | null
+}> {
+  const rich = await supabase.from('buildings').select(`${BUILDING_COLUMNS}, alt_names`)
+  if (!rich.error) return { data: rich.data as BuildingPlaceRow[], error: null }
+
+  const plain = await supabase.from('buildings').select(BUILDING_COLUMNS)
+  return {
+    data: plain.data as BuildingPlaceRow[] | null,
+    error: plain.error ? { message: plain.error.message } : null,
+  }
+}
+
 export async function fetchPlaces(): Promise<Place[]> {
   const [buildings, spots, photos] = await Promise.all([
-    supabase
-      .from('buildings')
-      .select('id, slug, name, category, short_desc, latitude, longitude, cover_photo'),
+    fetchBuildingRows(),
     supabase
       .from('tourist_spots')
       .select('id, slug, name, category, short_desc, latitude, longitude, cover_photo'),
@@ -59,6 +102,7 @@ export async function fetchPlaces(): Promise<Place[]> {
         latitude: row.latitude,
         longitude: row.longitude,
         coverPhoto: row.cover_photo,
+        altNames: row.alt_names ?? [],
         color: markerColorFor(row.category),
       }),
     ),
@@ -73,6 +117,7 @@ export async function fetchPlaces(): Promise<Place[]> {
         latitude: row.latitude,
         longitude: row.longitude,
         coverPhoto: row.cover_photo,
+        altNames: [],
         color: touristSpotColor,
       }),
     ),
@@ -87,6 +132,7 @@ export async function fetchPlaces(): Promise<Place[]> {
         latitude: row.latitude,
         longitude: row.longitude,
         coverPhoto: null,
+        altNames: [],
         color: photoSpotColor,
       }),
     ),

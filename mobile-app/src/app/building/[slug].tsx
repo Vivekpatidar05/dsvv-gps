@@ -5,10 +5,20 @@ import * as Location from 'expo-location'
 import {
   Accessibility,
   Building2,
+  CalendarClock,
+  CalendarOff,
   Clock,
+  DoorOpen,
   Footprints,
+  Globe,
+  GraduationCap,
+  Landmark,
   Layers,
+  Mail,
+  Milestone,
   Phone,
+  Tag,
+  User,
   Users,
 } from 'lucide-react-native'
 import { fetchBuildingBySlug, logBuildingView } from '@/lib/details'
@@ -33,6 +43,13 @@ import {
   Fact,
   SectionTitle,
 } from '@/components/DetailScaffold'
+import { FacilityGrid, FloorGuide } from '@/components/detail/BuildingExtras'
+import {
+  closedDaysOf,
+  entryRuleOf,
+  facilitiesOf,
+  parseFloorGuide,
+} from '@/lib/building-details'
 import { FadeInUp, Pulse } from '@/components/ui/Motion'
 
 /** '09:30:00' -> '9:30 am' */
@@ -101,7 +118,30 @@ export default function BuildingDetailScreen() {
     return set
   }, [building])
 
-  if (query.loading || query.error || building === null) {
+  /**
+   * The rich fields, resolved once.
+   *
+   * Each section below is hidden entirely when it has nothing to say — a
+   * heading over an empty space reads as a page that failed to load, and most
+   * buildings will have only some of these filled in for a long while yet.
+   */
+  const extras = useMemo(() => {
+    if (!building) return null
+
+    const closedDays = closedDaysOf(building.closed_on)
+    const entryRule = entryRuleOf(building.entry_rule)
+
+    return {
+      facilities: facilitiesOf(building.facilities),
+      floors: parseFloorGuide(building.floor_guide),
+      closedDays,
+      entryRule,
+      departments: (building.departments ?? []).join(', ') || null,
+      altNames: (building.alt_names ?? []).join(', ') || null,
+    }
+  }, [building])
+
+  if (query.loading || query.error || building === null || extras === null) {
     return (
       <>
         <Stack.Screen options={{ headerShown: true, title: tr('buildingTitle') }} />
@@ -264,22 +304,93 @@ export default function BuildingDetailScreen() {
               <SectionTitle>{tr('details')}</SectionTitle>
               <View style={styles.facts}>
                 <Fact icon={Clock} label={tr('hours')} value={hours} />
+                <Fact
+                  icon={CalendarOff}
+                  label={tr('closedOn')}
+                  value={
+                    extras.closedDays.length > 0
+                      ? extras.closedDays.map((day) => tr(day.labelKey)).join(', ')
+                      : null
+                  }
+                />
+                <Fact
+                  icon={DoorOpen}
+                  label={tr('entry')}
+                  value={extras.entryRule ? tr(extras.entryRule.labelKey) : null}
+                />
                 <Fact icon={Layers} label={tr('floors')} value={building.floor_count?.toString()} />
+                <Fact
+                  icon={CalendarClock}
+                  label={tr('established')}
+                  value={building.established_year?.toString()}
+                />
                 <Fact icon={Users} label={tr('capacity')} value={building.capacity} />
-                <Fact icon={Phone} label={tr('contact')} value={building.contact} />
+                <Fact icon={Landmark} label={tr('landmark')} value={building.landmark} />
+                <Fact icon={Milestone} label={tr('nearestGate')} value={building.nearest_gate} />
                 <Fact icon={Building2} label={tr('categoryLabel')} value={categoryName} />
+                <Fact icon={Tag} label={tr('alsoKnownAs')} value={extras.altNames} />
               </View>
             </FadeInUp>
 
-            {building.photos.length > 0 && (
+            {extras.facilities.length > 0 && (
               <FadeInUp index={2}>
+                <SectionTitle>{tr('facilities')}</SectionTitle>
+                <FacilityGrid facilities={building.facilities} />
+              </FadeInUp>
+            )}
+
+            {extras.floors.length > 0 && (
+              <FadeInUp index={3}>
+                <SectionTitle>{tr('floorGuide')}</SectionTitle>
+                <FloorGuide floors={extras.floors} />
+              </FadeInUp>
+            )}
+
+            {(extras.departments ||
+              building.in_charge ||
+              building.contact ||
+              building.email ||
+              building.website_url) && (
+              <FadeInUp index={4}>
+                <SectionTitle>{tr('contact')}</SectionTitle>
+                <View style={styles.facts}>
+                  <Fact
+                    icon={GraduationCap}
+                    label={tr('departments')}
+                    value={extras.departments}
+                  />
+                  <Fact icon={User} label={tr('inCharge')} value={building.in_charge} />
+                  <Fact
+                    icon={Phone}
+                    label={tr('contact')}
+                    value={building.contact}
+                    href={building.contact ? `tel:${building.contact.replace(/\s+/g, '')}` : null}
+                  />
+                  <Fact
+                    icon={Mail}
+                    label={tr('email')}
+                    value={building.email}
+                    href={building.email ? `mailto:${building.email}` : null}
+                  />
+                  <Fact
+                    icon={Globe}
+                    label={tr('website')}
+                    value={building.website_url}
+                    href={building.website_url}
+                  />
+                </View>
+              </FadeInUp>
+            )}
+
+            {building.photos.length > 0 && (
+              <FadeInUp index={5}>
                 <SectionTitle>{tr('gallery')}</SectionTitle>
                 <PhotoGallery photos={building.photos} />
               </FadeInUp>
             )}
 
             {building.panorama_url && (
-              <FadeInUp index={3}>
+              <FadeInUp index={6}>
                 <SectionTitle>{tr('lookAround')}</SectionTitle>
                 <PanoramaViewer url={building.panorama_url} />
               </FadeInUp>

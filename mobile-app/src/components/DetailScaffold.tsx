@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { LucideIcon } from 'lucide-react-native'
 import { TriangleAlert } from 'lucide-react-native'
 import { fonts, radius, spacing } from '@/lib/theme'
@@ -49,23 +49,43 @@ export function Fact({
   icon: Icon,
   label,
   value,
+  href,
 }: {
   icon: LucideIcon
   label: string
   value: string | null | undefined
+  /** Makes the row tappable — a mailto:, tel: or https: address. */
+  href?: string | null
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   if (!value) return null
 
-  return (
-    <View style={styles.fact}>
+  const body = (
+    <>
       <View style={styles.factIcon}>
         <Icon size={15} color={t.colors.brand} />
       </View>
       <Text style={styles.factLabel}>{label}</Text>
-      <Text style={styles.factValue}>{value}</Text>
-    </View>
+      <Text style={[styles.factValue, href ? styles.factLink : null]} numberOfLines={2}>
+        {value}
+      </Text>
+    </>
+  )
+
+  if (!href) return <View style={styles.fact}>{body}</View>
+
+  return (
+    <Pressable
+      style={styles.fact}
+      accessibilityRole="link"
+      // Caught, not left floating: openURL rejects when nothing on the phone
+      // handles the scheme, and an unhandled rejection here is a tap that
+      // simply appears to do nothing.
+      onPress={() => void Linking.openURL(href).catch(() => undefined)}
+    >
+      {body}
+    </Pressable>
   )
 }
 
@@ -175,6 +195,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     justifyContent: 'center',
   },
   factLabel: { fontFamily: fonts.body, fontSize: 14, color: t.colors.textMuted },
+  factLink: { color: t.colors.brand, textDecorationLine: 'underline' },
   factValue: {
     flex: 1,
     fontFamily: fonts.bodyMedium,
