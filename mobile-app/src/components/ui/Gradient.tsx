@@ -4,6 +4,34 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import type { Gradient } from '@/lib/theme'
 
 /**
+ * Split a colour into the two things SVG wants for a gradient stop.
+ *
+ * SVG keeps a stop's colour and its opacity in separate attributes, so
+ * `stopColor="rgba(23,20,50,0)"` is read for its three channels and the alpha
+ * is dropped without complaint. Both ends of a fade then paint at full opacity
+ * and the gradient renders as a solid bar — which is what the detail header's
+ * scrim was doing: an opaque slab over the bottom 130 points of every hero
+ * photograph, indistinguishable from the photo failing to fill its frame.
+ */
+function splitStop(colour: string): { color: string; opacity: number } {
+  const value = colour.trim()
+
+  const rgba = /^rgba\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)[\s,/]+([\d.]+)\s*\)$/i.exec(value)
+  if (rgba) {
+    return {
+      color: `rgb(${rgba[1]},${rgba[2]},${rgba[3]})`,
+      opacity: Math.min(1, Math.max(0, Number(rgba[4]))),
+    }
+  }
+
+  // #rrggbbaa, the other way a translucent colour reaches here.
+  const hex = /^#([0-9a-f]{6})([0-9a-f]{2})$/i.exec(value)
+  if (hex) return { color: `#${hex[1]}`, opacity: parseInt(hex[2], 16) / 255 }
+
+  return { color: value, opacity: 1 }
+}
+
+/**
  * A gradient background, drawn with SVG.
  *
  * expo-linear-gradient would be the obvious choice, but it is native code and
@@ -29,6 +57,9 @@ export function GradientView({
 }) {
   const id = `grad-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
 
+  const from = splitStop(colors[0])
+  const to = splitStop(colors[1])
+
   const vector =
     direction === 'vertical'
       ? { x1: '0', y1: '0', x2: '0', y2: '1' }
@@ -41,8 +72,8 @@ export function GradientView({
       <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>
           <LinearGradient id={id} {...vector}>
-            <Stop offset="0" stopColor={colors[0]} />
-            <Stop offset="1" stopColor={colors[1]} />
+            <Stop offset="0" stopColor={from.color} stopOpacity={from.opacity} />
+            <Stop offset="1" stopColor={to.color} stopOpacity={to.opacity} />
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
