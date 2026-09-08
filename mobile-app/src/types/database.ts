@@ -76,7 +76,6 @@ export type BuildingRow = {
   /** Full text, spoken by the audio guide. */
   description: string | null
   description_hi: string | null
-  description_sa: string | null
   latitude: number
   longitude: number
   floor_count: number | null
@@ -140,7 +139,6 @@ export type TouristSpotRow = {
   short_desc_hi: string | null
   description: string | null
   description_hi: string | null
-  description_sa: string | null
   spiritual_significance: string | null
   spiritual_significance_hi: string | null
   historical_period: string | null

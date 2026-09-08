@@ -67,7 +67,6 @@ export default function TouristSpotDetailScreen() {
   const guide = useAudioGuide({
     description: spot?.description ?? null,
     descriptionHi: spot?.description_hi ?? null,
-    descriptionSa: spot?.description_sa ?? null,
     ready: spot !== null,
   })
 

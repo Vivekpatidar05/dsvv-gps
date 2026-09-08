@@ -42,7 +42,6 @@ create table if not exists buildings (
   short_desc_hi text,
   description text,                       -- full text, spoken by the audio guide
   description_hi text,                    -- Hindi narration script
-  description_sa text,                    -- Sanskrit narration script
   latitude double precision not null,
   longitude double precision not null,
   floor_count int,
@@ -92,7 +91,6 @@ create table if not exists tourist_spots (
   short_desc_hi text,
   description text,
   description_hi text,
-  description_sa text,
   spiritual_significance text,
   spiritual_significance_hi text,
   historical_period text,

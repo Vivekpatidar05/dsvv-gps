@@ -11,7 +11,6 @@ const AUTOPLAY_KEY = 'dsvv-gps.narration-autoplay'
 interface UseAudioGuideOptions {
   description: string | null
   descriptionHi: string | null
-  descriptionSa: string | null
   /** Waits for the record to load before autoplay can fire. */
   ready: boolean
 }
@@ -45,12 +44,11 @@ export interface AudioGuide {
 export function useAudioGuide({
   description,
   descriptionHi,
-  descriptionSa,
   ready,
 }: UseAudioGuideOptions): AudioGuide {
   const tracks = useMemo(
-    () => buildTracks(description, descriptionHi, descriptionSa),
-    [description, descriptionHi, descriptionSa],
+    () => buildTracks(description, descriptionHi),
+    [description, descriptionHi],
   )
 
   const [langPreference, setLangPreference] = useState<NarrationLang | null>(null)
@@ -81,7 +79,7 @@ export function useAudioGuide({
     Promise.all([AsyncStorage.getItem(LANG_KEY), AsyncStorage.getItem(AUTOPLAY_KEY)])
       .then(([storedLang, storedAutoPlay]) => {
         if (cancelled) return
-        if (storedLang === 'en' || storedLang === 'hi' || storedLang === 'sa') {
+        if (storedLang === 'en' || storedLang === 'hi') {
           setLangPreference(storedLang)
         }
         if (storedAutoPlay !== null) setAutoPlayState(storedAutoPlay === 'true')
@@ -141,7 +139,7 @@ export function useAudioGuide({
   )
 
   // Warn when the phone has no voice for this language. Android ships Hindi
-  // widely and Sanskrit almost never.
+  // widely, but not on every device.
   useEffect(() => {
     if (!active) return
     let cancelled = false

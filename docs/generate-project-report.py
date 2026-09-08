@@ -243,8 +243,8 @@ para(
 para(
     "DSVV GPS addresses this with a mobile application for visitors and a web dashboard "
     "for university staff, backed by the university\u2019s own map of its internal footpaths. "
-    "A visitor can find any building, hear its description read aloud in English, Hindi "
-    "or Sanskrit, scan a QR code on a signboard to open that place directly, and be "
+    "A visitor can find any building, hear its description read aloud in English or "
+    "Hindi, scan a QR code on a signboard to open that place directly, and be "
     "guided to it along the paths people actually walk. Staff can add or change any of "
     "this from a browser, without a developer and without releasing a new version of "
     "the application.",
@@ -266,7 +266,7 @@ h2("Objectives")
 for item in [
     "Provide a searchable map of every building and heritage site on campus.",
     "Guide a visitor on foot along the university\u2019s own footpaths, not public roads.",
-    "Narrate each location in English, Hindi and Sanskrit using on-device speech.",
+    "Narrate each location in English and Hindi using on-device speech.",
     "Allow any place to be opened instantly by scanning a QR code on its signboard.",
     "Let university staff manage all content themselves through a web dashboard.",
     "Work without an internet connection once the campus data has been downloaded.",
@@ -362,7 +362,7 @@ for item in [
     "Photography spot management for locations worth photographing.",
     "Drag-and-drop photograph upload. Images are compressed in the browser to roughly "
     "200 KB from originals of 4\u20138 MB, with a smaller thumbnail generated automatically.",
-    "Narration editor with separate English, Hindi and Sanskrit scripts and an audio "
+    "Narration editor with separate English and Hindi scripts and an audio "
     "preview, so the author hears the guide before publishing it.",
     "QR Centre generating a code for every location, printable six to an A4 sheet, plus "
     "a separate gate check-in code.",
@@ -466,7 +466,7 @@ make_table(
          "accessibility a routing decision rather than a note in a description."),
         ("Multilingual narration",
          "Descriptions are split for speech on sentence boundaries including the "
-         "Devanagari danda, so Hindi and Sanskrit narration is not cut mid-phrase."),
+         "Devanagari danda, so Hindi narration is not cut mid-phrase."),
         ("Map-matched navigation",
          "The moving marker is projected onto the route and animated between satellite "
          "fixes, so it follows the path smoothly instead of jumping."),

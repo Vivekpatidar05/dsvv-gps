@@ -115,7 +115,7 @@ para(
     "The project is an Android mobile application that helps visitors, guests and new "
     "students find their way around the university\u2019s 93-acre campus. It provides a live "
     "campus map with every building marked, walking navigation along the university\u2019s own "
-    "internal footpaths, an audio guide in English, Hindi and Sanskrit, and QR code "
+    "internal footpaths, an audio guide in English and Hindi, and QR code "
     "signboards that open information about a building when scanned. A separate web "
     "dashboard allows university staff to update this information themselves, without "
     "any technical assistance.",
@@ -146,7 +146,7 @@ REASONS = [
      "the selected destination."),
     ("Multilingual audio guide",
      "Uses the phone\u2019s built-in text-to-speech engine to read descriptions aloud in "
-     "English, Hindi and Sanskrit."),
+     "English and Hindi."),
     ("Offline operation",
      "The application is designed to work without internet. This must be tested in the "
      "parts of the campus where the mobile signal is weak."),

@@ -1,4 +1,4 @@
-export type NarrationLang = 'en' | 'hi' | 'sa'
+export type NarrationLang = 'en' | 'hi'
 
 export interface NarrationTrack {
   lang: NarrationLang
@@ -12,22 +12,20 @@ export interface NarrationTrack {
 const DEFINITIONS: { lang: NarrationLang; label: string; bcp47: string }[] = [
   { lang: 'en', label: 'English', bcp47: 'en-IN' },
   { lang: 'hi', label: 'हिन्दी', bcp47: 'hi-IN' },
-  { lang: 'sa', label: 'संस्कृतम्', bcp47: 'sa-IN' },
 ]
 
 /**
  * Builds the list of tracks that actually have a script.
  *
  * Languages with no text are omitted rather than shown disabled: an admin who
- * has not written the Sanskrit yet should not produce a tab that does nothing
+ * has not written the Hindi yet should not produce a tab that does nothing
  * when a visitor taps it.
  */
 export function buildTracks(
   en: string | null,
   hi: string | null,
-  sa: string | null,
 ): NarrationTrack[] {
-  const byLang: Record<NarrationLang, string | null> = { en, hi, sa }
+  const byLang: Record<NarrationLang, string | null> = { en, hi }
 
   return DEFINITIONS.filter((definition) => (byLang[definition.lang] ?? '').trim() !== '').map(
     (definition) => ({
@@ -42,7 +40,7 @@ export function buildTracks(
  *
  * Android's text-to-speech rejects anything past a few thousand characters, and
  * a heritage description can run long. Splitting on sentence ends — including
- * the Devanagari danda `।`, which Hindi and Sanskrit use where English uses a
+ * the Devanagari danda `।`, which Hindi uses where English uses a
  * full stop — keeps each piece speakable and the joins inaudible. Splitting
  * mid-sentence would put an unnatural pause in the middle of a phrase.
  */

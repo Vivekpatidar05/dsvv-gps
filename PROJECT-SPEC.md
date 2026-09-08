@@ -97,7 +97,6 @@ create table buildings (
   short_desc text,                        -- one line shown on the map card
   description text,                       -- full text, spoken by the audio guide
   description_hi text,                    -- Hindi narration script
-  description_sa text,                    -- Sanskrit narration script
   latitude double precision not null,
   longitude double precision not null,
   floor_count int,
@@ -124,7 +123,6 @@ create table tourist_spots (
   short_desc text,
   description text,
   description_hi text,
-  description_sa text,
   spiritual_significance text,
   historical_period text,
   best_visit_time text,
@@ -221,7 +219,7 @@ Searchable, filterable table: name, category tag, active status, last updated, E
 Full form covering every column. Critically:
 - Coordinates are set by **clicking a Mapbox map to drop a pin** — never by typing numbers
 - Photos upload by **drag and drop** to Supabase Storage, compressed to WebP in the browser first; show thumbnails; allow reorder and setting a cover photo
-- Three description fields (English, Hindi, Sanskrit) in tabs, with a "Preview audio" button using the browser's `speechSynthesis` so the admin can hear how the narration sounds before saving
+- Two description fields (English, Hindi) in tabs, with a "Preview audio" button using the browser's `speechSynthesis` so the admin can hear how the narration sounds before saving
 - Category picker shows the actual marker colour next to each option
 
 **`/tourist-spots`** — same pattern, plus the tourist-specific fields

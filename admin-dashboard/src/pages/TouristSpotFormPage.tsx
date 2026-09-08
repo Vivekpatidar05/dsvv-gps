@@ -35,7 +35,6 @@ interface FormState {
   short_desc_hi: string
   description: string
   description_hi: string
-  description_sa: string
   spiritual_significance: string
   spiritual_significance_hi: string
   historical_period: string
@@ -62,7 +61,6 @@ const EMPTY_FORM: FormState = {
   short_desc_hi: '',
   description: '',
   description_hi: '',
-  description_sa: '',
   spiritual_significance: '',
   spiritual_significance_hi: '',
   historical_period: '',
@@ -125,7 +123,6 @@ export default function TouristSpotFormPage() {
           short_desc_hi: spot.short_desc_hi ?? '',
           description: spot.description ?? '',
           description_hi: spot.description_hi ?? '',
-          description_sa: spot.description_sa ?? '',
           spiritual_significance: spot.spiritual_significance ?? '',
           spiritual_significance_hi: spot.spiritual_significance_hi ?? '',
           historical_period: spot.historical_period ?? '',
@@ -222,7 +219,6 @@ export default function TouristSpotFormPage() {
       short_desc_hi: orNull(form.short_desc_hi),
       description: orNull(form.description),
       description_hi: orNull(form.description_hi),
-      description_sa: orNull(form.description_sa),
       spiritual_significance: orNull(form.spiritual_significance),
       spiritual_significance_hi: orNull(form.spiritual_significance_hi),
       historical_period: orNull(form.historical_period),
@@ -422,11 +418,10 @@ export default function TouristSpotFormPage() {
             values={{
               en: form.description,
               hi: form.description_hi,
-              sa: form.description_sa,
             }}
             onChange={(key: DescriptionLang, value) => {
               const field =
-                key === 'en' ? 'description' : key === 'hi' ? 'description_hi' : 'description_sa'
+                key === 'en' ? 'description' : 'description_hi'
               update(field, value)
             }}
           />

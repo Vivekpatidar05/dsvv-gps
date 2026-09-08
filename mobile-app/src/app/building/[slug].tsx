@@ -106,7 +106,6 @@ export default function BuildingDetailScreen() {
   const guide = useAudioGuide({
     description: building?.description ?? null,
     descriptionHi: building?.description_hi ?? null,
-    descriptionSa: building?.description_sa ?? null,
     ready: building !== null,
   })
 

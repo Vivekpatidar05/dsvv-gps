@@ -2,12 +2,11 @@ import { useState } from 'react'
 import { Info, Square, Volume2 } from 'lucide-react'
 import { useSpeechPreview } from '@/hooks/useSpeechPreview'
 
-export type DescriptionLang = 'en' | 'hi' | 'sa'
+export type DescriptionLang = 'en' | 'hi'
 
 const TABS: { key: DescriptionLang; label: string; lang: string; hint: string }[] = [
   { key: 'en', label: 'English', lang: 'en-IN', hint: 'Spoken by the audio guide by default.' },
   { key: 'hi', label: 'हिन्दी', lang: 'hi-IN', hint: 'Hindi narration script.' },
-  { key: 'sa', label: 'संस्कृतम्', lang: 'sa-IN', hint: 'Sanskrit narration script.' },
 ]
 
 interface DescriptionTabsProps {
@@ -16,7 +15,7 @@ interface DescriptionTabsProps {
 }
 
 /**
- * The three narration scripts, with a preview button so the admin hears how
+ * Both narration scripts, with a preview button so the admin hears how
  * the audio guide will sound before saving — catching abbreviations and
  * transliterations that read fine but speak badly.
  */
@@ -94,8 +93,8 @@ export function DescriptionTabs({ values, onChange }: DescriptionTabsProps) {
           <Info className="mt-0.5 size-3.5 shrink-0 text-saffron" aria-hidden />
           <span>
             This computer has no {tab.label} voice installed, so the preview will fall back to
-            another accent. Visitors’ phones may still have one — Android ships Hindi widely,
-            Sanskrit rarely.
+            another accent. Visitors’ phones may still have one — Android ships Hindi
+            widely, though not on every device.
           </span>
         </p>
       )}

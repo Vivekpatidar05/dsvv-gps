@@ -22,7 +22,7 @@ export type Language = 'en' | 'hi'
  * hundred phrases, and a single table makes a missing Hindi entry a type
  * error rather than a runtime fallback. Content that comes from the database
  * (names, descriptions) is not translated here — the audio guide already
- * carries its own Hindi and Sanskrit tracks.
+ * carries its own Hindi track.
  *
  * Placeholders use {curly} names and are filled by `t(key, vars)`.
  */
@@ -224,7 +224,7 @@ const en = {
     'Find any building on DSVV’s 93-acre campus in seconds, and get walked there step by step.',
   obListenTitle: 'Listen as you walk',
   obListenBody:
-    'Every place has an audio guide in English, Hindi and Sanskrit — it starts by itself when you arrive.',
+    'Every place has an audio guide in English and Hindi — it starts by itself when you arrive.',
   obScanTitle: 'Scan any signboard',
   obScanBody: 'Point your camera at the QR code on a campus sign to open that place instantly.',
   skip: 'Skip',
@@ -242,7 +242,7 @@ const en = {
   featWalkTitle: 'Walk there',
   featWalkBody: 'A route on the map, or a camera view with an arrow pointing the way.',
   featListenTitle: 'Listen as you go',
-  featListenBody: 'Audio guides in English, Hindi and Sanskrit, read aloud on your phone.',
+  featListenBody: 'Audio guides in English and Hindi, read aloud on your phone.',
   settings: 'Settings',
   appearance: 'Appearance',
   appearanceHint: 'Auto follows your phone, and switches with it at sunset.',
@@ -570,7 +570,7 @@ const hi: Record<StrKey, string> = {
     'देसंविवि के 93 एकड़ परिसर में कोई भी भवन पलों में खोजें, और कदम-दर-कदम वहाँ तक पहुँचें।',
   obListenTitle: 'चलते-चलते सुनें',
   obListenBody:
-    'हर स्थान की ऑडियो गाइड अंग्रेज़ी, हिंदी और संस्कृत में — पहुँचते ही अपने आप शुरू।',
+    'हर स्थान की ऑडियो गाइड अंग्रेज़ी और हिंदी में — पहुँचते ही अपने आप शुरू।',
   obScanTitle: 'कोई भी साइनबोर्ड स्कैन करें',
   obScanBody: 'परिसर के साइनबोर्ड पर बने क्यूआर कोड पर कैमरा रखें और वह स्थान तुरंत खुल जाए।',
   skip: 'छोड़ें',
@@ -587,7 +587,7 @@ const hi: Record<StrKey, string> = {
   featWalkTitle: 'पैदल पहुँचें',
   featWalkBody: 'नक्शे पर मार्ग, या कैमरे पर दिशा दिखाता तीर।',
   featListenTitle: 'चलते-चलते सुनें',
-  featListenBody: 'अंग्रेज़ी, हिंदी और संस्कृत में ऑडियो गाइड, आपके फ़ोन पर।',
+  featListenBody: 'अंग्रेज़ी और हिंदी में ऑडियो गाइड, आपके फ़ोन पर।',
   settings: 'सेटिंग्स',
   appearance: 'रूप',
   appearanceHint: 'ऑटो आपके फ़ोन के साथ चलता है, और सूर्यास्त पर उसी के साथ बदलता है।',

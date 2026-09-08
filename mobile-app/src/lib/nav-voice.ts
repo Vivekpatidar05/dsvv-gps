@@ -97,18 +97,9 @@ const HINDI: Phrases = {
   },
 }
 
-/**
- * Sanskrit falls back to Hindi rather than being invented.
- *
- * The audio guide speaks Sanskrit because a scholar wrote that text; nobody
- * has written Sanskrit turn instructions, and guessing at them would put wrong
- * grammar into a university's own app. Hindi shares the script and almost
- * every phone that speaks one speaks the other.
- */
 const BY_LANG: Record<NarrationLang, Phrases> = {
   en: ENGLISH,
   hi: HINDI,
-  sa: HINDI,
 }
 
 export function phrasesFor(lang: NarrationLang): Phrases {

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
  *
  * This is the same engine class the mobile app uses via expo-speech, so it is
  * a fair rehearsal — but the voices are whatever the operating system has
- * installed. Hindi is common; Sanskrit almost never is, which is why
+ * installed. Hindi is common, though not universal, which is why
  * `hasVoiceFor` exists rather than letting the button fail silently.
  */
 export function useSpeechPreview() {

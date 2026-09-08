@@ -49,7 +49,6 @@ interface FormState {
   short_desc_hi: string
   description: string
   description_hi: string
-  description_sa: string
   latitude: number | null
   longitude: number | null
   floor_count: string
@@ -91,7 +90,6 @@ const EMPTY_FORM: FormState = {
   short_desc_hi: '',
   description: '',
   description_hi: '',
-  description_sa: '',
   latitude: null,
   longitude: null,
   floor_count: '',
@@ -197,7 +195,6 @@ export default function BuildingFormPage() {
           short_desc_hi: building.short_desc_hi ?? '',
           description: building.description ?? '',
           description_hi: building.description_hi ?? '',
-          description_sa: building.description_sa ?? '',
           latitude: building.latitude,
           longitude: building.longitude,
           floor_count: building.floor_count?.toString() ?? '',
@@ -340,7 +337,6 @@ export default function BuildingFormPage() {
       short_desc_hi: orNull(form.short_desc_hi),
       description: orNull(form.description),
       description_hi: orNull(form.description_hi),
-      description_sa: orNull(form.description_sa),
       latitude: form.latitude!,
       longitude: form.longitude!,
       floor_count: form.floor_count === '' ? null : Number(form.floor_count),
@@ -569,11 +565,10 @@ export default function BuildingFormPage() {
             values={{
               en: form.description,
               hi: form.description_hi,
-              sa: form.description_sa,
             }}
             onChange={(key: DescriptionLang, value) => {
               const field =
-                key === 'en' ? 'description' : key === 'hi' ? 'description_hi' : 'description_sa'
+                key === 'en' ? 'description' : 'description_hi'
               update(field, value)
             }}
           />

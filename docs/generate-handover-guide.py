@@ -183,7 +183,7 @@ para("For campus office staff — no technical knowledge required", size=10.5,
 
 callout(
     "This handbook covers everything the university will normally want to change: "
-    "adding buildings, writing audio guides in English, Hindi and Sanskrit, tracing "
+    "adding buildings, writing audio guides in English and Hindi, tracing "
     "footpaths, and printing QR signboards. None of it requires a developer, and none "
     "of it requires the app to be reinstalled."
 )
@@ -220,7 +220,7 @@ make_table(
 
 callout(
     "Everything in this handbook is the first kind. Adding a new hostel, writing a "
-    "Sanskrit narration or tracing a new walkway does not involve the app being rebuilt, "
+    "Hindi narration or tracing a new walkway does not involve the app being rebuilt, "
     "resubmitted or reinstalled. You fill in a web form, and phones across campus have "
     "it moments later."
 )
@@ -270,7 +270,7 @@ step(6, "Location — click the building on the map to drop the pin. You never t
         "coordinates. Zoom in as far as the map allows and place the pin on the "
         "entrance, not the centre of the roof: visitors are walked to the pin, and a pin "
         "in the middle of a large block sends them to the wrong side of it.")
-step(7, "Narration — three tabs: English, हिन्दी and संस्कृतम्. Whatever you write here "
+step(7, "Narration — two tabs: English and हिन्दी. Whatever you write here "
         "is what the app reads aloud to visitors.")
 step(8, "Use Preview audio to hear it before saving. Write for the ear rather than the "
         "eye: short sentences, no abbreviations, no brackets. A tab that already has "
@@ -493,11 +493,11 @@ PROBLEMS = [
      "to the roads. Open Campus paths and trace the missing walkway. If a path is "
      "already drawn there, check that its ends actually meet the neighbouring paths — "
      "paths stopping a few metres short of each other are not treated as connected."),
-    ("The audio guide is silent in Hindi or Sanskrit",
+    ("The audio guide is silent in Hindi",
      "The narration for that language is empty. Open the building, go to Narration, and "
      "check whether the tab has a dot beside it; no dot means no text. If the text is "
      "there and the phone still says nothing, that phone has no voice installed for the "
-     "language — Android ships Hindi widely and Sanskrit rarely, and will fall back to "
+     "language — Android ships Hindi widely but not on every device, and will fall back to "
      "another accent rather than stay silent."),
     ("A 360° panorama shows a black screen",
      "The image is not a JPEG. Re-save it as a JPEG and upload it again. Other formats "
