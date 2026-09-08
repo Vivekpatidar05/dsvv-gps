@@ -9,11 +9,11 @@
     "scheme": "dsvvgps",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "in.ac.dsvv.gps",
+      "bundleIdentifier": "com.vivekpatidar.dsvvgps",
       "supportsTablet": true
     },
     "android": {
-      "package": "in.ac.dsvv.gps",
+      "package": "com.vivekpatidar.dsvvgps",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
