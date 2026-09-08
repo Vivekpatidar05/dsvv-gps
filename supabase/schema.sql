@@ -8,10 +8,17 @@
 --   IF NOT EXISTS or DROP ... IF EXISTS, so re-running will not destroy data.
 --
 -- AFTER RUNNING
---   Authentication -> Sign In / Providers -> turn OFF "Allow new users to sign
---   up". Admin accounts are created by hand under Authentication -> Users.
---   This matters: the policies below give every signed-in user full write
---   access, so public sign-up would hand the campus database to strangers.
+--   1. Authentication -> Sign In / Providers -> turn OFF "Allow new users to
+--      sign up". Admin accounts are created by hand under Authentication ->
+--      Users.
+--   2. Add each of those accounts to the `admins` table — section 4 below
+--      shows the one-line insert.
+--
+--   Both steps matter, and neither is load-bearing on its own. The first stops
+--   a stranger getting an account at all. The second means an account is worth
+--   nothing without a second, deliberate action, so if the sign-up setting is
+--   ever flipped back on the database is still not open to whoever finds the
+--   anon key inside the APK.
 -- =============================================================================
 
 
@@ -189,6 +196,62 @@ create trigger tourist_spots_set_updated_at
 
 
 -- =============================================================================
+-- 3b. WHO IS AN ADMIN
+--
+-- Signing in is not the same as being allowed to write. Every "Admins ..."
+-- policy in the next section asks is_admin(), which is true only for accounts
+-- listed in this table — so authorisation is a row somebody deliberately
+-- added, not a setting in the Supabase dashboard that nothing in this file can
+-- see.
+--
+-- To grant access after creating the user under Authentication -> Users:
+--
+--     insert into admins (user_id, email)
+--     select id, email from auth.users where email = 'admin@dsvv.ac.in';
+--
+-- The seed below covers every account that already exists, so running this
+-- file on a live project never locks out whoever is using it today.
+-- =============================================================================
+
+create table if not exists admins (
+  user_id  uuid primary key references auth.users(id) on delete cascade,
+  email    text,                          -- copied for readability in the editor
+  added_at timestamptz default now()
+);
+
+insert into admins (user_id, email)
+select id, email from auth.users
+on conflict (user_id) do nothing;
+
+alter table admins enable row level security;
+
+-- security definer so the check can read `admins` regardless of the policy
+-- below — otherwise the lookup would be filtered by the very policy it is
+-- being used to evaluate, and every admin would look like a stranger.
+-- Empty search_path for the same reason as set_updated_at() above.
+create or replace function is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.admins where user_id = (select auth.uid())
+  );
+$$;
+
+-- Deliberately the only policy on this table: with no insert, update or delete
+-- policy the admin list cannot be edited through the API at all, only from the
+-- SQL editor, which runs as the table owner and bypasses RLS.
+drop policy if exists "Admins read the admin list" on admins;
+create policy "Admins read the admin list"
+  on admins for select
+  to authenticated
+  using (is_admin());
+
+
+-- =============================================================================
 -- 4. ROW LEVEL SECURITY
 --
 -- Once RLS is enabled a table denies everything by default; each policy below
@@ -224,26 +287,26 @@ drop policy if exists "Admins read all buildings" on buildings;
 create policy "Admins read all buildings"
   on buildings for select
   to authenticated
-  using (true);
+  using (is_admin());
 
 drop policy if exists "Admins insert buildings" on buildings;
 create policy "Admins insert buildings"
   on buildings for insert
   to authenticated
-  with check (true);
+  with check (is_admin());
 
 drop policy if exists "Admins update buildings" on buildings;
 create policy "Admins update buildings"
   on buildings for update
   to authenticated
-  using (true)
-  with check (true);
+  using (is_admin())
+  with check (is_admin());
 
 drop policy if exists "Admins delete buildings" on buildings;
 create policy "Admins delete buildings"
   on buildings for delete
   to authenticated
-  using (true);
+  using (is_admin());
 
 
 -- ------------------------------------------------------------ tourist_spots
@@ -257,26 +320,26 @@ drop policy if exists "Admins read all tourist spots" on tourist_spots;
 create policy "Admins read all tourist spots"
   on tourist_spots for select
   to authenticated
-  using (true);
+  using (is_admin());
 
 drop policy if exists "Admins insert tourist spots" on tourist_spots;
 create policy "Admins insert tourist spots"
   on tourist_spots for insert
   to authenticated
-  with check (true);
+  with check (is_admin());
 
 drop policy if exists "Admins update tourist spots" on tourist_spots;
 create policy "Admins update tourist spots"
   on tourist_spots for update
   to authenticated
-  using (true)
-  with check (true);
+  using (is_admin())
+  with check (is_admin());
 
 drop policy if exists "Admins delete tourist spots" on tourist_spots;
 create policy "Admins delete tourist spots"
   on tourist_spots for delete
   to authenticated
-  using (true);
+  using (is_admin());
 
 
 -- -------------------------------------------------------------- photo_spots
@@ -290,26 +353,26 @@ drop policy if exists "Admins read all photo spots" on photo_spots;
 create policy "Admins read all photo spots"
   on photo_spots for select
   to authenticated
-  using (true);
+  using (is_admin());
 
 drop policy if exists "Admins insert photo spots" on photo_spots;
 create policy "Admins insert photo spots"
   on photo_spots for insert
   to authenticated
-  with check (true);
+  with check (is_admin());
 
 drop policy if exists "Admins update photo spots" on photo_spots;
 create policy "Admins update photo spots"
   on photo_spots for update
   to authenticated
-  using (true)
-  with check (true);
+  using (is_admin())
+  with check (is_admin());
 
 drop policy if exists "Admins delete photo spots" on photo_spots;
 create policy "Admins delete photo spots"
   on photo_spots for delete
   to authenticated
-  using (true);
+  using (is_admin());
 
 
 -- --------------------------------------------------------- visitor_checkins
@@ -325,13 +388,13 @@ drop policy if exists "Admins read check-ins" on visitor_checkins;
 create policy "Admins read check-ins"
   on visitor_checkins for select
   to authenticated
-  using (true);
+  using (is_admin());
 
 drop policy if exists "Admins delete check-ins" on visitor_checkins;
 create policy "Admins delete check-ins"
   on visitor_checkins for delete
   to authenticated
-  using (true);
+  using (is_admin());
 
 
 -- ----------------------------------------------------------- building_views
@@ -345,13 +408,13 @@ drop policy if exists "Admins read building views" on building_views;
 create policy "Admins read building views"
   on building_views for select
   to authenticated
-  using (true);
+  using (is_admin());
 
 drop policy if exists "Admins delete building views" on building_views;
 create policy "Admins delete building views"
   on building_views for delete
   to authenticated
-  using (true);
+  using (is_admin());
 
 
 -- =============================================================================
@@ -395,20 +458,20 @@ drop policy if exists "Admins upload media" on storage.objects;
 create policy "Admins upload media"
   on storage.objects for insert
   to authenticated
-  with check (bucket_id = 'media');
+  with check (bucket_id = 'media' and is_admin());
 
 drop policy if exists "Admins update media" on storage.objects;
 create policy "Admins update media"
   on storage.objects for update
   to authenticated
-  using (bucket_id = 'media')
-  with check (bucket_id = 'media');
+  using (bucket_id = 'media' and is_admin())
+  with check (bucket_id = 'media' and is_admin());
 
 drop policy if exists "Admins delete media" on storage.objects;
 create policy "Admins delete media"
   on storage.objects for delete
   to authenticated
-  using (bucket_id = 'media');
+  using (bucket_id = 'media' and is_admin());
 
 
 -- =============================================================================
@@ -580,19 +643,19 @@ create policy "Public reads active paths"
 
 drop policy if exists "Admins read all paths" on campus_paths;
 create policy "Admins read all paths"
-  on campus_paths for select to authenticated using (true);
+  on campus_paths for select to authenticated using (is_admin());
 
 drop policy if exists "Admins insert paths" on campus_paths;
 create policy "Admins insert paths"
-  on campus_paths for insert to authenticated with check (true);
+  on campus_paths for insert to authenticated with check (is_admin());
 
 drop policy if exists "Admins update paths" on campus_paths;
 create policy "Admins update paths"
-  on campus_paths for update to authenticated using (true) with check (true);
+  on campus_paths for update to authenticated using (is_admin()) with check (is_admin());
 
 drop policy if exists "Admins delete paths" on campus_paths;
 create policy "Admins delete paths"
-  on campus_paths for delete to authenticated using (true);
+  on campus_paths for delete to authenticated using (is_admin());
 
 -- Write-only for the field recorder; only admins can read or clear them.
 drop policy if exists "Public submits a recording" on path_recordings;
@@ -601,11 +664,11 @@ create policy "Public submits a recording"
 
 drop policy if exists "Admins read recordings" on path_recordings;
 create policy "Admins read recordings"
-  on path_recordings for select to authenticated using (true);
+  on path_recordings for select to authenticated using (is_admin());
 
 drop policy if exists "Admins delete recordings" on path_recordings;
 create policy "Admins delete recordings"
-  on path_recordings for delete to authenticated using (true);
+  on path_recordings for delete to authenticated using (is_admin());
 
 
 -- =============================================================================

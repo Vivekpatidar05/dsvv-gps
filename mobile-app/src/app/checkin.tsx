@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Stack, useRouter } from 'expo-router'
 import { CircleCheck, MapPin, TriangleAlert } from 'lucide-react-native'
-import { recordCheckin, type CheckinResult } from '@/lib/checkin'
+import {
+  CheckinError,
+  recordCheckin,
+  type CheckinFailure,
+  type CheckinResult,
+} from '@/lib/checkin'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -11,7 +16,7 @@ import { useI18n } from '@/lib/i18n'
 type State =
   | { status: 'working' }
   | { status: 'done'; result: CheckinResult }
-  | { status: 'failed'; message: string }
+  | { status: 'failed'; reason: CheckinFailure }
 
 /**
  * Reached by scanning the gate board. Records an anonymous arrival, then gets
@@ -35,7 +40,7 @@ export default function CheckinScreen() {
         if (cancelled) return
         setState({
           status: 'failed',
-          message: caught instanceof Error ? caught.message : tr('checkinUnreachable'),
+          reason: caught instanceof CheckinError ? caught.reason : 'unreachable',
         })
       })
 
@@ -78,7 +83,11 @@ export default function CheckinScreen() {
               </View>
               <Text style={styles.title}>{tr('checkinFailed')}</Text>
               <Text style={styles.body}>
-                {tr('checkinFailedBody', { message: state.message })}
+                {tr('checkinFailedBody', {
+                  message: tr(
+                    state.reason === 'busy' ? 'checkinBusy' : 'checkinUnreachable',
+                  ),
+                })}
               </Text>
             </>
           )}

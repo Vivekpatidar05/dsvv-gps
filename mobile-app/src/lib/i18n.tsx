@@ -309,6 +309,7 @@ const en = {
   checkinFailed: 'Could not check you in',
   checkinFailedBody: '{message} You can still use the map and audio guides.',
   checkinUnreachable: 'Could not reach the campus service.',
+  checkinBusy: 'The campus service is busy just now.',
   exploreCampus: 'Explore the campus',
 
   nothingSavedOffline: 'No connection, and nothing saved on this phone yet.',
@@ -650,6 +651,7 @@ const hi: Record<StrKey, string> = {
   checkinFailed: 'चेक-इन नहीं हो सका',
   checkinFailedBody: '{message} आप नक्शा और ऑडियो गाइड फिर भी उपयोग कर सकते हैं।',
   checkinUnreachable: 'परिसर सेवा तक पहुँच नहीं हो सकी।',
+  checkinBusy: 'परिसर सेवा अभी व्यस्त है।',
   exploreCampus: 'परिसर देखें',
 
   nothingSavedOffline: 'कोई कनेक्शन नहीं, और इस फ़ोन पर अभी कुछ सहेजा नहीं गया है।',

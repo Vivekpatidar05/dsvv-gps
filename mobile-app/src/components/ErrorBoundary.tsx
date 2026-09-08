@@ -72,11 +72,16 @@ function Fallback({ error, onRetry }: { error: Error; onRetry: () => void }) {
           <Text style={styles.buttonText}>Try again</Text>
         </Pressable>
 
-        {/* Shown rather than hidden: when this happens during testing, the
-            message is the only clue anyone has. */}
-        <Text style={styles.detail} selectable>
-          {error.message}
-        </Text>
+        {/* Development only. During testing the message is the only clue
+            anyone has, so it stays on screen there. In a release build it is
+            printed to a visitor who cannot act on it and should not see it:
+            these strings come from whatever threw, which includes PostgREST
+            telling us a column name. A visitor gets the sentence above. */}
+        {__DEV__ ? (
+          <Text style={styles.detail} selectable>
+            {error.message}
+          </Text>
+        ) : null}
       </ScrollView>
     </View>
   )
