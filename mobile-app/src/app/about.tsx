@@ -70,7 +70,11 @@ export default function AboutScreen() {
 
         <View style={styles.setting}>
           <View style={styles.settingHead}>
-            <Text style={styles.settingTitle}>{tr('language')} · Language</Text>
+            {/* Deliberately not translated. This is the one row a visitor may
+                need to find while the app is in a language they cannot read,
+                so it names both in their own scripts either way. Going
+                through tr() rendered "Language · Language" in English. */}
+            <Text style={styles.settingTitle}>भाषा · Language</Text>
             <Text style={styles.settingText}>{tr('languageHint')}</Text>
           </View>
           <LanguageToggle />
