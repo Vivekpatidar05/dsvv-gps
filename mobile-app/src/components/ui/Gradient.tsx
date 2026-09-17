@@ -69,7 +69,7 @@ export function GradientView({
 
   return (
     <View style={style}>
-      <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>
           <LinearGradient id={id} {...vector}>
             <Stop offset="0" stopColor={from.color} stopOpacity={from.opacity} />

@@ -88,7 +88,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   },
   wash: {
     backgroundColor:
-      t.mode === 'light' ? 'rgba(247,246,254,0.72)' : 'rgba(11,8,32,0.72)',
+      t.mode === 'light' ? 'rgba(248,245,238,0.94)' : 'rgba(21,22,20,0.94)',
   },
   row: {
     flexDirection: 'row',

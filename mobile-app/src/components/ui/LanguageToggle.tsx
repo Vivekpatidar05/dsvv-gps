@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
-import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n, type Language } from '@/lib/i18n'
 
 const OPTIONS: { value: Language; label: string }[] = [
@@ -15,7 +15,6 @@ const OPTIONS: { value: Language; label: string }[] = [
  * language so a reader who cannot read the current one still finds their own.
  */
 export function LanguageToggle() {
-  const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { lang, setLang } = useI18n()
 
@@ -89,17 +88,19 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   label: { fontFamily: fonts.bodyMedium, fontSize: 13.5, color: t.colors.textMuted },
   labelActive: { fontFamily: fonts.bodySemi, color: t.colors.onBrand },
   quick: {
-    minWidth: 36,
-    height: 36,
+    minWidth: 44,
+    height: 44,
     paddingHorizontal: spacing.sm,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 22,
+    backgroundColor: t.colors.surface,
+    borderWidth: 1,
+    borderColor: t.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickText: {
     fontFamily: fonts.bodyBold,
     fontSize: 13,
-    color: t.colors.onBrand,
+    color: t.colors.text,
   },
 })

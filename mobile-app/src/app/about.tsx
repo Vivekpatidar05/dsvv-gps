@@ -10,8 +10,7 @@ import {
   ShieldCheck,
   Volume2,
 } from 'lucide-react-native'
-import { fonts, radius, spacing, type Gradient } from '@/lib/theme'
-import type { Theme } from '@/lib/theme'
+import { fonts, radius, spacing, type Gradient, type Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n } from '@/lib/i18n'
 import { GradientTile, GradientView } from '@/components/ui/Gradient'

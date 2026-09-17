@@ -34,6 +34,9 @@ import type { TouristSpot } from '@/types/database'
 import { FilterChips, Pill } from '@/components/ui/Chips'
 import { FadeInUp, PressCard } from '@/components/ui/Motion'
 import { ListSkeleton } from '@/components/ui/Shimmer'
+import { CampusHeader } from '@/components/ui/CampusHeader'
+import { CampusPhoto } from '@/components/ui/CampusPhoto'
+import { SavePlaceButton } from '@/components/ui/SavePlaceButton'
 
 export default function TouristModeScreen() {
   const t = useTheme()
@@ -99,10 +102,10 @@ export default function TouristModeScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <GradientView colors={t.gradients.saffron} style={styles.header}>
+      <CampusHeader />
+      <View style={styles.header}>
         <View style={styles.headerRow}>
-          <Landmark size={20} color={t.colors.onBrand} />
-          <Text style={styles.headerTitle}>{tr('touristMode')}</Text>
+          <Text style={styles.headerTitle}>{tr('tabTourist')}</Text>
         </View>
         <Text style={styles.headerSub}>
           {loading
@@ -115,7 +118,7 @@ export default function TouristModeScreen() {
                 ? tr('oneHeritageOnCampus')
                 : tr('nHeritageOnCampus', { n: spots.length })}
         </Text>
-      </GradientView>
+      </View>
 
       {filters.length > 2 && (
         <FilterChips options={filters} value={category} onChange={setCategory} />
@@ -125,6 +128,12 @@ export default function TouristModeScreen() {
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}
       >
+        <View style={styles.exploreHero}>
+          <CampusPhoto />
+          <GradientView colors={['rgba(16,23,18,0.45)', 'rgba(16,23,18,0.95)']} style={StyleSheet.absoluteFill} />
+          <Text style={styles.exploreTitle}>{tr('campusExploreTitle')}</Text>
+          <Text style={styles.exploreBody}>{tr('campusExploreBody')}</Text>
+        </View>
         {loading && spots.length === 0 && <ListSkeleton count={5} />}
 
         {error && (
@@ -180,12 +189,13 @@ function SpotCard({
   const { t: tr } = useI18n()
   const localised = useLocalised()
   return (
-    <PressCard style={styles.card} onPress={onPress}>
+    <View style={styles.card}>
+    <PressCard style={styles.cardOpen} onPress={onPress}>
       <GradientView colors={t.categoryGradient(spot.category)} style={styles.thumb}>
         {spot.cover_photo ? (
           <CoverImage uri={toThumbnailUrl(spot.cover_photo)} fallbackUri={spot.cover_photo} />
         ) : (
-          <CategoryIcon category={spot.category} size={28} color={t.colors.onBrand} />
+          <CategoryIcon category={spot.category} size={28} color={t.colors.white} />
         )}
       </GradientView>
 
@@ -230,8 +240,9 @@ function SpotCard({
           ) : null}
         </View>
       </View>
-
     </PressCard>
+    <SavePlaceButton place={{ id: spot.id, kind: 'spot', slug: spot.slug, name: spot.name, nameHi: spot.name_hi, category: spot.category, shortDesc: spot.short_desc, shortDescHi: spot.short_desc_hi, latitude: spot.latitude, longitude: spot.longitude, coverPhoto: spot.cover_photo, altNames: [], color: t.colors.accent }} />
+    </View>
   )
 }
 
@@ -251,43 +262,46 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.colors.bg },
   header: {
     overflow: 'hidden',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
+    paddingHorizontal: 22,
+    paddingTop: 0,
     paddingBottom: spacing.lg,
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  headerTitle: { fontFamily: fonts.heading, fontSize: 20, color: t.colors.onBrand },
+  headerTitle: { fontFamily: fonts.display, fontSize: 34, letterSpacing: -0.7, color: t.colors.text },
   headerSub: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: 'rgba(255,255,255,0.75)',
-    marginTop: 2,
+    color: t.colors.textMuted,
+    marginTop: 8,
   },
-  list: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  list: { paddingHorizontal: 22, paddingBottom: spacing.xxl },
+  exploreHero: { backgroundColor: t.colors.surfaceAlt, borderRadius: 20, minHeight: 185, padding: 20, justifyContent: 'flex-end', overflow: 'hidden', marginBottom: 16 },
+  exploreTitle: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.7, color: t.colors.white },
+  exploreBody: { fontFamily: fonts.body, fontSize: 12, lineHeight: 19, color: '#DFDFD0', marginTop: 8 },
+  cardOpen: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: t.colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    ...t.shadow.soft,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderColor: t.colors.border,
   },
   thumb: {
-    width: 72,
-    height: 82,
-    borderRadius: radius.md,
+    width: 66,
+    height: 76,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   cardBody: { flex: 1 },
-  name: { fontFamily: fonts.heading, fontSize: 16, color: t.colors.text },
+  name: { fontFamily: fonts.heading, fontSize: 14, color: t.colors.text },
   pills: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
     marginTop: spacing.sm,

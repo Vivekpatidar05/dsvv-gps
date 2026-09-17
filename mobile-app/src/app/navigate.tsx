@@ -252,7 +252,7 @@ export default function NavigateScreen() {
     }
     // Re-subscribing on mode change is deliberate: the accuracy and update
     // interval differ between browsing a route and walking it.
-  }, [mode, plan])
+  }, [mode, plan, tr])
 
   // ---------------------------------------------------------------- tracking
 

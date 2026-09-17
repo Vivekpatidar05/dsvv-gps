@@ -4,65 +4,50 @@ import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import {
-  ChevronRight,
+  ArrowRight,
   CloudDownload,
-  Footprints,
-  Info,
+  Headphones,
   Landmark,
   Map as MapIcon,
+  MapPin,
   Navigation,
+  Rotate3d,
   ScanLine,
   Search,
+  SlidersHorizontal,
 } from 'lucide-react-native'
 import { usePlaces } from '@/hooks/usePlaces'
+import { hasCampusTour, openCampusTour } from '@/lib/campus-tour'
+import { useOffline } from '@/lib/net-status'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import { fonts, radius, spacing, type Gradient } from '@/lib/theme'
-import type { Theme } from '@/lib/theme'
+import { fonts, type Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { greetingKey, useI18n, useLocalised, type StrKey } from '@/lib/i18n'
-import { GradientTile, GradientView } from '@/components/ui/Gradient'
-import { MeshGradient } from '@/components/ui/Mesh'
-import { BlurView } from 'expo-blur'
+import { categoryKey, useI18n, useLocalised } from '@/lib/i18n'
 import { CoverImage } from '@/components/ui/CoverImage'
 import { CategoryIcon } from '@/components/ui/CategoryIcon'
-import { FadeInUp, PressCard, Pulse } from '@/components/ui/Motion'
+import { FadeInUp, PressCard } from '@/components/ui/Motion'
 import { Shimmer } from '@/components/ui/Shimmer'
-import { AppearanceButton } from '@/components/ui/AppearanceToggle'
-import { LanguageButton } from '@/components/ui/LanguageToggle'
+import { CampusHeader } from '@/components/ui/CampusHeader'
+import { CampusPhoto } from '@/components/ui/CampusPhoto'
+import { GradientView } from '@/components/ui/Gradient'
+import { SavePlaceButton } from '@/components/ui/SavePlaceButton'
+import { OfflineNotice } from '@/components/OfflineNotice'
 import type { Place } from '@/lib/places'
 
-const CATEGORIES: { value: string; labelKey: StrKey }[] = [
-  { value: 'academic', labelKey: 'catAcademic' },
-  { value: 'hostel', labelKey: 'catHostels' },
-  { value: 'temple', labelKey: 'catTemples' },
-  { value: 'admin', labelKey: 'catAdmin' },
-  { value: 'sports', labelKey: 'catSports' },
-  { value: 'facility', labelKey: 'catFacilities' },
-]
-
-/**
- * The first thing a visitor sees.
- *
- * The map used to open cold, which asks someone standing at the main gate to
- * work out what the app can do from a screen of pins. This is the answer to
- * "where am I and what now?": one tap to every task, the nearest places already
- * worked out, and the campus counted so the app looks alive even before the
- * visitor moves.
- */
 export default function HomeScreen() {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
-  const { t: tr } = useI18n()
-  const { places, loading, refreshing, reload } = usePlaces()
+  const { t: tr, lang } = useI18n()
+  const localised = useLocalised()
+  const { places, loading, refreshing, error, stale, cachedAt, reload } = usePlaces()
   const [here, setHere] = useState<Location.LocationObject | null>(null)
+  const offline = useOffline()
+  const [tourFailed, setTourFailed] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    // The original call. Nothing here blocks the screen, so there is no hang
-    // to protect against — and a "safer" replacement stopped producing fixes
-    // on real handsets, which cost the nearby list and every distance.
     Location.getForegroundPermissionsAsync()
       .then(({ granted }) => (granted ? Location.getCurrentPositionAsync({}) : null))
       .then((position) => {
@@ -74,675 +59,465 @@ export default function HomeScreen() {
     }
   }, [])
 
-  const buildings = useMemo(
-    () => places.filter((place) => place.kind === 'building'),
-    [places],
-  )
-  const spots = useMemo(() => places.filter((place) => place.kind === 'spot'), [places])
-
-  const counts = useMemo(() => {
-    const table: Record<string, number> = {}
-    for (const place of buildings) {
-      if (place.category) table[place.category] = (table[place.category] ?? 0) + 1
-    }
-    return table
-  }, [buildings])
-
-  /** Nearest six once location is known, otherwise the first six as a preview. */
-  const nearby = useMemo(() => {
+  const discoveries = useMemo(() => {
     const listed = places.filter((place) => place.slug)
-    if (!here) return listed.slice(0, 6)
     return [...listed]
-      .sort((a, b) => distanceMetres(here.coords, a) - distanceMetres(here.coords, b))
-      .slice(0, 6)
-  }, [places, here])
+      .sort((a, b) => {
+        const priority = (place: Place) =>
+          place.category === 'temple' ? 0 : place.kind === 'spot' ? 1 : 2
+        return priority(a) - priority(b)
+      })
+      .slice(0, 2)
+  }, [places])
+  const heroPlace = places.find((place) => place.slug && /mahakal/i.test(place.name))
+  const closest = useMemo(
+    () =>
+      here
+        ? places
+            .filter((place) => place.slug)
+            .sort((a, b) => distanceMetres(here.coords, a) - distanceMetres(here.coords, b))[0]
+        : null,
+    [places, here],
+  )
 
-  /** Only meaningful once we actually know where the visitor is standing. */
-  const closest = here ? (nearby[0] ?? null) : null
-
-  const openPlace = (place: Place) => {
-    if (!place.slug) return
-    router.push(
-      place.kind === 'building'
-        ? { pathname: '/building/[slug]', params: { slug: place.slug } }
-        : { pathname: '/spot/[slug]', params: { slug: place.slug } },
-    )
+  function openPlace(place: Place) {
+    if (place.slug)
+      router.push({
+        pathname: place.kind === 'spot' ? '/spot/[slug]' : '/building/[slug]',
+        params: { slug: place.slug },
+      })
   }
 
   return (
-    <View style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <CampusHeader />
       <ScrollView
-        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={reload}
-            colors={[t.colors.brand]}
-            tintColor={t.colors.brand}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={t.colors.accent} />
         }
       >
-        {/* Deep indigo with two soft lights on it — see MeshGradient. */}
-        <MeshGradient style={styles.hero}>
-
-          <SafeAreaView edges={['top']}>
-            <View style={styles.heroTop}>
-              <View style={styles.live}>
-                <Pulse style={styles.liveHalo}>
-                  <View style={styles.liveDot} />
-                </Pulse>
-                <View style={styles.liveCore} />
-                <Text style={styles.liveText}>
-                  {here ? tr('onCampus') : tr('campusGuide')}
-                </Text>
-              </View>
-
-              <View style={styles.heroActions}>
-                <LanguageButton />
-                <AppearanceButton />
-                <Pressable
-                  style={styles.iconButton}
-                  onPress={() => router.push('/about')}
-                  accessibilityRole="button"
-                  accessibilityLabel="About this app"
-                >
-                  <Info size={18} color={t.colors.onBrand} />
-                </Pressable>
-              </View>
+        <View style={styles.hero}>
+          <CampusPhoto />
+          <GradientView
+            colors={['rgba(16,23,18,0.05)', 'rgba(16,23,18,0.96)']}
+            direction="vertical"
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.location}>
+            <MapPin size={11} color={t.colors.white} />
+            <Text style={styles.locationText}>{tr('campusLocation')}</Text>
+          </View>
+          {heroPlace && <SavePlaceButton place={heroPlace} overPhoto style={styles.heroSave} />}
+          <View style={styles.heroCopy}>
+            <Text style={styles.eyebrowPhoto}>{tr('discoveryGreeting')}</Text>
+            <Text style={styles.heroTitle}>{tr('discoveryTitle')}</Text>
+            <View style={styles.heroLine}>
+              <Text style={styles.heroBody}>{tr('discoveryBody')}</Text>
+              <Pressable
+                style={styles.heroArrow}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  heroPlace
+                    ? `${tr('details')}: ${localised(heroPlace.name, heroPlace.nameHi)}`
+                    : tr('campusExplore')
+                }
+                onPress={() => (heroPlace ? openPlace(heroPlace) : router.push('/map'))}
+              >
+                <ArrowRight size={21} color="#282013" />
+              </Pressable>
             </View>
-
-            <Text style={styles.greeting}>{tr(greetingKey())}</Text>
-            <Text style={styles.heroTitle}>{tr('welcome')}</Text>
-            <Text style={styles.heroSub}>{tr('university')}</Text>
-
-            {/* Real frosted glass over the mesh. The colours behind it stay
-                readable through the blur, which a flat translucent panel
-                cannot do — it just greys them. */}
-            <BlurView
-              intensity={28}
-              tint="light"
-              experimentalBlurMethod="dimezisBlurView"
-              style={styles.stats}
-            >
-              <Stat value={buildings.length} label={tr('statBuildings')} loading={loading} />
-              <View style={styles.statDivider} />
-              <Stat value={spots.length} label={tr('statHeritage')} loading={loading} />
-              <View style={styles.statDivider} />
-              <Stat value={93} label={tr('statAcres')} />
-            </BlurView>
-          </SafeAreaView>
-        </MeshGradient>
-
-        <View style={styles.searchLift}>
+          </View>
+        </View>
+        <View style={styles.body}>
           <Pressable
             style={styles.search}
             onPress={() => router.push('/buildings')}
-            accessibilityRole="search"
-            accessibilityLabel="Search the campus"
+            accessibilityRole="button"
+            accessibilityLabel={tr('searchHome')}
           >
-            <Search size={18} color={t.colors.textMuted} />
+            <Search size={19} color={t.colors.accent} />
             <Text style={styles.searchText}>{tr('searchHome')}</Text>
+            <SlidersHorizontal size={16} color={t.colors.textMuted} />
           </Pressable>
-        </View>
-
-        {/* First card after the search, not last on the page: "walk me to the
-            nearest thing" is the likeliest task for someone standing on
-            campus, and burying it below the fold made it a secret. */}
-        {closest && (
-          <FadeInUp index={0}>
-            <PressCard
-              style={styles.banner}
+          <View style={styles.actions}>
+            <QuickAction
+              icon={MapIcon}
+              label={tr('actionMap')}
+              onPress={() => router.push('/map')}
+            />
+            <QuickAction
+              icon={Landmark}
+              label={tr('actionTourist')}
+              onPress={() => router.push('/tourist')}
+            />
+            <QuickAction
+              icon={ScanLine}
+              label={tr('actionScan')}
+              onPress={() => router.push('/scan')}
+            />
+            <QuickAction
+              icon={CloudDownload}
+              label={tr('actionOffline')}
+              onPress={() => router.push('/offline')}
+            />
+          </View>
+          {stale && <OfflineNotice cachedAt={cachedAt} />}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{tr('worthDiscovering')}</Text>
+            <Pressable
+              style={styles.viewAll}
+              onPress={() => router.push('/buildings')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.link}>{tr('seeAll')}</Text>
+              <ArrowRight size={13} color={t.colors.accent} />
+            </Pressable>
+          </View>
+          {loading && discoveries.length === 0 ? (
+            <View style={styles.stories}>
+              <Shimmer style={styles.skeleton} />
+              <Shimmer style={styles.skeleton} />
+            </View>
+          ) : error && discoveries.length === 0 ? (
+            <Pressable onPress={reload} accessibilityRole="button">
+              <Text style={styles.notice}>
+                {error} {tr('tapToRetry')}
+              </Text>
+            </Pressable>
+          ) : discoveries.length === 0 ? (
+            <Text style={styles.notice}>{tr('homeEmpty')}</Text>
+          ) : (
+            <View style={styles.stories}>
+              {discoveries.map((place) => (
+                <View key={place.id} style={styles.storyWrap}>
+                  <Story place={place} onPress={() => openPlace(place)} />
+                </View>
+              ))}
+            </View>
+          )}
+          <Feature
+            icon={Headphones}
+            title={tr('guideStory')}
+            body={tr('guideStoryBody')}
+            onPress={() => router.push('/tourist')}
+          />
+          <Feature
+            icon={CloudDownload}
+            title={tr('campusOfflineTitle')}
+            body={tr('campusOfflineBody')}
+            onPress={() => router.push('/offline')}
+          />
+          {hasCampusTour && (
+            <Feature
+              icon={Rotate3d}
+              title={tr('actionTour')}
+              body={
+                offline
+                  ? tr('actionTourOffline')
+                  : tourFailed
+                    ? tr('tourFailed')
+                    : tr('actionTourBody')
+              }
+              disabled={offline}
+              onPress={() => {
+                void openCampusTour(lang, { toolbar: t.colors.bg, controls: t.colors.text }).then(
+                  (opened) => setTourFailed(!opened),
+                )
+              }}
+            />
+          )}
+          {closest && here && (
+            <Feature
+              icon={Navigation}
+              title={localised(closest.name, closest.nameHi) ?? closest.name}
+              body={tr('awayTapWalk', {
+                distance: formatDistance(distanceMetres(here.coords, closest)),
+              })}
               onPress={() =>
                 router.push({
                   pathname: '/navigate',
                   params: {
                     lat: String(closest.latitude),
                     lng: String(closest.longitude),
-                    name: closest.name,
+                    name: localised(closest.name, closest.nameHi),
                   },
                 })
               }
-            >
-              <GradientView colors={t.gradients.night} style={styles.bannerFill}>
-                <View style={styles.bannerIcon}>
-                  <Navigation size={18} color={t.colors.onBrand} />
-                </View>
-                <View style={styles.bannerBody}>
-                  <Text style={styles.bannerLabel}>{tr('closestNow')}</Text>
-                  <Text style={styles.bannerTitle} numberOfLines={1}>
-                    {closest.name}
-                  </Text>
-                  <Text style={styles.bannerText}>
-                    {tr('awayTapWalk', {
-                      distance: formatDistance(distanceMetres(here!.coords, closest)),
-                    })}
-                  </Text>
-                </View>
-                <View style={styles.bannerArrow}>
-                  <ChevronRight size={20} color={t.colors.onBrand} />
-                </View>
-              </GradientView>
-            </PressCard>
-          </FadeInUp>
-        )}
-
-        <FadeInUp index={0}>
-          <View style={styles.actions}>
-            <Action
-              gradient={t.gradients.saffron}
-              icon={<MapIcon size={22} color={t.colors.onBrand} />}
-              title={tr('actionMap')}
-              body={tr('actionMapBody')}
-              onPress={() => router.push('/map')}
             />
-            <Action
-              gradient={t.gradients.teal}
-              icon={<Landmark size={22} color={t.colors.onBrand} />}
-              title={tr('actionTourist')}
-              body={tr('actionTouristBody')}
-              onPress={() => router.push('/tourist')}
-            />
-            <Action
-              gradient={t.gradients.violet}
-              icon={<ScanLine size={22} color={t.colors.onBrand} />}
-              title={tr('actionScan')}
-              body={tr('actionScanBody')}
-              onPress={() => router.push('/scan')}
-            />
-            <Action
-              gradient={t.gradients.sky}
-              icon={<CloudDownload size={22} color={t.colors.onBrand} />}
-              title={tr('actionOffline')}
-              body={tr('actionOfflineBody')}
-              onPress={() => router.push('/offline')}
-            />
-          </View>
-        </FadeInUp>
-
-        <FadeInUp index={1}>
-          <SectionHeader
-            title={here ? tr('nearestToYou') : tr('startExploring')}
-            action={tr('seeAll')}
-            onPress={() => router.push('/buildings')}
-          />
-        </FadeInUp>
-
-        {loading && places.length === 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rail}>
-            <View style={styles.railInner}>
-              {[0, 1, 2].map((key) => (
-                <View key={key} style={styles.nearCard}>
-                  <Shimmer style={styles.nearThumb} />
-                  <Shimmer style={styles.nearLine} />
-                  <Shimmer style={[styles.nearLine, styles.nearLineShort]} />
-                </View>
-              ))}
-            </View>
-          </ScrollView>
-        ) : nearby.length === 0 ? (
-          <FadeInUp index={2}>
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>{tr('homeEmpty')}</Text>
-            </View>
-          </FadeInUp>
-        ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rail}>
-            <View style={styles.railInner}>
-              {nearby.map((place, index) => (
-                <FadeInUp key={place.id} index={index}>
-                  <NearCard
-                    place={place}
-                    metres={here ? distanceMetres(here.coords, place) : null}
-                    onPress={() => openPlace(place)}
-                  />
-                </FadeInUp>
-              ))}
-            </View>
-          </ScrollView>
-        )}
-
-        <FadeInUp index={2}>
-          <SectionHeader title={tr('exploreByCategory')} />
-        </FadeInUp>
-
-        <View style={styles.grid}>
-          {CATEGORIES.map((entry, index) => (
-            <FadeInUp key={entry.value} index={index} style={styles.gridCell}>
-              <PressCard
-                onPress={() =>
-                  router.push({
-                    pathname: '/buildings',
-                    params: { category: entry.value },
-                  })
-                }
-              >
-                {/* The tile is a plain card; the category's colour appears
-                    only in its icon — the same colour that marks it on the map
-                    and on the printed signboard, used as information rather
-                    than as decoration. */}
-                <View style={styles.category}>
-                  <View
-                    style={[
-                      styles.categoryIconWrap,
-                      { backgroundColor: t.categoryTint(entry.value) },
-                    ]}
-                  >
-                    <CategoryIcon
-                      category={entry.value}
-                      size={19}
-                      color={t.categoryColor(entry.value)}
-                    />
-                  </View>
-                  <Text style={styles.categoryLabel}>{tr(entry.labelKey)}</Text>
-                  {/* Muted rather than tinted: at 10.5px a mid-tone amber on
-                      white falls under the contrast a number needs. */}
-                  <Text style={styles.categoryCount}>
-                    {(counts[entry.value] ?? 0) === 1
-                      ? tr('placeOne')
-                      : tr('placeMany', { n: counts[entry.value] ?? 0 })}
-                  </Text>
-                </View>
-              </PressCard>
-            </FadeInUp>
-          ))}
+          )}
         </View>
-
       </ScrollView>
-    </View>
+    </SafeAreaView>
   )
 }
 
-function Stat({
-  value,
+function QuickAction({
+  icon: Icon,
   label,
-  loading = false,
-}: {
-  value: number
-  label: string
-  loading?: boolean
-}) {
-  const styles = useThemedStyles(makeStyles)
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{loading ? '—' : value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  )
-}
-
-function SectionHeader({
-  title,
-  action,
   onPress,
 }: {
-  title: string
-  action?: string
-  onPress?: () => void
+  icon: typeof MapIcon
+  label: string
+  onPress: () => void
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   return (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {action && onPress ? (
-        <Pressable onPress={onPress} hitSlop={10} style={styles.sectionAction}>
-          <Text style={styles.sectionActionText}>{action}</Text>
-          <ChevronRight size={14} color={t.colors.brand} />
-        </Pressable>
-      ) : null}
-    </View>
-  )
-}
-
-function Action({
-  gradient,
-  icon,
-  title,
-  body,
-  onPress,
-}: {
-  gradient: Gradient
-  icon: React.ReactNode
-  title: string
-  body: string
-  onPress: () => void
-}) {
-  const styles = useThemedStyles(makeStyles)
-
-  return (
-    <PressCard style={styles.actionCell} onPress={onPress}>
-      {/* A white card with one small colour-filled tile on it, rather than
-          four full-bleed rainbow panels. Colour here marks which action it is;
-          it is not the surface itself. Four saturated tiles competing at equal
-          weight was the thing that made this screen read as decorated. */}
-      <View style={styles.action}>
-        <GradientTile colors={gradient} size={40} radius={13}>
-          {icon}
-        </GradientTile>
-        <Text style={styles.actionTitle}>{title}</Text>
-        <Text style={styles.actionBody}>{body}</Text>
+    <Pressable style={styles.action} onPress={onPress} accessibilityRole="button">
+      <View style={styles.actionIcon}>
+        <Icon size={22} color={t.colors.accent} strokeWidth={1.6} />
       </View>
-    </PressCard>
+      <Text style={styles.actionLabel}>{label}</Text>
+    </Pressable>
   )
 }
 
-function NearCard({
-  place,
-  metres,
-  onPress,
-}: {
-  place: Place
-  metres: number | null
-  onPress: () => void
-}) {
+function Story({ place, onPress }: { place: Place; onPress: () => void }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { t: tr } = useI18n()
   const localised = useLocalised()
+  const cat = categoryKey(place.category)
   return (
-    <PressCard onPress={onPress}>
-      <View style={styles.nearCard}>
-        <GradientView
-          colors={place.kind === 'spot' ? t.gradients.saffron : t.categoryGradient(place.category)}
-          style={styles.nearThumb}
-        >
+    <FadeInUp>
+      <PressCard style={styles.story} onPress={onPress}>
+        <View style={styles.storyPhoto}>
           {place.coverPhoto ? (
-            <CoverImage
-              uri={toThumbnailUrl(place.coverPhoto)}
-              fallbackUri={place.coverPhoto}
-              recyclingKey={place.id}
-            />
+            <CoverImage uri={toThumbnailUrl(place.coverPhoto)} fallbackUri={place.coverPhoto} />
           ) : (
-            <CategoryIcon category={place.category} size={26} color={t.colors.onBrand} />
+            <CategoryIcon category={place.category} size={36} color={t.colors.accent} />
           )}
-        </GradientView>
-
-        <Text style={styles.nearName} numberOfLines={2}>
-          {localised(place.name, place.nameHi)}
-        </Text>
-
-        {metres !== null ? (
-          <View style={styles.nearMeta}>
-            <Footprints size={12} color={t.colors.textMuted} />
-            <Text style={styles.nearMetaText}>{formatDistance(metres)}</Text>
-          </View>
-        ) : (
-          <Text style={styles.nearMetaText} numberOfLines={1}>
-            {place.kind === 'spot' ? tr('heritageSite') : (place.category ?? tr('onCampusPlace'))}
+        </View>
+        <View style={styles.storyCopy}>
+          <Text style={styles.storyCategory}>{cat ? tr(cat) : tr('placeWord')}</Text>
+          <Text style={styles.storyName} numberOfLines={3}>
+            {localised(place.name, place.nameHi)}
           </Text>
-        )}
-      </View>
-    </PressCard>
+          <View style={styles.storyFoot}>
+            <Text style={styles.storyDesc} numberOfLines={2}>
+              {localised(place.shortDesc, place.shortDescHi) || tr('onCampusPlace')}
+            </Text>
+            <ArrowRight size={14} color={t.colors.accent} />
+          </View>
+        </View>
+      </PressCard>
+    </FadeInUp>
   )
 }
 
-const NEAR_WIDTH = 158
+function Feature({
+  icon: Icon,
+  title,
+  body,
+  onPress,
+  disabled = false,
+}: {
+  icon: typeof MapIcon
+  title: string
+  body: string
+  onPress: () => void
+  disabled?: boolean
+}) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
+  return (
+    <Pressable
+      style={[styles.feature, disabled && { opacity: 0.5 }]}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+    >
+      <Icon size={24} color={t.colors.accent} strokeWidth={1.6} />
+      <View style={styles.featureCopy}>
+        <Text style={styles.featureTitle}>{title}</Text>
+        <Text style={styles.featureBody}>{body}</Text>
+      </View>
+      <ArrowRight size={16} color={t.colors.accent} />
+    </Pressable>
+  )
+}
 
-const makeStyles = (t: Theme) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: t.colors.bg },
-  content: { paddingBottom: spacing.xxl },
-
-  hero: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl + spacing.xl,
-    borderBottomLeftRadius: radius.xxl,
-    borderBottomRightRadius: radius.xxl,
-    overflow: 'hidden',
-  },
-  heroTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: spacing.sm,
-  },
-  live: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  liveHalo: {
-    position: 'absolute',
-    left: 0,
-    width: 8,
-    height: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7FD293' },
-  liveCore: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7FD293' },
-  liveText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 11.5,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.82)',
-  },
-  heroActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  iconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  greeting: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13.5,
-    color: 'rgba(255,255,255,0.74)',
-    marginTop: spacing.xl,
-  },
-  heroTitle: {
-    fontFamily: fonts.display,
-    fontSize: 34,
-    lineHeight: 40,
-    letterSpacing: -1,
-    color: t.colors.onBrand,
-    marginTop: 3,
-  },
-  heroSub: {
-    fontFamily: fonts.body,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.68)',
-    marginTop: 5,
-  },
-
-  stats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.xl,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.24)',
-    paddingVertical: spacing.md + 2,
-  },
-  stat: { flex: 1, alignItems: 'center' },
-  statDivider: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.18)' },
-  statValue: {
-    fontFamily: fonts.display,
-    fontSize: 22,
-    letterSpacing: -0.5,
-    color: t.colors.onBrand,
-    // Numbers that change as data loads must not shift the labels under them.
-    fontVariant: ['tabular-nums'],
-  },
-  statLabel: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 10.5,
-    letterSpacing: 0.2,
-    color: 'rgba(255,255,255,0.68)',
-    marginTop: 2,
-  },
-
-  searchLift: { paddingHorizontal: spacing.lg, marginTop: -28 },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    height: 52,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: t.colors.surface,
-    borderRadius: radius.lg,
-    ...t.shadow.lift,
-  },
-  searchText: { fontFamily: fonts.body, fontSize: 14, color: t.colors.textMuted },
-
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    gap: spacing.md,
-  },
-  actionCell: { width: '47.6%', flexGrow: 1 },
-  action: {
-    backgroundColor: t.colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: t.colors.border,
-    padding: spacing.md,
-    paddingTop: spacing.md + 2,
-    gap: 3,
-    minHeight: 112,
-    ...t.shadow.soft,
-  },
-  actionTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 14.5,
-    letterSpacing: -0.2,
-    color: t.colors.text,
-    marginTop: spacing.sm,
-  },
-  actionBody: { fontFamily: fonts.body, fontSize: 11.5, color: t.colors.textMuted },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    marginTop: spacing.xl,
-    marginBottom: spacing.md,
-  },
-  sectionTitle: {
-    fontFamily: fonts.heading,
-    fontSize: 18,
-    letterSpacing: -0.3,
-    color: t.colors.text,
-  },
-  sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  sectionActionText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.brand },
-
-  rail: { flexGrow: 0 },
-  railInner: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    // Room for the card shadows, which a tight ScrollView would clip.
-    paddingVertical: spacing.xs,
-  },
-  nearCard: {
-    width: NEAR_WIDTH,
-    backgroundColor: t.colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    gap: spacing.sm,
-    ...t.shadow.soft,
-  },
-  nearThumb: {
-    height: 74,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nearName: { fontFamily: fonts.bodyMedium, fontSize: 13.5, color: t.colors.text, minHeight: 34 },
-  nearMeta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  nearMetaText: { fontFamily: fonts.body, fontSize: 11.5, color: t.colors.textMuted },
-  nearLine: { height: 11, borderRadius: 6 },
-  nearLineShort: { width: '55%' },
-
-  empty: {
-    marginHorizontal: spacing.lg,
-    backgroundColor: t.colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    ...t.shadow.soft,
-  },
-  emptyText: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: t.colors.textMuted },
-
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: spacing.lg,
-    gap: spacing.md,
-  },
-  gridCell: { width: '30.6%', flexGrow: 1 },
-  category: {
-    backgroundColor: t.colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: t.colors.border,
-    paddingVertical: spacing.md + 2,
-    paddingHorizontal: spacing.sm,
-    alignItems: 'center',
-    gap: 2,
-    ...t.shadow.soft,
-  },
-  categoryIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 5,
-  },
-  categoryLabel: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 12.5,
-    color: t.colors.text,
-    textAlign: 'center',
-  },
-  categoryCount: { fontFamily: fonts.bodyMedium, fontSize: 10.5, color: t.colors.textMuted },
-
-  banner: { marginHorizontal: spacing.lg, marginTop: spacing.lg },
-  bannerFill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderRadius: radius.xl,
-    overflow: 'hidden',
-    padding: spacing.lg,
-    ...t.shadow.lift,
-  },
-  bannerIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerBody: { flex: 1 },
-  bannerLabel: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 10.5,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.6)',
-  },
-  bannerTitle: { fontFamily: fonts.heading, fontSize: 16, color: t.colors.onBrand, marginTop: 1 },
-  bannerText: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    lineHeight: 18,
-    color: 'rgba(255,255,255,0.76)',
-    marginTop: 3,
-  },
-  bannerArrow: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-})
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: t.colors.bg },
+    content: { paddingBottom: 26 },
+    body: { paddingHorizontal: 22 },
+    hero: {
+      height: 338,
+      marginHorizontal: 12,
+      borderRadius: 24,
+      overflow: 'hidden',
+      backgroundColor: t.colors.surfaceAlt,
+    },
+    location: {
+      position: 'absolute',
+      top: 18,
+      left: 18,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      backgroundColor: 'rgba(19,35,25,0.65)',
+      borderWidth: 1,
+      borderColor: 'rgba(247,239,207,0.22)',
+      borderRadius: 25,
+    },
+    locationText: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 8,
+      letterSpacing: 1.2,
+      color: t.colors.white,
+    },
+    heroSave: { position: 'absolute', right: 16, top: 14 },
+    heroCopy: { position: 'absolute', bottom: 22, left: 23, right: 23 },
+    eyebrowPhoto: { fontFamily: fonts.bodySemi, fontSize: 8, letterSpacing: 1.4, color: '#E5CEA2' },
+    heroTitle: {
+      fontFamily: fonts.display,
+      fontSize: 35,
+      lineHeight: 39,
+      letterSpacing: -0.6,
+      color: '#FFF8E7',
+      marginTop: 11,
+      marginBottom: 16,
+    },
+    heroLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    heroBody: { fontFamily: fonts.body, fontSize: 11, lineHeight: 17, color: '#DFDFD0', flex: 1 },
+    heroArrow: {
+      width: 45,
+      height: 45,
+      borderRadius: 23,
+      backgroundColor: '#DEC28E',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    search: {
+      height: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 11,
+      paddingHorizontal: 15,
+      backgroundColor: t.colors.surface,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+      borderRadius: 15,
+      marginTop: 17,
+      marginBottom: 19,
+    },
+    searchText: { fontFamily: fonts.body, fontSize: 12, color: t.colors.textMuted, flex: 1 },
+    actions: { flexDirection: 'row', gap: 8, marginBottom: 22 },
+    action: { flex: 1, alignItems: 'center', gap: 8, minHeight: 70 },
+    actionIcon: {
+      width: 60,
+      height: 47,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+      borderRadius: 15,
+      backgroundColor: t.colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    actionLabel: {
+      fontFamily: fonts.body,
+      fontSize: 10,
+      color: t.colors.textMuted,
+      textAlign: 'center',
+    },
+    section: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+      marginBottom: 10,
+    },
+    sectionTitle: {
+      fontFamily: fonts.heading,
+      fontSize: 18,
+      letterSpacing: -0.4,
+      color: t.colors.text,
+      flex: 1,
+    },
+    viewAll: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 },
+    link: { fontFamily: fonts.body, fontSize: 10, color: t.colors.accent },
+    stories: { flexDirection: 'row', gap: 12 },
+    storyWrap: { flex: 1, minWidth: 0 },
+    story: {
+      borderRadius: 17,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: t.colors.border,
+      backgroundColor: t.colors.surface,
+    },
+    storyPhoto: {
+      height: 122,
+      backgroundColor: t.colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    storyCopy: { padding: 12 },
+    storyCategory: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 8,
+      letterSpacing: 1.2,
+      textTransform: 'uppercase',
+      color: t.colors.accent,
+    },
+    storyName: {
+      fontFamily: fonts.display,
+      fontSize: 21,
+      lineHeight: 25,
+      color: t.colors.text,
+      marginTop: 7,
+      marginBottom: 9,
+      minHeight: 50,
+    },
+    storyFoot: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    storyDesc: {
+      fontFamily: fonts.body,
+      fontSize: 9,
+      lineHeight: 14,
+      color: t.colors.textMuted,
+      flex: 1,
+    },
+    feature: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 13,
+      backgroundColor: t.colors.brandSoft,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+      borderRadius: 16,
+      padding: 17,
+      marginTop: 20,
+    },
+    featureCopy: { flex: 1 },
+    featureTitle: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 12,
+      lineHeight: 18,
+      color: t.colors.text,
+    },
+    featureBody: {
+      fontFamily: fonts.body,
+      fontSize: 10,
+      lineHeight: 16,
+      color: t.colors.textMuted,
+      marginTop: 5,
+    },
+    skeleton: { height: 230, flex: 1, borderRadius: 17 },
+    notice: {
+      fontFamily: fonts.body,
+      fontSize: 13,
+      lineHeight: 20,
+      color: t.colors.textMuted,
+      paddingVertical: 20,
+    },
+  })

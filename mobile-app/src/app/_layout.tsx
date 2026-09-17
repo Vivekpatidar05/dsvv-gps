@@ -4,19 +4,17 @@ import { Stack, useRouter } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useFonts } from 'expo-font'
-// Imported from the per-weight subpaths, not the package root. The root
-// re-exports every weight, and Metro bundles whatever is reachable — the
-// previous build shipped eighteen weights of Inter, about six megabytes of
-// font nobody could see. These six are the six the app actually uses.
-import { Sora_600SemiBold } from '@expo-google-fonts/sora/600SemiBold'
-import { Sora_700Bold } from '@expo-google-fonts/sora/700Bold'
-import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular'
-import { Manrope_500Medium } from '@expo-google-fonts/manrope/500Medium'
+// Per-weight imports keep unused font weights out of the Android bundle.
+import { PlayfairDisplay_400Regular } from '@expo-google-fonts/playfair-display/400Regular'
 import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold'
-import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold'
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular'
+import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium'
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold'
+import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { ThemeProvider, useTheme } from '@/lib/ThemeContext'
 import { LanguageProvider } from '@/lib/i18n'
+import { SavedPlacesProvider } from '@/lib/saved-places'
 import { fonts } from '@/lib/theme'
 import { isConfigured, missingEnv } from '@/lib/env'
 import { SetupNeeded } from '@/components/SetupNeeded'
@@ -30,12 +28,12 @@ SplashScreen.preventAutoHideAsync()
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Sora_600SemiBold,
-    Sora_700Bold,
-    Manrope_400Regular,
-    Manrope_500Medium,
+    PlayfairDisplay_400Regular,
     Manrope_600SemiBold,
-    Manrope_700Bold,
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
   })
 
   useEffect(() => {
@@ -54,9 +52,11 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
         <LanguageProvider>
-          <ErrorBoundary>
-            <Chrome />
-          </ErrorBoundary>
+          <SavedPlacesProvider>
+            <ErrorBoundary>
+              <Chrome />
+            </ErrorBoundary>
+          </SavedPlacesProvider>
         </LanguageProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

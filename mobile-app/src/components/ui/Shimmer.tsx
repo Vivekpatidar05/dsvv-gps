@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Animated, Easing, StyleSheet, View, type ViewStyle } from 'react-native'
 import { radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
-import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useThemedStyles } from '@/lib/ThemeContext'
 
 /**
  * A shimmering placeholder block.

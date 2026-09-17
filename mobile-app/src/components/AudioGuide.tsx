@@ -47,7 +47,7 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
 
         <View style={styles.text}>
           <Text style={styles.title}>
-            {guide.speaking ? tr('playingAudioGuide') : tr('playAudioGuide')}
+            {guide.speaking ? tr('playingAudioGuide') : tr('hearStory')}
           </Text>
           <View style={styles.sub}>
             {/* A moving wave while it plays: the card should visibly be
@@ -60,7 +60,7 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
             <Text style={styles.subText}>
               {guide.speaking
                 ? tr('inLanguage', { lang: guide.active.label })
-                : tr('listenWhileWalk')}
+                : tr('personalAudio')}
             </Text>
           </View>
         </View>
@@ -117,10 +117,11 @@ export function AudioGuide({ guide }: { guide: AudioGuideState }) {
 const makeStyles = (t: Theme) => StyleSheet.create({
   card: {
     backgroundColor: t.colors.surface,
+    borderWidth: 1,
+    borderColor: t.colors.border,
     borderRadius: radius.lg,
     padding: spacing.md,
     marginTop: spacing.lg,
-    ...t.shadow.soft,
   },
   main: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   play: {
@@ -134,9 +135,9 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   text: { flex: 1 },
-  title: { fontFamily: fonts.heading, fontSize: 15, color: t.colors.text },
+  title: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.text },
   sub: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  subText: { fontFamily: fonts.body, fontSize: 12, color: t.colors.textMuted },
+  subText: { fontFamily: fonts.body, fontSize: 9, lineHeight: 14, color: t.colors.textMuted, flex: 1 },
   langs: { flexDirection: 'row', gap: 4 },
   lang: {
     minWidth: 36,
@@ -147,7 +148,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  langActive: { backgroundColor: t.colors.accent, ...t.shadow.soft },
+  langActive: { backgroundColor: t.colors.brand },
   langText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.textMuted },
   langTextActive: { color: t.colors.onBrand },
   notice: {

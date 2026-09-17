@@ -16,6 +16,7 @@
  * brand-deep splash colour set in app.json.
  */
 import { mkdir } from 'node:fs/promises'
+import { Buffer } from 'node:buffer'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'

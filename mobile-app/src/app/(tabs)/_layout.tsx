@@ -19,11 +19,13 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="index" options={{ title: 'Discover' }} />
+      <Tabs.Screen name="buildings" options={{ title: 'Places' }} />
       <Tabs.Screen name="map" options={{ title: 'Map' }} />
-      <Tabs.Screen name="buildings" options={{ title: 'Buildings' }} />
-      <Tabs.Screen name="tourist" options={{ title: 'Tourist' }} />
-      <Tabs.Screen name="scan" options={{ title: 'Scan QR' }} />
+      <Tabs.Screen name="saved" options={{ title: 'Saved' }} />
+      <Tabs.Screen name="more" options={{ title: 'More' }} />
+      <Tabs.Screen name="tourist" options={{ title: 'Heritage', href: null }} />
+      <Tabs.Screen name="scan" options={{ title: 'Scan QR', href: null }} />
     </Tabs>
   )
 }

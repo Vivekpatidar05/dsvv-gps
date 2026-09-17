@@ -1,0 +1,243 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import * as Location from 'expo-location'
+import { ArrowDownAZ, Bookmark, Search } from 'lucide-react-native'
+import { usePlaces } from '@/hooks/usePlaces'
+import { placeKey, useSavedPlaces } from '@/lib/saved-places'
+import { categoryKey, useI18n, useLocalised } from '@/lib/i18n'
+import { distanceMetres } from '@/lib/geo'
+import { fonts, type Theme } from '@/lib/theme'
+import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { CampusHeader } from './ui/CampusHeader'
+import { SearchField } from './ui/SearchField'
+import { FilterChips } from './ui/Chips'
+import { PlaceRow } from './ui/PlaceRow'
+import { ListSkeleton } from './ui/Shimmer'
+import { Button } from './ui/Button'
+import { OfflineNotice } from './OfflineNotice'
+
+export function PlacesScreen({ savedOnly = false }: { savedOnly?: boolean }) {
+  const t = useTheme()
+  const styles = useThemedStyles(makeStyles)
+  const { t: tr } = useI18n()
+  const localised = useLocalised()
+  const router = useRouter()
+  const params = useLocalSearchParams<{ category?: string }>()
+  const query = usePlaces()
+  const saved = useSavedPlaces()
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('all')
+  const [sortByName, setSortByName] = useState(false)
+  const [here, setHere] = useState<Location.LocationObject | null>(null)
+
+  useEffect(() => {
+    setCategory(params.category || 'all')
+  }, [params.category])
+  useEffect(() => {
+    let cancelled = false
+    Location.getForegroundPermissionsAsync()
+      .then(({ granted }) => (granted ? Location.getCurrentPositionAsync({}) : null))
+      .then((position) => {
+        if (!cancelled && position) setHere(position)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const places = useMemo(() => {
+    const current = query.places.filter((place) => place.slug)
+    if (!savedOnly) return current
+    const fresh = new Map(current.map((place) => [placeKey(place), place]))
+    return saved.places.map((place) => fresh.get(placeKey(place)) ?? place)
+  }, [query.places, saved.places, savedOnly])
+  const filters = useMemo(
+    () => [
+      { value: 'all', label: tr('catAll') },
+      ...Array.from(
+        new Set(
+          places
+            .map((place) => place.category)
+            .filter((category): category is string => Boolean(category)),
+        ),
+      ).map((value) => {
+        const key = categoryKey(value)
+        return { value, label: key ? tr(key) : value }
+      }),
+    ],
+    [places, tr],
+  )
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const result = places.filter(
+      (place) =>
+        (category === 'all' || place.category === category) &&
+        (!term ||
+          [
+            place.name,
+            place.nameHi,
+            place.shortDesc,
+            place.shortDescHi,
+            place.category,
+            ...(place.altNames ?? []),
+          ].some((value) => value?.toLowerCase().includes(term))),
+    )
+    if (here && !sortByName)
+      return result.sort((a, b) => distanceMetres(here.coords, a) - distanceMetres(here.coords, b))
+    if (sortByName)
+      return result.sort((a, b) =>
+        (localised(a.name, a.nameHi) ?? a.name).localeCompare(
+          localised(b.name, b.nameHi) ?? b.name,
+        ),
+      )
+    return result
+  }, [places, search, category, here, sortByName, localised])
+  const loading = savedOnly ? !saved.ready && !saved.loadFailed : query.loading
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <CampusHeader />
+      <View style={styles.heading}>
+        <Text style={styles.eyebrow}>{tr(savedOnly ? 'savedEyebrow' : 'placesEyebrow')}</Text>
+        <Text style={styles.title}>{tr(savedOnly ? 'savedTitle' : 'placesTitle')}</Text>
+        <Text style={styles.subtitle}>{tr(savedOnly ? 'savedSubtitle' : 'placesSubtitle')}</Text>
+      </View>
+      <SearchField
+        value={search}
+        onChange={setSearch}
+        placeholder={tr(savedOnly ? 'searchSaved' : 'searchPlaces')}
+      />
+      {!savedOnly && <FilterChips options={filters} value={category} onChange={setCategory} />}
+      <View style={styles.resultHead}>
+        <Text style={styles.count}>
+          {loading && places.length === 0
+            ? tr('loading')
+            : tr(visible.length === 1 ? 'placeOne' : 'placeMany', { n: visible.length })}
+        </Text>
+        <Pressable
+          style={styles.sort}
+          accessibilityRole="button"
+          accessibilityLabel={tr('sortPlaces')}
+          accessibilityState={{ selected: sortByName }}
+          onPress={() => setSortByName((value) => !value)}
+        >
+          <ArrowDownAZ size={14} color={t.colors.accent} />
+          <Text style={styles.sortLabel}>
+            {sortByName ? tr('sortName') : here ? tr('sortNearest') : tr('sortFeatured')}
+          </Text>
+        </Pressable>
+      </View>
+      {query.stale && (
+        <View style={styles.notice}>
+          <OfflineNotice cachedAt={query.cachedAt} />
+        </View>
+      )}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={query.refreshing}
+            onRefresh={query.reload}
+            tintColor={t.colors.accent}
+          />
+        }
+      >
+        {loading && places.length === 0 && <ListSkeleton count={5} />}
+        {savedOnly && saved.loadFailed && <Text style={styles.error}>{tr('savedLoadFailed')}</Text>}
+        {!savedOnly && query.error && (
+          <Pressable accessibilityRole="button" onPress={query.reload}>
+            <Text style={styles.error}>
+              {query.error} {tr('tapToRetry')}
+            </Text>
+          </Pressable>
+        )}
+        {!loading && !(savedOnly && saved.loadFailed) && visible.length === 0 && (
+          <View style={styles.empty}>
+            {savedOnly ? (
+              <Bookmark size={38} color={t.colors.accent} />
+            ) : (
+              <Search size={38} color={t.colors.accent} />
+            )}
+            <Text style={styles.emptyTitle}>
+              {tr(savedOnly && places.length === 0 ? 'savedEmptyTitle' : 'nothingMatches')}
+            </Text>
+            <Text style={styles.emptyBody}>
+              {tr(savedOnly && places.length === 0 ? 'savedEmptyBody' : 'tryDifferentSearch')}
+            </Text>
+            {savedOnly && places.length === 0 && (
+              <Button
+                label={tr('startExploring')}
+                onPress={() => router.push('/buildings')}
+                style={styles.emptyAction}
+              />
+            )}
+          </View>
+        )}
+        {visible.map((place) => (
+          <PlaceRow
+            key={placeKey(place)}
+            place={place}
+            metres={here ? distanceMetres(here.coords, place) : null}
+          />
+        ))}
+      </ScrollView>
+    </SafeAreaView>
+  )
+}
+
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: t.colors.bg },
+    heading: { paddingHorizontal: 22, paddingTop: 13, paddingBottom: 19 },
+    eyebrow: {
+      fontFamily: fonts.bodySemi,
+      fontSize: 9,
+      letterSpacing: 1.7,
+      color: t.colors.accent,
+    },
+    title: {
+      fontFamily: fonts.display,
+      fontSize: 33,
+      lineHeight: 40,
+      letterSpacing: -0.7,
+      color: t.colors.text,
+      marginVertical: 10,
+    },
+    subtitle: { fontFamily: fonts.body, fontSize: 12, lineHeight: 20, color: t.colors.textMuted },
+    resultHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 22,
+      marginTop: 6,
+      marginBottom: 8,
+    },
+    count: { fontFamily: fonts.body, fontSize: 10, color: t.colors.textMuted },
+    sort: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 },
+    sortLabel: { fontFamily: fonts.body, fontSize: 10, color: t.colors.accent },
+    list: { paddingHorizontal: 22, paddingBottom: 24 },
+    notice: { paddingHorizontal: 22 },
+    error: { color: t.colors.danger, fontFamily: fonts.body, fontSize: 12, paddingVertical: 16 },
+    empty: { alignItems: 'center', paddingVertical: 45, paddingHorizontal: 15 },
+    emptyTitle: {
+      fontFamily: fonts.display,
+      fontSize: 26,
+      color: t.colors.text,
+      marginTop: 15,
+      marginBottom: 11,
+      textAlign: 'center',
+    },
+    emptyBody: {
+      fontFamily: fonts.body,
+      fontSize: 12,
+      lineHeight: 20,
+      color: t.colors.textMuted,
+      textAlign: 'center',
+    },
+    emptyAction: { alignSelf: 'stretch', marginTop: 22 },
+  })

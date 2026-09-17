@@ -26,6 +26,9 @@ export function OfflineNotice({
 
   const describeAge = (at: number | null): string => {
     if (!at) return tr('savedEarlier')
+    // Cache age is explicitly a wall-clock value, so it must sample the clock
+    // when this notice renders.
+    // eslint-disable-next-line react-hooks/purity
     const minutes = Math.floor((Date.now() - at) / 60000)
     if (minutes < 1) return tr('savedJustNow')
     if (minutes < 60) return tr('savedMinutesAgo', { n: minutes })

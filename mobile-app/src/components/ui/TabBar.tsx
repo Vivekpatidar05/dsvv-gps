@@ -1,40 +1,36 @@
-import { useEffect, useRef } from 'react'
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 // From expo-router's own re-export, not @react-navigation/bottom-tabs: expo-router
 // vendors its own copy of the tab navigator, and the two props types are
 // structurally different enough that TypeScript rejects the swap.
 import type { BottomTabBarProps } from 'expo-router/tabs'
-import { Building2, House, Landmark, Map, ScanLine } from 'lucide-react-native'
-import { fonts, glow, radius, spacing } from '@/lib/theme'
+import { Bookmark, Building2, Compass, Ellipsis, Map } from 'lucide-react-native'
+import { fonts } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n, type StrKey } from '@/lib/i18n'
-import { GradientView } from './Gradient'
 
 const ICONS: Record<string, typeof Map> = {
-  index: House,
+  index: Compass,
   map: Map,
   buildings: Building2,
-  tourist: Landmark,
-  scan: ScanLine,
+  saved: Bookmark,
+  more: Ellipsis,
 }
 
 const LABEL_KEYS: Record<string, StrKey> = {
   index: 'tabHome',
   map: 'tabMap',
   buildings: 'tabBuildings',
-  tourist: 'tabTourist',
-  scan: 'tabScan',
+  saved: 'tabSaved',
+  more: 'tabMore',
 }
 
 /**
  * The bottom navigation.
  *
- * Replaces the default bar, which was grey icons on flat white and read as
- * unfinished next to the rest of the app. The active tab now sits on a
- * gradient pill that scales in when selected, so the current section is
- * obvious at a glance rather than being a slight difference in icon tint.
+ * A champagne map action anchors the centre. Active destinations use a quiet
+ * underline, with a dividing line above the navigation.
  *
  * The bottom inset is applied by the native SafeAreaView component rather
  * than the `useSafeAreaInsets` hook. Android draws its own navigation bar
@@ -50,23 +46,25 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   return (
     <SafeAreaView edges={['bottom']} style={styles.bar}>
       <View style={styles.row}>
-        {state.routes.map((route, index) => (
-          <TabButton
-            key={route.key}
-            name={route.name}
-            focused={state.index === index}
-            onPress={() => {
-              const event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              })
-              if (!event.defaultPrevented) {
-                navigation.navigate(route.name)
-              }
-            }}
-          />
-        ))}
+        {state.routes
+          .filter((route) => route.name in LABEL_KEYS)
+          .map((route) => (
+            <TabButton
+              key={route.key}
+              name={route.name}
+              focused={state.routes[state.index].key === route.key}
+              onPress={() => {
+                const event = navigation.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                })
+                if (!event.defaultPrevented) {
+                  navigation.navigate(route.name)
+                }
+              }}
+            />
+          ))}
       </View>
     </SafeAreaView>
   )
@@ -86,95 +84,87 @@ function TabButton({
   const { t: tr } = useI18n()
   const Icon = ICONS[name] ?? Map
   const label = LABEL_KEYS[name] ? tr(LABEL_KEYS[name]) : name
-  const progress = useRef(new Animated.Value(focused ? 1 : 0)).current
-
-  useEffect(() => {
-    Animated.spring(progress, {
-      toValue: focused ? 1 : 0,
-      useNativeDriver: true,
-      speed: 18,
-      bounciness: 8,
-    }).start()
-  }, [focused, progress])
 
   return (
     <Pressable
       onPress={onPress}
-      style={styles.tab}
+      style={[styles.tab, focused && styles.tabActive]}
       accessibilityRole="button"
       accessibilityState={{ selected: focused }}
       accessibilityLabel={label}
     >
-      <View style={styles.pillWrap}>
-        <Animated.View
-          style={[
-            styles.pill,
-            glow(t.gradients.brand[0], t.mode),
-            {
-              opacity: progress,
-              transform: [
-                { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
-              ],
-            },
-          ]}
-          pointerEvents="none"
-        >
-          <GradientView colors={t.gradients.brand} style={styles.pillFill} />
-        </Animated.View>
-
+      <View style={name === 'map' ? styles.mapCircle : styles.pillWrap}>
         <Icon
-          size={21}
-          color={focused ? t.colors.onBrand : t.colors.textMuted}
-          strokeWidth={focused ? 2.4 : 2}
+          size={name === 'map' ? 23 : 20}
+          color={name === 'map' ? t.colors.onBrand : focused ? t.colors.accent : t.colors.textMuted}
+          strokeWidth={1.7}
         />
       </View>
 
-      <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
-        {label}
-      </Text>
+      {name !== 'map' && (
+        <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
+      {focused && name !== 'map' && <View style={styles.indicator} />}
     </Pressable>
   )
 }
 
-const makeStyles = (t: Theme) => StyleSheet.create({
-  bar: {
-    backgroundColor: t.colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    // A hairline along the top edge. In dark mode the bar and the page ground
-    // are both dark and the shadow does nothing, so this line is the only
-    // thing separating them.
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: t.colors.border,
-    ...t.shadow.lift,
-  },
-  row: {
-    flexDirection: 'row',
-    height: 62,
-    paddingTop: 10,
-  },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  pillWrap: {
-    width: 56,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pill: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-  },
-  pillFill: { flex: 1 },
-  label: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 10.5,
-    letterSpacing: 0.1,
-    color: t.colors.textSubtle,
-  },
-  labelActive: { fontFamily: fonts.bodyBold, color: t.colors.brand },
-})
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    bar: {
+      backgroundColor: t.colors.bg,
+      // A hairline along the top edge. In dark mode the bar and the page ground
+      // are both dark and the shadow does nothing, so this line is the only
+      // thing separating them.
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: t.colors.border,
+    },
+    row: {
+      flexDirection: 'row',
+      minHeight: 76,
+      paddingTop: 7,
+      paddingBottom: 9,
+      paddingHorizontal: 12,
+      gap: 3,
+    },
+    tab: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 5,
+      paddingVertical: 6,
+      borderRadius: 13,
+    },
+    tabActive: {},
+    mapCircle: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: t.colors.brand,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    indicator: {
+      width: 12,
+      height: 2,
+      borderRadius: 2,
+      backgroundColor: t.colors.accent,
+      position: 'absolute',
+      bottom: 0,
+    },
+    pillWrap: {
+      width: 40,
+      height: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    label: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 9,
+      letterSpacing: 0.1,
+      color: t.colors.textSubtle,
+    },
+    labelActive: { fontFamily: fonts.bodySemi, color: t.colors.accent },
+  })

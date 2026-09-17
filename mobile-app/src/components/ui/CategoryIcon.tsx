@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import {
   BedDouble,
   Camera,
@@ -50,6 +51,5 @@ export function CategoryIcon({
   color: string
   strokeWidth?: number
 }) {
-  const Icon = categoryIconFor(category)
-  return <Icon size={size} color={color} strokeWidth={strokeWidth} />
+  return createElement(categoryIconFor(category), { size, color, strokeWidth })
 }

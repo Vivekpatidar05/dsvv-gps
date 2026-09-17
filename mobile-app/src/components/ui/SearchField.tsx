@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { Search, X } from 'lucide-react-native'
-import { fonts, radius, spacing } from '@/lib/theme'
+import { fonts, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 
@@ -20,12 +20,13 @@ export function SearchField({
   const styles = useThemedStyles(makeStyles)
   return (
     <View style={styles.field}>
-      <Search size={18} color={t.colors.textMuted} />
+      <Search size={18} color={t.colors.accent} />
       <TextInput
         value={value}
         onChangeText={onChange}
         onFocus={onFocus}
         placeholder={placeholder}
+        accessibilityLabel={placeholder}
         placeholderTextColor={t.colors.textMuted}
         style={styles.input}
         returnKeyType="search"
@@ -33,7 +34,7 @@ export function SearchField({
         clearButtonMode="never"
       />
       {value.length > 0 && (
-        <Pressable onPress={() => onChange('')} hitSlop={10} accessibilityLabel="Clear search">
+        <Pressable onPress={() => onChange('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
           <X size={18} color={t.colors.textMuted} />
         </Pressable>
       )}
@@ -47,20 +48,19 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     backgroundColor: t.colors.surface,
-    borderRadius: radius.pill,
+    borderRadius: 14,
     paddingHorizontal: spacing.lg,
-    height: 52,
-    marginHorizontal: spacing.lg,
+    height: 50,
+    marginHorizontal: 22,
     // The hairline does the work in dark mode, where a shadow on a dark card
     // against a dark ground is invisible.
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: t.colors.border,
-    ...t.shadow.soft,
   },
   input: {
     flex: 1,
-    fontFamily: fonts.bodyMedium,
-    fontSize: 15,
+    fontFamily: fonts.body,
+    fontSize: 14,
     color: t.colors.text,
     padding: 0,
   },

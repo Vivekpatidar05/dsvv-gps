@@ -1,7 +1,14 @@
 import { useRef, type ReactNode } from 'react'
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native'
-import { fonts, glow, radius, spacing, type Gradient, type GradientName } from '@/lib/theme'
-import type { Theme } from '@/lib/theme'
+import {
+  fonts,
+  glow,
+  radius,
+  spacing,
+  type Gradient,
+  type GradientName,
+  type Theme,
+} from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { GradientView } from './Gradient'
 
@@ -21,18 +28,8 @@ const CORNER: Record<Size, number> = { sm: radius.sm, md: radius.md, lg: radius.
 /**
  * One button for the whole app.
  *
- * Four things make a filled button read as expensive rather than merely
- * coloured, and all four are here:
- *
- * 1. A gradient fill, not a flat one. Flat colour reads as a placeholder.
- * 2. A shadow tinted with the button's own hue. A grey shadow under a violet
- *    button looks like dirt beneath it; the same shadow in violet looks like
- *    light coming off it. This is the single highest-value detail on the
- *    screen and costs one line.
- * 3. A hairline of white at 18% along the top edge, which is how a real
- *    surface catches light and what stops the fill looking printed on.
- * 4. A spring on press rather than an opacity change. Opacity says the app
- *    noticed; a spring says the surface moved.
+ * Champagne primary actions and outlined secondary actions share their
+ * sizing, disabled states and press feedback across every screen.
  */
 export function Button({
   label,
@@ -70,12 +67,10 @@ export function Button({
   const spring = (toValue: number) =>
     Animated.spring(scale, { toValue, useNativeDriver: true, speed: 45, bounciness: 5 }).start()
 
-  const tint = gradient ? gradient[0] : undefined
-
   const content = (
     <>
       {loading ? (
-        <ActivityIndicator size="small" color={gradient ? t.colors.onBrand : t.colors.brand} />
+        <ActivityIndicator size="small" color={variant === 'danger' ? t.colors.white : gradient ? t.colors.onBrand : t.colors.brand} />
       ) : (
         <>
           {icon}
@@ -86,6 +81,7 @@ export function Button({
                 size === 'lg' && styles.labelLg,
                 size === 'sm' && styles.labelSm,
                 gradient ? styles.onGradient : styles.onSurface,
+                variant === 'danger' && { color: t.colors.white },
                 variant === 'ghost' && styles.ghostText,
               ]}
               numberOfLines={1}
@@ -113,7 +109,6 @@ export function Button({
       <Animated.View
         style={[
           { height, borderRadius: corner, transform: [{ scale }] },
-          tint && !inactive ? glow(tint, t.mode) : null,
           inactive && styles.inactive,
         ]}
       >
@@ -122,8 +117,6 @@ export function Button({
             colors={gradient}
             style={[styles.inner, { height, borderRadius: corner, overflow: 'hidden' }]}
           >
-            {/* The lit top edge. */}
-            <View style={[styles.sheen, { borderTopLeftRadius: corner, borderTopRightRadius: corner }]} />
             <View style={styles.row}>{content}</View>
           </GradientView>
         ) : (
@@ -220,20 +213,11 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
   },
-  /** A one-pixel-ish band of light along the top edge of a filled button. */
-  sheen: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 1.5,
-    backgroundColor: 'rgba(255,255,255,0.28)',
-  },
   centre: { alignItems: 'center', justifyContent: 'center' },
   fullWidth: { alignSelf: 'stretch' },
   secondary: {
     backgroundColor: t.colors.surface,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: t.colors.border,
   },
   inactive: { opacity: 0.42 },
@@ -252,7 +236,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
    */
   iconBlur: {
     backgroundColor:
-      t.mode === 'light' ? 'rgba(255,255,255,0.94)' : 'rgba(23,20,51,0.92)',
+      t.mode === 'light' ? 'rgba(255,255,255,0.94)' : 'rgba(32,34,30,0.94)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: t.mode === 'light' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.14)',
   },

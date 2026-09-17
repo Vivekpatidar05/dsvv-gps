@@ -30,7 +30,6 @@ export function ManeuverIcon({
   color?: string
 }) {
   const t = useTheme()
-  const styles = useThemedStyles(makeStyles)
   const color = colorProp ?? t.colors.onBrand
 
   if (type === 'arrive') return <Flag size={size} color={color} />

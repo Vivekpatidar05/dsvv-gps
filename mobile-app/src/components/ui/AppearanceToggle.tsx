@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Moon, Smartphone, Sun } from 'lucide-react-native'
-import { fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import {
   useAppearanceControls,

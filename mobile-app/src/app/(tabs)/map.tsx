@@ -185,7 +185,7 @@ export default function CampusMapScreen() {
 
   const preview = useMemo(() => {
     const origin = hereRef.current
-    if (!selected || !origin || !graph) return null
+    if (!selected || !hasHere || !origin || !graph) return null
 
     const route = findCampusRoute(graph, origin.coords, selected)
     if (!route) return null

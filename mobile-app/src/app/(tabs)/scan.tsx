@@ -117,14 +117,14 @@ export default function ScanScreen() {
         <SafeAreaView style={styles.bottom} edges={['bottom']}>
           {rejected ? (
             <View style={styles.rejected}>
-              <TriangleAlert size={16} color={t.colors.onBrand} />
+              <TriangleAlert size={16} color={t.colors.white} />
               <Text style={styles.rejectedText} numberOfLines={2}>
                 {tr('scanRejected')}
               </Text>
             </View>
           ) : (
             <View style={styles.hint}>
-              <QrCode size={16} color={t.colors.onBrand} />
+              <QrCode size={16} color={t.colors.white} />
               <Text style={styles.hintText}>{tr('scanHint')}</Text>
             </View>
           )}
@@ -229,7 +229,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   title: {
     fontFamily: fonts.heading,
     fontSize: 17,
-    color: t.colors.onBrand,
+    color: t.colors.white,
     backgroundColor: 'rgba(0,0,0,0.45)',
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
@@ -293,7 +293,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   hintText: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: t.colors.onBrand,
+    color: t.colors.white,
   },
   rejected: {
     flexDirection: 'row',
@@ -308,7 +308,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     flex: 1,
     fontFamily: fonts.body,
     fontSize: 13,
-    color: t.colors.onBrand,
+    color: t.colors.white,
   },
   torch: {
     flexDirection: 'row',

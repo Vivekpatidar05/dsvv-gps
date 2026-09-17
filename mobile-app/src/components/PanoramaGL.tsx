@@ -5,7 +5,7 @@ import { Asset } from 'expo-asset'
 import { PanoramaFlat } from './PanoramaFlat'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
-import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n } from '@/lib/i18n'
 
 /**

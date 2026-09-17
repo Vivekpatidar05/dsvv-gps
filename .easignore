@@ -1,0 +1,31 @@
+# Upload only the mobile project from this multi-app repository.
+/*
+!/mobile-app
+
+# Local dependencies, credentials, and verification output are not build inputs.
+node_modules/
+.expo/
+.expo-shared/
+.env
+.env.*
+!.env.example
+dist/
+dist-verify*/
+build/
+web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*.orig.*
+.kotlin/
+.metro-health-check*
+/mobile-app/android/
+/mobile-app/ios/
+/mobile-app/expo-env.d.ts
+*.log
+*.tsbuildinfo
+.npm-cache/
+.DS_Store

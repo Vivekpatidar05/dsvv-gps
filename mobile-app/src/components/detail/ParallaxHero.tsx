@@ -3,6 +3,7 @@ import {
   Animated,
   ScrollView,
   StyleSheet,
+  Text,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
@@ -11,7 +12,11 @@ import {
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ArrowLeft, Share2 } from 'lucide-react-native'
-import { radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
+import { useI18n } from '@/lib/i18n'
+import type { Place } from '@/lib/places'
+import { CampusHeader } from '@/components/ui/CampusHeader'
+import { SavePlaceButton } from '@/components/ui/SavePlaceButton'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { IconButton } from '@/components/ui/Button'
@@ -19,7 +24,7 @@ import { GradientView } from '@/components/ui/Gradient'
 import { CoverImage } from '@/components/ui/CoverImage'
 import { CategoryIcon } from '@/components/ui/CategoryIcon'
 
-export const HERO_HEIGHT = 330
+export const HERO_HEIGHT = 258
 
 /**
  * The photographic header of a detail screen.
@@ -45,17 +50,21 @@ export function ParallaxHero({
   category,
   scrollY,
   onShare,
+  place,
 }: {
   photos: string[]
   category: string | null
   /** The owning screen's scroll position, for the parallax. */
   scrollY: Animated.Value
   onShare?: () => void
+  place?: Place
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const { width } = useWindowDimensions()
+  const [photoWidth, setPhotoWidth] = useState(width - 24)
+  const { t: tr } = useI18n()
   const [page, setPage] = useState(0)
 
   const translateY = scrollY.interpolate({
@@ -69,102 +78,147 @@ export function ParallaxHero({
   })
 
   return (
-    <View style={styles.frame}>
-      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY }, { scale }] }]}>
-        {photos.length > 0 ? (
-          <ScrollView
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) =>
-              setPage(Math.round(event.nativeEvent.contentOffset.x / width))
-            }
-          >
-            {photos.map((url) => (
-              <View key={url} style={{ width, height: HERO_HEIGHT }}>
-                <CoverImage
-                  uri={url}
-                  recyclingKey={url}
-                  style={{ width, height: HERO_HEIGHT }}
-                />
-              </View>
-            ))}
-          </ScrollView>
-        ) : (
-          <GradientView colors={t.categoryGradient(category)} style={styles.fallback}>
-            <CategoryIcon
-              category={category}
-              size={84}
-              color="rgba(255,255,255,0.9)"
-              strokeWidth={1.6}
-            />
-          </GradientView>
-        )}
-      </Animated.View>
-
-      {/* The scrim keeps the white card's join and the page dots readable over
-          any photograph — a bright sky otherwise makes the seam look broken. */}
-      <GradientView
-        colors={['rgba(23,20,50,0)', 'rgba(23,20,50,0.55)']}
-        direction="vertical"
-        style={styles.scrim}
-      />
-
-      {photos.length > 1 && (
-        <View style={styles.dots} pointerEvents="none">
-          {photos.map((url, index) => (
-            <View key={url} style={[styles.dot, index === page && styles.dotActive]} />
-          ))}
-        </View>
-      )}
-
-      <SafeAreaView style={styles.chrome} edges={['top']} pointerEvents="box-none">
-        <IconButton onPress={() => router.back()} tone="blur" label="Go back">
-          <ArrowLeft size={20} color={t.colors.text} />
-        </IconButton>
-        {onShare && (
-          <IconButton onPress={onShare} tone="blur" label="Share this place">
-            <Share2 size={18} color={t.colors.text} />
+    <>
+      <SafeAreaView edges={['top']}>
+        <CampusHeader />
+        <View style={styles.toprow}>
+          <IconButton onPress={() => router.back()} label="Go back" size={42}>
+            <ArrowLeft size={19} color={t.colors.text} />
           </IconButton>
-        )}
+          <Text style={styles.collection}>{tr('campusCollection')}</Text>
+          {onShare && (
+            <IconButton onPress={onShare} label="Share this place" size={42}>
+              <Share2 size={18} color={t.colors.text} />
+            </IconButton>
+          )}
+          {place && <SavePlaceButton place={place} />}
+        </View>
       </SafeAreaView>
-    </View>
+      <View
+        style={styles.frame}
+        onLayout={(event) => setPhotoWidth(event.nativeEvent.layout.width)}
+      >
+        <Animated.View
+          style={[StyleSheet.absoluteFill, { transform: [{ translateY }, { scale }] }]}
+        >
+          {photos.length > 0 ? (
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) =>
+                setPage(Math.round(event.nativeEvent.contentOffset.x / photoWidth))
+              }
+            >
+              {photos.map((url) => (
+                <View key={url} style={{ width: photoWidth, height: HERO_HEIGHT }}>
+                  <CoverImage
+                    uri={url}
+                    recyclingKey={url}
+                    style={{ width: photoWidth, height: HERO_HEIGHT }}
+                  />
+                </View>
+              ))}
+            </ScrollView>
+          ) : (
+            <GradientView colors={t.categoryGradient(category)} style={styles.fallback}>
+              <CategoryIcon
+                category={category}
+                size={84}
+                color="rgba(255,255,255,0.9)"
+                strokeWidth={1.6}
+              />
+            </GradientView>
+          )}
+        </Animated.View>
+
+        {/* The scrim keeps the white card's join and the page dots readable over
+          any photograph — a bright sky otherwise makes the seam look broken. */}
+        <GradientView
+          colors={['rgba(16,23,18,0)', 'rgba(16,23,18,0.65)']}
+          direction="vertical"
+          style={styles.scrim}
+        />
+
+        {photos.length > 1 && (
+          <View style={styles.dots} pointerEvents="none">
+            {photos.map((url, index) => (
+              <View key={url} style={[styles.dot, index === page && styles.dotActive]} />
+            ))}
+          </View>
+        )}
+
+        <Text style={styles.caption}>{tr('campusUniversity')}</Text>
+      </View>
+    </>
   )
 }
 
-const makeStyles = (t: Theme) => StyleSheet.create({
-  frame: { height: HERO_HEIGHT, overflow: 'hidden', backgroundColor: t.colors.sunken },
-  fallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scrim: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 130,
-    pointerEvents: 'none',
-  },
-  dots: {
-    position: 'absolute',
-    bottom: spacing.xl + spacing.md,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.45)',
-  },
-  dotActive: { backgroundColor: t.colors.white, width: 18, borderRadius: radius.pill },
-  chrome: {
-    position: 'absolute',
-    top: 0,
-    left: spacing.lg,
-    right: spacing.lg,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-})
+const makeStyles = (t: Theme) =>
+  StyleSheet.create({
+    frame: {
+      height: HERO_HEIGHT,
+      marginHorizontal: 12,
+      borderRadius: 23,
+      overflow: 'hidden',
+      backgroundColor: t.colors.sunken,
+    },
+    toprow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 22,
+      paddingBottom: 15,
+    },
+    collection: {
+      flex: 1,
+      textAlign: 'center',
+      fontFamily: fonts.bodySemi,
+      fontSize: 8,
+      letterSpacing: 1.3,
+      color: t.colors.accent,
+    },
+    caption: {
+      position: 'absolute',
+      bottom: 15,
+      left: 16,
+      right: 16,
+      fontFamily: fonts.body,
+      fontSize: 8,
+      letterSpacing: 1.3,
+      color: t.colors.white,
+    },
+    fallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    scrim: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 130,
+      pointerEvents: 'none',
+    },
+    dots: {
+      position: 'absolute',
+      bottom: spacing.xl + spacing.md,
+      left: 0,
+      right: 0,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    dot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: 'rgba(255,255,255,0.45)',
+    },
+    dotActive: { backgroundColor: t.colors.white, width: 18, borderRadius: radius.pill },
+    chrome: {
+      position: 'absolute',
+      top: 0,
+      left: spacing.lg,
+      right: spacing.lg,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+  })

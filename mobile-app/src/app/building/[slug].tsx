@@ -218,6 +218,7 @@ export default function BuildingDetailScreen() {
             category={building.category}
             scrollY={scrollY}
             onShare={share}
+            place={{ id: building.id, kind: 'building', slug: building.slug, name: building.name, nameHi: building.name_hi, category: building.category, shortDesc: building.short_desc, shortDescHi: building.short_desc_hi, latitude: building.latitude, longitude: building.longitude, coverPhoto: building.cover_photo, altNames: [], color: t.colors.accent }}
           />
 
           <View style={styles.card}>
@@ -435,9 +436,9 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     backgroundColor: t.colors.bg,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    marginTop: -26,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    marginTop: 0,
+    paddingHorizontal: 23,
+    paddingTop: 23,
   },
   categoryChip: {
     flexDirection: 'row',
@@ -451,9 +452,9 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   categoryText: { fontFamily: fonts.bodyMedium, fontSize: 12 },
   name: {
-    fontFamily: fonts.heading,
-    fontSize: 28,
-    lineHeight: 34,
+    fontFamily: fonts.display,
+    fontSize: 36,
+    lineHeight: 42,
     letterSpacing: -0.5,
     color: t.colors.text,
     marginTop: spacing.sm,

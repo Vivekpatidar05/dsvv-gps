@@ -109,6 +109,7 @@ export function PressCard({
   */
   return (
     <AnimatedPressable
+      accessibilityRole="button"
       onPress={onPress}
       onPressIn={() => animate(scaleTo)}
       onPressOut={() => animate(1)}

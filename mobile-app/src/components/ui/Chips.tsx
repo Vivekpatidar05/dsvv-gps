@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { fonts, glow, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
-import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
+import { useThemedStyles } from '@/lib/ThemeContext'
 
 /** Fixed so every chip is the same height whatever its label. */
 const CHIP_HEIGHT = 38
@@ -83,7 +83,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   wrap: { height: CHIP_HEIGHT + spacing.md * 2, justifyContent: 'center' },
   row: {
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 22,
     alignItems: 'center',
   },
   chip: {
@@ -98,10 +98,9 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   chipActive: {
     backgroundColor: t.colors.brand,
     borderColor: t.colors.brand,
-    ...glow(t.colors.brand, t.mode),
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },
-  chipText: { fontFamily: fonts.bodyMedium, fontSize: 13.5, color: t.colors.textMuted },
+  chipText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.textMuted },
   chipTextActive: { fontFamily: fonts.bodyBold, color: t.colors.onBrand },
   pill: {
     flexDirection: 'row',

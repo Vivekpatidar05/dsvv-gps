@@ -25,6 +25,7 @@ const MAPBOX_TOKEN = (process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '').trim()
 const CAMPUS_CENTER_LAT = (process.env.EXPO_PUBLIC_CAMPUS_CENTER_LAT ?? '').trim()
 const CAMPUS_CENTER_LNG = (process.env.EXPO_PUBLIC_CAMPUS_CENTER_LNG ?? '').trim()
 const CAMPUS_DEFAULT_ZOOM = (process.env.EXPO_PUBLIC_CAMPUS_DEFAULT_ZOOM ?? '').trim()
+const CAMPUS_360_URL = (process.env.EXPO_PUBLIC_CAMPUS_360_URL ?? '').trim()
 
 /** Named so a missing value fails with an instruction rather than a blank map. */
 export const missingEnv = [
@@ -49,5 +50,9 @@ export const env = {
     lat: Number(CAMPUS_CENTER_LAT) || 0,
     lng: Number(CAMPUS_CENTER_LNG) || 0,
     zoom: Number(CAMPUS_DEFAULT_ZOOM) || 15,
+    // Deliberately absent from `missingEnv`: the 360 tour is an extra the
+    // university hosts, not something the app needs in order to work. With no
+    // value set the entry point simply does not appear.
+    tourUrl: CAMPUS_360_URL,
   },
 } as const

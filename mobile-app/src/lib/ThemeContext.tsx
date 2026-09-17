@@ -33,18 +33,14 @@ const AppearanceContext = createContext<Appearance | null>(null)
 /**
  * Light and dark for the whole app.
  *
- * Defaults to following the phone rather than forcing a mode: someone who has
- * set their handset to dark for the evening expects every app to comply, and a
- * campus guide is most used walking around after dark. The explicit choice is
- * remembered, so a visitor who overrides it keeps that override.
+ * Starts with the reference's obsidian palette. A visitor can choose pearl or
+ * follow the phone, and existing stored preferences continue to take priority.
  *
- * The stored preference is read asynchronously. Until it arrives the phone's
- * own setting is used, which is the correct answer for most visitors and means
- * there is no flash of the wrong theme for the rest.
+ * The stored preference is read asynchronously before the next render.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme()
-  const [preference, setPreferenceState] = useState<Preference>('system')
+  const [preference, setPreferenceState] = useState<Preference>('dark')
 
   useEffect(() => {
     let cancelled = false

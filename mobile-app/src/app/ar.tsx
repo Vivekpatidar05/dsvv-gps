@@ -134,7 +134,7 @@ export default function ArGuideScreen() {
             </View>
           ) : desired !== null ? (
             <Animated.View style={[styles.arrow, { transform: [{ rotate: spin }] }]}>
-              <Navigation2 size={72} color={t.colors.onBrand} fill={t.colors.accent} />
+              <Navigation2 size={72} color={t.colors.white} fill={t.colors.accent} />
             </Animated.View>
           ) : null}
         </View>
@@ -147,8 +147,8 @@ export default function ArGuideScreen() {
             </Panel>
           ) : position === null || heading === null ? (
             <Panel>
-              <Compass size={16} color={t.colors.onBrand} />
-              <Text style={styles.panelText}>{tr('arFinding')}</Text>
+              <Compass size={16} color={t.colors.white} />
+              <Text style={[styles.panelText, { color: t.colors.white }]}>{tr('arFinding')}</Text>
             </Panel>
           ) : arrived ? (
             <Panel tone="success">
@@ -254,7 +254,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   distance: {
     fontFamily: fonts.heading,
     fontSize: 34,
-    color: t.colors.onBrand,
+    color: t.colors.white,
   },
   subline: {
     fontFamily: fonts.body,
