@@ -72,9 +72,18 @@ src/
   `dsvvgps://checkin`. These are printed on physical signs — the scheme and
   slugs cannot change without reprinting every board on campus.
 - **`preview` and `production` build for phones only.** `eas.json` sets
-  `ORG_GRADLE_PROJECT_reactNativeArchitectures` to `arm64-v8a,armeabi-v7a`,
-  which Gradle reads as the project property React Native's plugin looks for.
-  Without it the APK also carries `x86` and `x86_64` — 106 MB of libraries no
-  physical Android phone can execute, because those are emulator
-  architectures. The `development` profile deliberately keeps all four so the
-  app still runs in an emulator on a laptop.
+  `ORG_GRADLE_PROJECT_reactNativeArchitectures`, which Gradle reads as the
+  project property React Native's plugin looks for. Without it the APK also
+  carries `x86` and `x86_64` — 106 MB of libraries no physical Android phone
+  can execute, because those are emulator architectures. The `development`
+  profile deliberately keeps all four so the app still runs in an emulator on
+  a laptop.
+- **`preview` is `arm64-v8a` only; `production` keeps `armeabi-v7a` too.** The
+  two profiles differ on purpose. A phone installs one architecture and
+  ignores the rest, so carrying 32-bit ARM in a sideloaded test APK added
+  32.7 MB that no 64-bit handset — anything made since roughly 2015 — ever
+  executes. Dropping it takes the APK from 115 MB to about 80 MB, at the cost
+  that a genuinely 32-bit phone now fails at install time; that is the honest
+  failure, and it is visible rather than a crash. `production` builds an
+  `.aab` and Play splits by architecture before download, so keeping 32-bit
+  there widens who can install without costing any user a byte.
