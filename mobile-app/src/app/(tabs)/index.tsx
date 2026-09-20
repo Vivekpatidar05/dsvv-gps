@@ -9,7 +9,6 @@ import {
   Headphones,
   Landmark,
   Map as MapIcon,
-  MapPin,
   Navigation,
   Rotate3d,
   ScanLine,
@@ -29,9 +28,7 @@ import { CategoryIcon } from '@/components/ui/CategoryIcon'
 import { FadeInUp, PressCard } from '@/components/ui/Motion'
 import { Shimmer } from '@/components/ui/Shimmer'
 import { CampusHeader } from '@/components/ui/CampusHeader'
-import { CampusPhoto } from '@/components/ui/CampusPhoto'
-import { GradientView } from '@/components/ui/Gradient'
-import { SavePlaceButton } from '@/components/ui/SavePlaceButton'
+import { HeroCarousel } from '@/components/home/HeroCarousel'
 import { OfflineNotice } from '@/components/OfflineNotice'
 import type { Place } from '@/lib/places'
 
@@ -69,18 +66,6 @@ export default function HomeScreen() {
       })
       .slice(0, 2)
   }, [places])
-  // The bundled hero photograph is of Mahakal Mandir, so the save button and
-  // the arrow on it belong to that record. Matched on the slug rather than the
-  // name: a name is edited in the dashboard and translated, a slug is the
-  // stable key the QR codes already encode. Falls back to any temple so the
-  // controls still lead somewhere if that row is ever renamed or removed.
-  const heroPlace = useMemo(
-    () =>
-      places.find((place) => place.slug?.includes('mahakal')) ??
-      places.find((place) => place.slug && place.category === 'temple') ??
-      null,
-    [places],
-  )
   const closest = useMemo(
     () =>
       here
@@ -109,38 +94,7 @@ export default function HomeScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={t.colors.accent} />
         }
       >
-        <View style={styles.hero}>
-          <CampusPhoto />
-          <GradientView
-            colors={t.colors.photoScrim}
-            direction="vertical"
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.location}>
-            <MapPin size={11} color={t.colors.onPhoto} />
-            <Text style={styles.locationText}>{tr('campusLocation')}</Text>
-          </View>
-          {heroPlace && <SavePlaceButton place={heroPlace} overPhoto style={styles.heroSave} />}
-          <View style={styles.heroCopy}>
-            <Text style={styles.eyebrowPhoto}>{tr('discoveryGreeting')}</Text>
-            <Text style={styles.heroTitle}>{tr('discoveryTitle')}</Text>
-            <View style={styles.heroLine}>
-              <Text style={styles.heroBody}>{tr('discoveryBody')}</Text>
-              <Pressable
-                style={styles.heroArrow}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  heroPlace
-                    ? `${tr('details')}: ${localised(heroPlace.name, heroPlace.nameHi)}`
-                    : tr('campusExplore')
-                }
-                onPress={() => (heroPlace ? openPlace(heroPlace) : router.push('/map'))}
-              >
-                <ArrowRight size={21} color={t.colors.onPhotoAction} />
-              </Pressable>
-            </View>
-          </View>
-        </View>
+        <HeroCarousel places={places} />
         <View style={styles.body}>
           <Pressable
             style={styles.search}
@@ -356,54 +310,6 @@ const makeStyles = (t: Theme) =>
     screen: { flex: 1, backgroundColor: t.colors.bg },
     content: { paddingBottom: 26 },
     body: { paddingHorizontal: 22 },
-    hero: {
-      height: 338,
-      marginHorizontal: 12,
-      borderRadius: 24,
-      overflow: 'hidden',
-      backgroundColor: t.colors.surfaceAlt,
-    },
-    location: {
-      position: 'absolute',
-      top: 18,
-      left: 18,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 10,
-      paddingVertical: 7,
-      backgroundColor: t.colors.photoChip,
-      borderWidth: 1,
-      borderColor: t.colors.photoChipBorder,
-      borderRadius: 25,
-    },
-    locationText: { ...text.overline, color: t.colors.onPhoto },
-    heroSave: { position: 'absolute', right: 16, top: 14 },
-    heroCopy: { position: 'absolute', bottom: 22, left: 23, right: 23 },
-    eyebrowPhoto: { ...text.overline, color: t.colors.onPhotoAccent },
-    heroTitle: {
-      ...text.display,
-      fontSize: 33,
-      lineHeight: 44,
-      color: t.colors.onPhoto,
-      marginTop: 10,
-      marginBottom: 14,
-    },
-    heroLine: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-    },
-    heroBody: { ...text.small, color: t.colors.onPhotoMuted, flex: 1 },
-    heroArrow: {
-      width: 45,
-      height: 45,
-      borderRadius: 23,
-      backgroundColor: t.colors.photoAction,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     search: {
       height: 52,
       flexDirection: 'row',
