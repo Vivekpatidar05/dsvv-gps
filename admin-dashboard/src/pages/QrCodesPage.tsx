@@ -134,7 +134,7 @@ export default function QrCodesPage() {
             type="button"
             onClick={reload}
             disabled={loading}
-            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo disabled:opacity-55"
+            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-medium transition hover:border-brand/30 hover:text-brand disabled:opacity-55"
           >
             <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden />
             <span className="hidden sm:inline">Refresh</span>
@@ -144,7 +144,7 @@ export default function QrCodesPage() {
             type="button"
             onClick={openPrintSheet}
             disabled={loading || filtered.length === 0}
-            className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+            className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
           >
             <Printer className="size-4" aria-hidden />
             Print sheet
@@ -173,7 +173,7 @@ export default function QrCodesPage() {
       {/* Set apart from the grid on purpose: this code points at no record.
           It is a standing instruction, and it is the only thing that makes the
           visitor figures on the dashboard non-zero. */}
-      <section className="mt-6 overflow-hidden rounded-card border border-saffron/25 bg-saffron-lt">
+      <section className="mt-6 overflow-hidden rounded-card border border-accent/25 bg-accent-lt">
         <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
           <div className="shrink-0 rounded-card bg-white p-3 shadow-soft">
             <QRCodeSVG
@@ -182,13 +182,13 @@ export default function QrCodesPage() {
               level="H"
               marginSize={0}
               bgColor="#FFFFFF"
-              fgColor="#241E5C"
+              fgColor="#282D24"
               title="Main gate check-in QR code"
             />
           </div>
 
           <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-saffron/15 px-2.5 py-1 text-xs font-medium text-saffron">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent">
               <DoorOpen className="size-3.5" aria-hidden />
               Gate board
             </span>
@@ -205,14 +205,14 @@ export default function QrCodesPage() {
             type="button"
             onClick={() => setDownloadTarget(GATE_TARGET)}
             disabled={downloadTarget !== null}
-            className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+            className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
           >
             <Download className="size-4" aria-hidden />
             Download PNG
           </button>
         </div>
 
-        <p className="border-t border-saffron/20 px-5 py-3 text-xs text-muted">
+        <p className="border-t border-accent/20 px-5 py-3 text-xs text-muted">
           Print this one large and mount it at the gate — it is a single board, not part of the
           six-per-sheet layout. The PNG is {DOWNLOAD_SIZE}px square, big enough for A3.
         </p>
@@ -230,7 +230,7 @@ export default function QrCodesPage() {
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by name or slug"
             aria-label="Search QR codes"
-            className="w-full rounded-xl border border-line bg-white py-2.5 pr-4 pl-11 text-sm outline-none transition placeholder:text-muted/70 focus:border-indigo focus:ring-4 focus:ring-indigo/10"
+            className="w-full rounded-xl border border-line bg-white py-2.5 pr-4 pl-11 text-sm outline-none transition placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/10"
           />
         </div>
 
@@ -238,7 +238,7 @@ export default function QrCodesPage() {
           value={kind}
           onChange={(event) => setKind(event.target.value as KindFilter)}
           aria-label="Filter by type"
-          className="rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo focus:ring-4 focus:ring-indigo/10"
+          className="rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10"
         >
           <option value="all">Buildings and spots</option>
           <option value="building">Buildings only</option>
@@ -253,7 +253,7 @@ export default function QrCodesPage() {
               type="checkbox"
               checked={allVisibleSelected}
               onChange={toggleAllVisible}
-              className="size-4 accent-indigo"
+              className="size-4 accent-brand"
             />
             Select all {filtered.length} shown
           </label>
@@ -262,7 +262,7 @@ export default function QrCodesPage() {
             <button
               type="button"
               onClick={() => setSelected(new Set())}
-              className="text-sm font-medium text-indigo underline-offset-2 hover:underline"
+              className="text-sm font-medium text-brand underline-offset-2 hover:underline"
             >
               Clear selection ({selected.size})
             </button>
@@ -314,7 +314,7 @@ export default function QrCodesPage() {
               <li
                 key={target.id}
                 className={`rounded-card border-2 bg-white p-5 shadow-soft transition ${
-                  isSelected ? 'border-indigo' : 'border-transparent'
+                  isSelected ? 'border-brand' : 'border-transparent'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -323,7 +323,7 @@ export default function QrCodesPage() {
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => toggle(target.id)}
-                      className="size-4 accent-indigo"
+                      className="size-4 accent-brand"
                       aria-label={`Select ${target.name}`}
                     />
                     <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
@@ -345,7 +345,7 @@ export default function QrCodesPage() {
                     level="H"
                     marginSize={0}
                     bgColor="#FFFFFF"
-                    fgColor="#241E5C"
+                    fgColor="#282D24"
                     title={`QR code for ${target.name}`}
                   />
                 </div>
@@ -369,7 +369,7 @@ export default function QrCodesPage() {
                     type="button"
                     onClick={() => setDownloadTarget(target)}
                     disabled={downloadTarget !== null}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo disabled:opacity-55"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-medium transition hover:border-brand/30 hover:text-brand disabled:opacity-55"
                   >
                     <Download className="size-4" aria-hidden />
                     PNG
@@ -380,7 +380,7 @@ export default function QrCodesPage() {
                         ? `/buildings/${target.id}/edit`
                         : `/tourist-spots/${target.id}/edit`
                     }
-                    className="rounded-xl border border-line px-3 py-2 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo"
+                    className="rounded-xl border border-line px-3 py-2 text-sm font-medium transition hover:border-brand/30 hover:text-brand"
                   >
                     Edit
                   </Link>
@@ -402,7 +402,7 @@ export default function QrCodesPage() {
             level="H"
             marginSize={4}
             bgColor="#FFFFFF"
-            fgColor="#241E5C"
+            fgColor="#282D24"
           />
         </div>
       )}

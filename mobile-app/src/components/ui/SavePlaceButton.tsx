@@ -21,7 +21,16 @@ export function SavePlaceButton({
   const saved = useSavedPlaces()
   const [busy, setBusy] = useState(false)
   const selected = saved.places.some((item) => placeKey(item) === placeKey(place))
-  const color = selected ? t.colors.accent : overPhoto ? t.colors.white : t.colors.textMuted
+  // Over a photograph the colour comes from the photo tokens, not the page
+  // palette: `accent` is a dark saffron in pearl mode, and a saved bookmark
+  // drawn in it on a scrimmed photo was very nearly invisible.
+  const color = overPhoto
+    ? selected
+      ? t.colors.onPhotoAccent
+      : t.colors.onPhoto
+    : selected
+      ? t.colors.accent
+      : t.colors.textMuted
 
   return (
     <Pressable
@@ -41,9 +50,9 @@ export function SavePlaceButton({
       style={[
         styles.button,
         overPhoto && {
-          backgroundColor: t.colors.scrim,
+          backgroundColor: t.colors.photoChip,
           borderWidth: 1,
-          borderColor: t.colors.borderStrong,
+          borderColor: t.colors.photoChipBorder,
         },
         style,
       ]}

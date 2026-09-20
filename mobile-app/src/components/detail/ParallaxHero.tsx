@@ -12,10 +12,9 @@ import {
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ArrowLeft, Share2 } from 'lucide-react-native'
-import { fonts, radius, spacing } from '@/lib/theme'
+import { radius, spacing, text } from '@/lib/theme'
 import { useI18n } from '@/lib/i18n'
 import type { Place } from '@/lib/places'
-import { CampusHeader } from '@/components/ui/CampusHeader'
 import { SavePlaceButton } from '@/components/ui/SavePlaceButton'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -79,8 +78,11 @@ export function ParallaxHero({
 
   return (
     <>
+      {/* One header row, not two. The shared CampusHeader used to sit above
+        this one, which cost a third of the screen before the photograph and
+        put a Scan button on a screen whose whole job is the place you are
+        already reading about. */}
       <SafeAreaView edges={['top']}>
-        <CampusHeader />
         <View style={styles.toprow}>
           <IconButton onPress={() => router.back()} label="Go back" size={42}>
             <ArrowLeft size={19} color={t.colors.text} />
@@ -135,7 +137,7 @@ export function ParallaxHero({
         {/* The scrim keeps the white card's join and the page dots readable over
           any photograph — a bright sky otherwise makes the seam look broken. */}
         <GradientView
-          colors={['rgba(16,23,18,0)', 'rgba(16,23,18,0.65)']}
+          colors={t.colors.photoScrimSoft}
           direction="vertical"
           style={styles.scrim}
         />
@@ -170,23 +172,14 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: 22,
       paddingBottom: 15,
     },
-    collection: {
-      flex: 1,
-      textAlign: 'center',
-      fontFamily: fonts.bodySemi,
-      fontSize: 8,
-      letterSpacing: 1.3,
-      color: t.colors.accent,
-    },
+    collection: { ...text.overline, flex: 1, textAlign: 'center', color: t.colors.accent },
     caption: {
+      ...text.overline,
       position: 'absolute',
       bottom: 15,
       left: 16,
       right: 16,
-      fontFamily: fonts.body,
-      fontSize: 8,
-      letterSpacing: 1.3,
-      color: t.colors.white,
+      color: t.colors.onPhoto,
     },
     fallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     scrim: {

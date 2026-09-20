@@ -14,10 +14,10 @@ const ICON_SIZES = {
 
 export type LogoSize = keyof typeof MARK_SIZES
 
-/** The saffron tile on its own — used where space is tight. */
+/** The accent tile on its own — used where space is tight. */
 export function LogoMark({ size = 'md' }: { size?: LogoSize }) {
   return (
-    <span className={`grid shrink-0 place-items-center bg-saffron ${MARK_SIZES[size]}`}>
+    <span className={`grid shrink-0 place-items-center bg-accent ${MARK_SIZES[size]}`}>
       <MapPin className={`text-white ${ICON_SIZES[size]}`} strokeWidth={2.5} aria-hidden />
     </span>
   )
@@ -25,7 +25,7 @@ export function LogoMark({ size = 'md' }: { size?: LogoSize }) {
 
 /**
  * Full lockup: mark plus wordmark. `onDark` switches the text to white for the
- * indigo header bars.
+ * brand header bars.
  */
 export function Logo({
   size = 'md',

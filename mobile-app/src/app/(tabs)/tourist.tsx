@@ -23,7 +23,7 @@ import { useTouristSpots } from '@/hooks/useTouristSpots'
 import { touristCategoryLabel } from '@/lib/tourist'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import { fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing, text } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n, useLocalised } from '@/lib/i18n'
@@ -87,6 +87,11 @@ export default function TouristModeScreen() {
     ]
   }, [spots, tr, spotCategory])
 
+  const bannerPhoto = useMemo(
+    () => spots.find((spot) => spot.cover_photo)?.cover_photo ?? null,
+    [spots],
+  )
+
   const visible = useMemo(() => {
     const filtered =
       category === 'all' ? spots : spots.filter((spot) => spot.category === category)
@@ -129,8 +134,10 @@ export default function TouristModeScreen() {
         refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}
       >
         <View style={styles.exploreHero}>
-          <CampusPhoto />
-          <GradientView colors={['rgba(16,23,18,0.45)', 'rgba(16,23,18,0.95)']} style={StyleSheet.absoluteFill} />
+          {/* A heritage photograph where one exists, so this banner and the
+            home screen are not the same picture twice. */}
+          <CampusPhoto uri={bannerPhoto} />
+          <GradientView colors={t.colors.photoScrim} style={StyleSheet.absoluteFill} />
           <Text style={styles.exploreTitle}>{tr('campusExploreTitle')}</Text>
           <Text style={styles.exploreBody}>{tr('campusExploreBody')}</Text>
         </View>
@@ -278,8 +285,8 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   },
   list: { paddingHorizontal: 22, paddingBottom: spacing.xxl },
   exploreHero: { backgroundColor: t.colors.surfaceAlt, borderRadius: 20, minHeight: 185, padding: 20, justifyContent: 'flex-end', overflow: 'hidden', marginBottom: 16 },
-  exploreTitle: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.7, color: t.colors.white },
-  exploreBody: { fontFamily: fonts.body, fontSize: 12, lineHeight: 19, color: '#DFDFD0', marginTop: 8 },
+  exploreTitle: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.4, color: t.colors.onPhoto },
+  exploreBody: { fontFamily: fonts.body, fontSize: 12, lineHeight: 19, color: t.colors.onPhotoMuted, marginTop: 8 },
   cardOpen: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
   card: {
     flexDirection: 'row',
@@ -319,7 +326,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     paddingVertical: 2,
     maxWidth: 140,
   },
-  badgeText: { fontFamily: fonts.body, fontSize: 10, color: t.colors.textMuted },
+  badgeText: { ...text.caption, color: t.colors.textMuted },
   error: {
     flexDirection: 'row',
     alignItems: 'center',

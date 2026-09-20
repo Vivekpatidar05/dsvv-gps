@@ -141,8 +141,8 @@ export function MapPicker({ latitude, longitude, markerColor, onChange }: MapPic
 
   if (tokenMissing) {
     return (
-      <div className="flex items-start gap-2.5 rounded-card border border-saffron/25 bg-saffron-lt px-4 py-3.5 text-sm">
-        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-saffron" aria-hidden />
+      <div className="flex items-start gap-2.5 rounded-card border border-accent/25 bg-accent-lt px-4 py-3.5 text-sm">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
         <div>
           <p className="font-medium">Map unavailable</p>
           <p className="mt-0.5 text-muted">

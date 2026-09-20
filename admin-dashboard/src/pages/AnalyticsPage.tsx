@@ -92,7 +92,7 @@ export default function AnalyticsPage() {
               label="Total check-ins"
               value={data.totalCheckins}
               hint={RANGE_OPTIONS.find((option) => option.value === range)?.label}
-              tone="bg-saffron-lt text-saffron"
+              tone="bg-accent-lt text-accent"
             />
             <StatCard
               icon={TrendingUp}

@@ -43,14 +43,14 @@ export function PeakHoursChart({ data }: { data: HourPoint[] }) {
         <Tooltip cursor={{ fill: 'var(--color-paper)' }} content={<HourTooltip />} />
         <Bar dataKey="checkins" radius={[4, 4, 0, 0]}>
           {data.map((point) => (
-            // The busiest hour is picked out in saffron — it is the single
+            // The busiest hour is picked out in the accent — it is the single
             // number a warden actually acts on when rostering the gate.
             <Cell
               key={point.hour}
               fill={
                 point.hour === peak.hour && peak.checkins > 0
-                  ? 'var(--color-saffron)'
-                  : 'var(--color-indigo)'
+                  ? 'var(--color-accent)'
+                  : 'var(--color-brand)'
               }
             />
           ))}

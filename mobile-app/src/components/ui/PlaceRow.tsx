@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Footprints } from 'lucide-react-native'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { fonts, type Theme } from '@/lib/theme'
+import { text, type Theme } from '@/lib/theme'
 import { categoryKey, useI18n, useLocalised } from '@/lib/i18n'
 import { formatDistance } from '@/lib/geo'
 import type { Place } from '@/lib/places'
@@ -84,13 +84,7 @@ const makeStyles = (t: Theme) =>
       justifyContent: 'center',
     },
     copy: { flex: 1, minWidth: 0 },
-    name: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 19, color: t.colors.text },
-    meta: {
-      fontFamily: fonts.body,
-      fontSize: 10,
-      lineHeight: 16,
-      color: t.colors.textMuted,
-      marginTop: 4,
-    },
+    name: { ...text.bodyMd, color: t.colors.text },
+    meta: { ...text.small, color: t.colors.textMuted, marginTop: 3 },
     distance: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   })

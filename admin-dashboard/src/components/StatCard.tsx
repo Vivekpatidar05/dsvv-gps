@@ -17,7 +17,7 @@ export function StatCard({
   label,
   value,
   hint,
-  tone = 'bg-saffron-lt text-saffron',
+  tone = 'bg-accent-lt text-accent',
 }: StatCardProps) {
   return (
     <div className="rounded-card bg-white p-5 shadow-soft">

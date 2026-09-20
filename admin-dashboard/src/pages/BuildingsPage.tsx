@@ -27,7 +27,7 @@ type StatusFilter = 'all' | 'active' | 'inactive'
 
 const SELECT_CLASSES =
   'rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none transition ' +
-  'focus:border-indigo focus:ring-4 focus:ring-indigo/10'
+  'focus:border-brand focus:ring-4 focus:ring-brand/10'
 
 export default function BuildingsPage() {
   const { buildings, loading, error, reload, removeLocally } = useBuildings()
@@ -103,7 +103,7 @@ export default function BuildingsPage() {
             type="button"
             onClick={reload}
             disabled={loading}
-            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo disabled:opacity-55"
+            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-medium transition hover:border-brand/30 hover:text-brand disabled:opacity-55"
           >
             <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden />
             <span className="hidden sm:inline">Refresh</span>
@@ -111,7 +111,7 @@ export default function BuildingsPage() {
 
           <Link
             to="/buildings/new"
-            className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2"
+            className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2"
           >
             <Plus className="size-4" aria-hidden />
             Add building
@@ -145,7 +145,7 @@ export default function BuildingsPage() {
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by name, slug or description"
             aria-label="Search buildings"
-            className="w-full rounded-xl border border-line bg-white py-2.5 pr-4 pl-11 text-sm outline-none transition placeholder:text-muted/70 focus:border-indigo focus:ring-4 focus:ring-indigo/10"
+            className="w-full rounded-xl border border-line bg-white py-2.5 pr-4 pl-11 text-sm outline-none transition placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/10"
           />
         </div>
 
@@ -294,7 +294,7 @@ export default function BuildingsPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="font-medium text-indigo underline-offset-2 hover:underline"
+            className="font-medium text-brand underline-offset-2 hover:underline"
           >
             Clear filters
           </button>
@@ -329,7 +329,7 @@ function RowActions({
     <div className="flex items-center justify-end gap-1">
       <Link
         to={`/buildings/${building.id}/edit`}
-        className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-indigo/10 hover:text-indigo"
+        className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-brand/10 hover:text-brand"
         aria-label={`Edit ${building.name}`}
       >
         <Pencil className="size-4" aria-hidden />

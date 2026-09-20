@@ -47,7 +47,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             className={({ isActive }) =>
               `${BASE_ITEM} ${
                 isActive
-                  ? 'bg-indigo text-white shadow-soft'
+                  ? 'bg-brand text-white shadow-soft'
                   : 'text-ink hover:bg-paper'
               }`
             }

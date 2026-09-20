@@ -3,25 +3,30 @@
 /* ---------------------------------------------------------------------------
    DSVV GPS design system — single source of truth for colour and type.
    Tailwind v4 reads this @theme block and generates utilities from it, so
-   --color-saffron becomes bg-saffron / text-saffron / border-saffron, and
+   --color-accent becomes bg-accent / text-accent / border-accent, and
    --font-heading becomes font-heading. Keep these values identical to the
    design system table in PROJECT-SPEC.md so the mobile app matches.
 --------------------------------------------------------------------------- */
 @theme {
   /* Tailwind ships its own indigo/teal/sky palettes whose names collide with
-     ours. We delete the defaults so that a stray `bg-indigo-600` fails loudly
-     instead of quietly rendering the wrong (non-DSVV) blue. */
-  --color-indigo-*: initial;
+     ours, or invite a stray non-DSVV colour. We delete the defaults so that a
+     `bg-brand-600` fails loudly instead of quietly rendering the wrong blue. */
+  --color-brand-*: initial;
   --color-teal-*: initial;
   --color-sky-*: initial;
 
-  /* Brand */
-  --color-indigo: #241e5c; /* primary — buttons, headers, active states */
-  --color-indigo-2: #3a2fa0; /* gradient partner */
-  --color-saffron: #e8760c; /* accent — highlights, QR badges, CTAs */
-  --color-saffron-lt: #fff2e4;
+  /* Brand — champagne and bronze, matching mobile-app/src/lib/theme.ts.
+     Named for their role rather than their hue: these were called `indigo`
+     and `saffron`, which is how the dashboard came to be describing itself in
+     the colours of a palette the app had already left behind. */
+  --color-brand: #694d23; /* primary — buttons, headers, active states */
+  --color-brand-2: #8c682c; /* gradient partner */
+  --color-accent: #9c5416; /* accent — highlights, QR badges, CTAs */
+  --color-accent-lt: #f7e7d5;
 
-  /* Semantic + map marker colours */
+  /* Semantic + map marker colours. These stay as they are: a marker's colour
+     is how a category is told apart at a glance, so the hues have to be far
+     apart from one another and from the brand. */
   --color-teal: #0f7a5f; /* success, "open now", academic markers */
   --color-clay: #b23b2e; /* temple markers */
   --color-sky: #1a5fa8; /* administrative markers */
@@ -29,21 +34,25 @@
   --color-hostel: #c97c12; /* hostel markers */
 
   /* Surfaces and text */
-  --color-paper: #f5f4f9; /* page background */
-  --color-line: #e6e4ef; /* borders */
-  --color-ink: #171432; /* primary text */
-  --color-muted: #78748c; /* secondary text */
+  --color-paper: #f8f5ee; /* page background */
+  --color-line: #e0dccc; /* borders */
+  --color-ink: #282d24; /* primary text */
+  --color-muted: #74776b; /* secondary text */
+  --color-subtle: #8a8d81; /* faintest tier — hints, placeholders */
 
-  /* Typography — Outfit for headings and numbers, Inter for body */
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  /* Typography — the app's interface faces, so both halves read as one system.
+     Playfair Display leads editorial headings, Manrope labels the interface,
+     DM Sans carries body text and data. */
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Playfair Display', ui-serif, Georgia, serif;
 
   /* Generous radii and soft shadows, per the style rules */
   --radius-card: 1rem; /* 16px — rounded-card */
   --radius-panel: 1.25rem; /* 20px — rounded-panel */
 
-  --shadow-soft: 0 1px 2px rgb(23 20 50 / 0.04), 0 8px 24px rgb(23 20 50 / 0.06);
-  --shadow-lift: 0 2px 4px rgb(23 20 50 / 0.06), 0 16px 40px rgb(23 20 50 / 0.1);
+  --shadow-soft: 0 1px 2px rgb(40 45 36 / 0.04), 0 8px 24px rgb(40 45 36 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(40 45 36 / 0.06), 0 16px 40px rgb(40 45 36 / 0.1);
 }
 
 @layer base {
@@ -78,7 +87,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-saffron);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 }
@@ -100,7 +109,7 @@
 .qr-card {
   height: 90mm;
   /* Browsers drop background colours when printing unless asked not to, which
-     would print the indigo and saffron bars as blank white. */
+     would print the brand and accent bars as blank white. */
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }

@@ -197,7 +197,7 @@ export default function CampusPathsPage() {
               type="button"
               onClick={saveDraft}
               disabled={draft.length < 2 || saving}
-              className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+              className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
             >
               <Check className="size-4" aria-hidden />
               {saving ? 'Saving…' : `Save path (${draft.length} points)`}
@@ -210,7 +210,7 @@ export default function CampusPathsPage() {
               setDrawing(true)
               setSelectedId(null)
             }}
-            className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2"
+            className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2"
           >
             <Pencil className="size-4" aria-hidden />
             Draw a path
@@ -237,7 +237,7 @@ export default function CampusPathsPage() {
       )}
 
       {drawing && (
-        <div className="mt-6 rounded-card border border-saffron/25 bg-saffron-lt px-4 py-3 text-sm">
+        <div className="mt-6 rounded-card border border-accent/25 bg-accent-lt px-4 py-3 text-sm">
           <p className="font-medium">Click along the path to trace it.</p>
           <p className="mt-0.5 text-muted">
             Follow what you can see on the ground. Where two paths meet, click close to the
@@ -274,7 +274,7 @@ export default function CampusPathsPage() {
 
         <div className="space-y-6">
           {recordings.length > 0 && (
-            <section className="rounded-card border border-saffron/25 bg-white shadow-soft">
+            <section className="rounded-card border border-accent/25 bg-white shadow-soft">
               <header className="border-b border-line px-5 py-4">
                 <h2 className="text-base">Walked recordings</h2>
                 <p className="mt-0.5 text-sm text-muted">
@@ -295,7 +295,7 @@ export default function CampusPathsPage() {
                       <button
                         type="button"
                         onClick={() => publishRecording(recording)}
-                        className="rounded-lg bg-indigo px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-2"
+                        className="rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white transition hover:bg-brand-2"
                       >
                         Publish
                       </button>
@@ -318,7 +318,7 @@ export default function CampusPathsPage() {
               wandering visitor should never find it. Scanning this is the way
               in, which also means whoever is mapping does not have to type a
               URL on a phone while standing in a field. */}
-          <section className="rounded-card border border-indigo/15 bg-white shadow-soft">
+          <section className="rounded-card border border-brand/15 bg-white shadow-soft">
             <header className="border-b border-line px-5 py-4">
               <h2 className="text-base">Map a path on foot</h2>
               <p className="mt-0.5 text-sm text-muted">
@@ -333,7 +333,7 @@ export default function CampusPathsPage() {
                   level="H"
                   marginSize={0}
                   bgColor="#FFFFFF"
-                  fgColor="#241E5C"
+                  fgColor="#282D24"
                   title="Open the path recorder"
                 />
               </div>
@@ -370,7 +370,7 @@ export default function CampusPathsPage() {
                   return (
                     <li
                       key={path.id}
-                      className={`px-5 py-3 transition ${active ? 'bg-indigo/5' : ''}`}
+                      className={`px-5 py-3 transition ${active ? 'bg-brand/5' : ''}`}
                     >
                       <button
                         type="button"
@@ -405,7 +405,7 @@ export default function CampusPathsPage() {
                           onClick={() => toggleFlag(path, 'is_lit')}
                           title="Lit after dark"
                           className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
-                            path.is_lit ? 'bg-saffron/15 text-saffron' : 'bg-muted/10 text-muted'
+                            path.is_lit ? 'bg-accent/15 text-accent' : 'bg-muted/10 text-muted'
                           }`}
                         >
                           <Lightbulb className="size-3" aria-hidden />

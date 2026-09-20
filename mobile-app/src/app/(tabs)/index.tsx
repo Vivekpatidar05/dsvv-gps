@@ -21,7 +21,7 @@ import { hasCampusTour, openCampusTour } from '@/lib/campus-tour'
 import { useOffline } from '@/lib/net-status'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { toThumbnailUrl } from '@/lib/details'
-import { fonts, type Theme } from '@/lib/theme'
+import { fonts, text, type Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { categoryKey, useI18n, useLocalised } from '@/lib/i18n'
 import { CoverImage } from '@/components/ui/CoverImage'
@@ -69,7 +69,18 @@ export default function HomeScreen() {
       })
       .slice(0, 2)
   }, [places])
-  const heroPlace = places.find((place) => place.slug && /mahakal/i.test(place.name))
+  // The bundled hero photograph is of Mahakal Mandir, so the save button and
+  // the arrow on it belong to that record. Matched on the slug rather than the
+  // name: a name is edited in the dashboard and translated, a slug is the
+  // stable key the QR codes already encode. Falls back to any temple so the
+  // controls still lead somewhere if that row is ever renamed or removed.
+  const heroPlace = useMemo(
+    () =>
+      places.find((place) => place.slug?.includes('mahakal')) ??
+      places.find((place) => place.slug && place.category === 'temple') ??
+      null,
+    [places],
+  )
   const closest = useMemo(
     () =>
       here
@@ -101,12 +112,12 @@ export default function HomeScreen() {
         <View style={styles.hero}>
           <CampusPhoto />
           <GradientView
-            colors={['rgba(16,23,18,0.05)', 'rgba(16,23,18,0.96)']}
+            colors={t.colors.photoScrim}
             direction="vertical"
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.location}>
-            <MapPin size={11} color={t.colors.white} />
+            <MapPin size={11} color={t.colors.onPhoto} />
             <Text style={styles.locationText}>{tr('campusLocation')}</Text>
           </View>
           {heroPlace && <SavePlaceButton place={heroPlace} overPhoto style={styles.heroSave} />}
@@ -125,7 +136,7 @@ export default function HomeScreen() {
                 }
                 onPress={() => (heroPlace ? openPlace(heroPlace) : router.push('/map'))}
               >
-                <ArrowRight size={21} color="#282013" />
+                <ArrowRight size={21} color={t.colors.onPhotoAction} />
               </Pressable>
             </View>
           </View>
@@ -361,28 +372,22 @@ const makeStyles = (t: Theme) =>
       gap: 5,
       paddingHorizontal: 10,
       paddingVertical: 7,
-      backgroundColor: 'rgba(19,35,25,0.65)',
+      backgroundColor: t.colors.photoChip,
       borderWidth: 1,
-      borderColor: 'rgba(247,239,207,0.22)',
+      borderColor: t.colors.photoChipBorder,
       borderRadius: 25,
     },
-    locationText: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 8,
-      letterSpacing: 1.2,
-      color: t.colors.white,
-    },
+    locationText: { ...text.overline, color: t.colors.onPhoto },
     heroSave: { position: 'absolute', right: 16, top: 14 },
     heroCopy: { position: 'absolute', bottom: 22, left: 23, right: 23 },
-    eyebrowPhoto: { fontFamily: fonts.bodySemi, fontSize: 8, letterSpacing: 1.4, color: '#E5CEA2' },
+    eyebrowPhoto: { ...text.overline, color: t.colors.onPhotoAccent },
     heroTitle: {
-      fontFamily: fonts.display,
-      fontSize: 35,
-      lineHeight: 39,
-      letterSpacing: -0.6,
-      color: '#FFF8E7',
-      marginTop: 11,
-      marginBottom: 16,
+      ...text.display,
+      fontSize: 33,
+      lineHeight: 44,
+      color: t.colors.onPhoto,
+      marginTop: 10,
+      marginBottom: 14,
     },
     heroLine: {
       flexDirection: 'row',
@@ -390,12 +395,12 @@ const makeStyles = (t: Theme) =>
       justifyContent: 'space-between',
       gap: 12,
     },
-    heroBody: { fontFamily: fonts.body, fontSize: 11, lineHeight: 17, color: '#DFDFD0', flex: 1 },
+    heroBody: { ...text.small, color: t.colors.onPhotoMuted, flex: 1 },
     heroArrow: {
       width: 45,
       height: 45,
       borderRadius: 23,
-      backgroundColor: '#DEC28E',
+      backgroundColor: t.colors.photoAction,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -412,7 +417,7 @@ const makeStyles = (t: Theme) =>
       marginTop: 17,
       marginBottom: 19,
     },
-    searchText: { fontFamily: fonts.body, fontSize: 12, color: t.colors.textMuted, flex: 1 },
+    searchText: { ...text.body, color: t.colors.textMuted, flex: 1 },
     actions: { flexDirection: 'row', gap: 8, marginBottom: 22 },
     action: { flex: 1, alignItems: 'center', gap: 8, minHeight: 70 },
     actionIcon: {
@@ -425,12 +430,7 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    actionLabel: {
-      fontFamily: fonts.body,
-      fontSize: 10,
-      color: t.colors.textMuted,
-      textAlign: 'center',
-    },
+    actionLabel: { ...text.caption, color: t.colors.textMuted, textAlign: 'center' },
     section: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -438,15 +438,9 @@ const makeStyles = (t: Theme) =>
       gap: 10,
       marginBottom: 10,
     },
-    sectionTitle: {
-      fontFamily: fonts.heading,
-      fontSize: 18,
-      letterSpacing: -0.4,
-      color: t.colors.text,
-      flex: 1,
-    },
+    sectionTitle: { ...text.h2, color: t.colors.text, flex: 1 },
     viewAll: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 },
-    link: { fontFamily: fonts.body, fontSize: 10, color: t.colors.accent },
+    link: { ...text.smallMd, color: t.colors.accent },
     stories: { flexDirection: 'row', gap: 12 },
     storyWrap: { flex: 1, minWidth: 0 },
     story: {
@@ -463,30 +457,20 @@ const makeStyles = (t: Theme) =>
       justifyContent: 'center',
     },
     storyCopy: { padding: 12 },
-    storyCategory: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 8,
-      letterSpacing: 1.2,
-      textTransform: 'uppercase',
-      color: t.colors.accent,
-    },
+    storyCategory: { ...text.overline, color: t.colors.accent },
     storyName: {
-      fontFamily: fonts.display,
+      ...text.display,
       fontSize: 21,
-      lineHeight: 25,
+      lineHeight: 28,
       color: t.colors.text,
-      marginTop: 7,
-      marginBottom: 9,
-      minHeight: 50,
+      marginTop: 6,
+      marginBottom: 8,
+      // Three lines at this leading, so two cards side by side keep their
+      // descriptions on the same baseline whatever the names are.
+      minHeight: 84,
     },
     storyFoot: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    storyDesc: {
-      fontFamily: fonts.body,
-      fontSize: 9,
-      lineHeight: 14,
-      color: t.colors.textMuted,
-      flex: 1,
-    },
+    storyDesc: { ...text.small, color: t.colors.textMuted, flex: 1 },
     feature: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -499,19 +483,8 @@ const makeStyles = (t: Theme) =>
       marginTop: 20,
     },
     featureCopy: { flex: 1 },
-    featureTitle: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 12,
-      lineHeight: 18,
-      color: t.colors.text,
-    },
-    featureBody: {
-      fontFamily: fonts.body,
-      fontSize: 10,
-      lineHeight: 16,
-      color: t.colors.textMuted,
-      marginTop: 5,
-    },
+    featureTitle: { ...text.bodyMd, color: t.colors.text },
+    featureBody: { ...text.small, color: t.colors.textMuted, marginTop: 4 },
     skeleton: { height: 230, flex: 1, borderRadius: 17 },
     notice: {
       fontFamily: fonts.body,

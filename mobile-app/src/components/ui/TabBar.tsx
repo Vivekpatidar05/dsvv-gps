@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 // structurally different enough that TypeScript rejects the swap.
 import type { BottomTabBarProps } from 'expo-router/tabs'
 import { Bookmark, Building2, Compass, Ellipsis, Map } from 'lucide-react-native'
-import { fonts } from '@/lib/theme'
+import { text } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n, type StrKey } from '@/lib/i18n'
@@ -160,11 +160,8 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    label: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 9,
-      letterSpacing: 0.1,
-      color: t.colors.textSubtle,
-    },
-    labelActive: { fontFamily: fonts.bodySemi, color: t.colors.accent },
+    // The tab bar sits at the floor of the scale: five labels have to fit
+    // across the narrowest phone, and Hindi sets wider than English.
+    label: { ...text.overline, letterSpacing: 0.2, textTransform: 'none', color: t.colors.textMuted },
+    labelActive: { color: t.colors.accent },
   })

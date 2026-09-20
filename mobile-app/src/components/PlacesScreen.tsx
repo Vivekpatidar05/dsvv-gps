@@ -8,7 +8,7 @@ import { usePlaces } from '@/hooks/usePlaces'
 import { placeKey, useSavedPlaces } from '@/lib/saved-places'
 import { categoryKey, useI18n, useLocalised } from '@/lib/i18n'
 import { distanceMetres } from '@/lib/geo'
-import { fonts, type Theme } from '@/lib/theme'
+import { text, type Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { CampusHeader } from './ui/CampusHeader'
 import { SearchField } from './ui/SearchField'
@@ -194,21 +194,9 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.colors.bg },
     heading: { paddingHorizontal: 22, paddingTop: 13, paddingBottom: 19 },
-    eyebrow: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 9,
-      letterSpacing: 1.7,
-      color: t.colors.accent,
-    },
-    title: {
-      fontFamily: fonts.display,
-      fontSize: 33,
-      lineHeight: 40,
-      letterSpacing: -0.7,
-      color: t.colors.text,
-      marginVertical: 10,
-    },
-    subtitle: { fontFamily: fonts.body, fontSize: 12, lineHeight: 20, color: t.colors.textMuted },
+    eyebrow: { ...text.overline, color: t.colors.accent },
+    title: { ...text.display, color: t.colors.text, marginVertical: 9 },
+    subtitle: { ...text.small, color: t.colors.textMuted },
     resultHead: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -217,27 +205,22 @@ const makeStyles = (t: Theme) =>
       marginTop: 6,
       marginBottom: 8,
     },
-    count: { fontFamily: fonts.body, fontSize: 10, color: t.colors.textMuted },
+    count: { ...text.caption, color: t.colors.textMuted },
     sort: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 },
-    sortLabel: { fontFamily: fonts.body, fontSize: 10, color: t.colors.accent },
+    sortLabel: { ...text.captionMd, color: t.colors.accent },
     list: { paddingHorizontal: 22, paddingBottom: 24 },
     notice: { paddingHorizontal: 22 },
-    error: { color: t.colors.danger, fontFamily: fonts.body, fontSize: 12, paddingVertical: 16 },
+    error: { ...text.small, color: t.colors.danger, paddingVertical: 16 },
     empty: { alignItems: 'center', paddingVertical: 45, paddingHorizontal: 15 },
     emptyTitle: {
-      fontFamily: fonts.display,
+      ...text.display,
       fontSize: 26,
+      lineHeight: 35,
       color: t.colors.text,
       marginTop: 15,
-      marginBottom: 11,
+      marginBottom: 10,
       textAlign: 'center',
     },
-    emptyBody: {
-      fontFamily: fonts.body,
-      fontSize: 12,
-      lineHeight: 20,
-      color: t.colors.textMuted,
-      textAlign: 'center',
-    },
+    emptyBody: { ...text.small, color: t.colors.textMuted, textAlign: 'center' },
     emptyAction: { alignSelf: 'stretch', marginTop: 22 },
   })

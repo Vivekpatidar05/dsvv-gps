@@ -98,7 +98,7 @@ export function PairedListEditor({
       <button
         type="button"
         onClick={() => onChange([...rows, { en: '', hi: '' }])}
-        className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo"
+        className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium transition hover:border-brand/30 hover:text-brand"
       >
         <Plus className="size-4" aria-hidden />
         {addLabel}

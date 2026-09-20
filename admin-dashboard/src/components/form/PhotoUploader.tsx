@@ -212,11 +212,11 @@ export function PhotoUploader({
           void handleFiles(event.dataTransfer.files)
         }}
         className={`rounded-card border-2 border-dashed p-6 text-center transition ${
-          dragging ? 'border-saffron bg-saffron-lt' : 'border-line bg-paper/50'
+          dragging ? 'border-accent bg-accent-lt' : 'border-line bg-paper/50'
         }`}
       >
-        <span className="mx-auto grid size-11 place-items-center rounded-xl bg-saffron-lt">
-          <UploadCloud className="size-5 text-saffron" aria-hidden />
+        <span className="mx-auto grid size-11 place-items-center rounded-xl bg-accent-lt">
+          <UploadCloud className="size-5 text-accent" aria-hidden />
         </span>
         <p className="mt-3 text-sm font-medium">Drag photos here</p>
         <p className="mt-1 text-xs text-muted">
@@ -227,7 +227,7 @@ export function PhotoUploader({
 
         <label
           htmlFor={inputId}
-          className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo"
+          className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-medium transition hover:border-brand/30 hover:text-brand"
         >
           <ImagePlus className="size-4" aria-hidden />
           Choose files
@@ -282,7 +282,7 @@ export function PhotoUploader({
             ) : (
               <>
                 <p className="flex items-center gap-1.5 text-sm font-medium">
-                  <TriangleAlert className="size-4 text-saffron" aria-hidden />
+                  <TriangleAlert className="size-4 text-accent" aria-hidden />
                   Not framed yet
                 </p>
                 <p className="mt-1 text-xs text-muted">
@@ -295,7 +295,7 @@ export function PhotoUploader({
             <button
               type="button"
               onClick={() => setCropSource(coverSource.current ?? coverPhoto)}
-              className="mt-3 inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo"
+              className="mt-3 inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-medium transition hover:border-brand/30 hover:text-brand"
             >
               <Crop className="size-4" aria-hidden />
               {isFramedCover(coverPhoto) ? 'Adjust framing' : 'Frame the cover'}
@@ -312,7 +312,7 @@ export function PhotoUploader({
               <li
                 key={url}
                 className={`group relative overflow-hidden rounded-card border-2 bg-white ${
-                  isCover ? 'border-saffron' : 'border-line'
+                  isCover ? 'border-accent' : 'border-line'
                 }`}
               >
                 <img
@@ -328,7 +328,7 @@ export function PhotoUploader({
                 />
 
                 {isCover && (
-                  <span className="absolute top-2 left-2 rounded-full bg-saffron px-2 py-0.5 text-[10px] font-medium tracking-wide text-white uppercase">
+                  <span className="absolute top-2 left-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-medium tracking-wide text-white uppercase">
                     Cover
                   </span>
                 )}
@@ -365,7 +365,7 @@ export function PhotoUploader({
                         label={isCover ? 'This is the cover photo' : 'Set as cover photo'}
                         onClick={() => onCoverChange?.(url)}
                         disabled={isCover}
-                        tone={isCover ? 'saffron' : 'default'}
+                        tone={isCover ? 'accent' : 'default'}
                       >
                         <Star
                           className="size-3.5"
@@ -416,13 +416,13 @@ function IconButton({
   label: string
   onClick: () => void
   disabled?: boolean
-  tone?: 'default' | 'danger' | 'saffron'
+  tone?: 'default' | 'danger' | 'accent'
   children: React.ReactNode
 }) {
   const tones = {
     default: 'text-muted hover:bg-paper hover:text-ink',
     danger: 'text-muted hover:bg-clay/10 hover:text-clay',
-    saffron: 'text-saffron',
+    accent: 'text-accent',
   }
 
   return (

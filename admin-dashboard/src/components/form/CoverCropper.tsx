@@ -716,7 +716,7 @@ export function CoverCropper({
                     disabled={!ready}
                     aria-label="Zoom"
                     onChange={(event) => zoomAbout(Number(event.target.value))}
-                    className="h-1.5 min-w-40 flex-1 cursor-pointer appearance-none rounded-full bg-line accent-indigo disabled:opacity-40"
+                    className="h-1.5 min-w-40 flex-1 cursor-pointer appearance-none rounded-full bg-line accent-brand disabled:opacity-40"
                   />
 
                   <button
@@ -796,7 +796,7 @@ export function CoverCropper({
 
                 <div className="-mt-3 rounded-t-2xl bg-white px-3 pt-3 pb-4">
                   {category && (
-                    <span className="inline-block rounded-full bg-saffron-lt px-2 py-0.5 text-[10px] font-medium text-saffron capitalize">
+                    <span className="inline-block rounded-full bg-accent-lt px-2 py-0.5 text-[10px] font-medium text-accent capitalize">
                       {category.replace(/[-_]/g, ' ')}
                     </span>
                   )}
@@ -835,7 +835,7 @@ export function CoverCropper({
               type="button"
               onClick={apply}
               disabled={busy || !ready}
-              className="flex items-center justify-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-2 disabled:opacity-55"
+              className="flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white transition hover:bg-brand-2 disabled:opacity-55"
             >
               {busy ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -869,7 +869,7 @@ function ModeButton({
       aria-checked={active}
       onClick={onClick}
       className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-        active ? 'bg-indigo text-white' : 'text-muted hover:text-ink'
+        active ? 'bg-brand text-white' : 'text-muted hover:text-ink'
       }`}
     >
       {icon}

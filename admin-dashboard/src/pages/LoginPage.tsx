@@ -13,7 +13,7 @@ interface RedirectState {
 const FIELD_CLASSES =
   'w-full rounded-xl border border-line bg-white py-3 pr-4 pl-11 text-sm ' +
   'placeholder:text-muted/70 outline-none transition ' +
-  'focus:border-indigo focus:ring-4 focus:ring-indigo/10 ' +
+  'focus:border-brand focus:ring-4 focus:ring-brand/10 ' +
   'disabled:cursor-not-allowed disabled:bg-paper'
 
 export default function LoginPage() {
@@ -59,7 +59,7 @@ export default function LoginPage() {
     <div className="grid min-h-dvh place-items-center bg-paper px-5 py-10">
       <main className="w-full max-w-md">
         <div className="overflow-hidden rounded-panel bg-white shadow-soft">
-          <header className="bg-linear-to-r from-indigo to-indigo-2 px-6 py-7 sm:px-8">
+          <header className="bg-linear-to-r from-brand to-brand-2 px-6 py-7 sm:px-8">
             <Logo subtitle="Admin Dashboard" onDark />
           </header>
 
@@ -148,7 +148,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting || !email || !password}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo px-4 py-3 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-indigo"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-brand"
               >
                 {submitting ? (
                   <>

@@ -13,14 +13,14 @@ export function ConfigNeeded({ missing }: { missing: string[] }) {
     <div className="grid min-h-dvh place-items-center bg-paper px-5 py-10">
       <main className="w-full max-w-lg">
         <div className="overflow-hidden rounded-panel bg-white shadow-soft">
-          <header className="bg-linear-to-r from-indigo to-indigo-2 px-6 py-7 sm:px-8">
+          <header className="bg-linear-to-r from-brand to-brand-2 px-6 py-7 sm:px-8">
             <Logo subtitle="Admin Dashboard" onDark />
           </header>
 
           <div className="px-6 py-7 sm:px-8">
             <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-saffron-lt">
-                <TriangleAlert className="size-5 text-saffron" aria-hidden />
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-lt">
+                <TriangleAlert className="size-5 text-accent" aria-hidden />
               </span>
               <div>
                 <h1 className="text-lg">Setup needed</h1>
@@ -44,7 +44,7 @@ export function ConfigNeeded({ missing }: { missing: string[] }) {
 
             <ol className="mt-7 space-y-3 text-sm">
               <li className="flex gap-3">
-                <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-indigo text-xs text-white">
+                <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-brand text-xs text-white">
                   1
                 </span>
                 <span>
@@ -58,7 +58,7 @@ export function ConfigNeeded({ missing }: { missing: string[] }) {
                 </span>
               </li>
               <li className="flex gap-3">
-                <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-indigo text-xs text-white">
+                <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-brand text-xs text-white">
                   2
                 </span>
                 <span>
@@ -67,7 +67,7 @@ export function ConfigNeeded({ missing }: { missing: string[] }) {
                 </span>
               </li>
               <li className="flex gap-3">
-                <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-indigo text-xs text-white">
+                <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-brand text-xs text-white">
                   3
                 </span>
                 <span>

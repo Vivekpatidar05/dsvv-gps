@@ -39,8 +39,8 @@ export function CheckGroup({
             key={key}
             className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${
               on
-                ? 'border-indigo bg-indigo/5 font-medium text-indigo'
-                : 'border-line text-muted hover:border-indigo/30 hover:text-ink'
+                ? 'border-brand bg-brand/5 font-medium text-brand'
+                : 'border-line text-muted hover:border-brand/30 hover:text-ink'
             }`}
           >
             <input

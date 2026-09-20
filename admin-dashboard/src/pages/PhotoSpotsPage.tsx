@@ -91,7 +91,7 @@ export default function PhotoSpotsPage() {
             type="button"
             onClick={reload}
             disabled={loading}
-            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo disabled:opacity-55"
+            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-medium transition hover:border-brand/30 hover:text-brand disabled:opacity-55"
           >
             <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden />
             <span className="hidden sm:inline">Refresh</span>
@@ -99,7 +99,7 @@ export default function PhotoSpotsPage() {
 
           <Link
             to="/photo-spots/new"
-            className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2"
+            className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2"
           >
             <Plus className="size-4" aria-hidden />
             Add spot
@@ -132,7 +132,7 @@ export default function PhotoSpotsPage() {
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by name, description or best time"
             aria-label="Search photo spots"
-            className="w-full rounded-xl border border-line bg-white py-2.5 pr-4 pl-11 text-sm outline-none transition placeholder:text-muted/70 focus:border-indigo focus:ring-4 focus:ring-indigo/10"
+            className="w-full rounded-xl border border-line bg-white py-2.5 pr-4 pl-11 text-sm outline-none transition placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/10"
           />
         </div>
 
@@ -140,7 +140,7 @@ export default function PhotoSpotsPage() {
           value={status}
           onChange={(event) => setStatus(event.target.value as StatusFilter)}
           aria-label="Filter by status"
-          className="rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo focus:ring-4 focus:ring-indigo/10"
+          className="rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10"
         >
           <option value="all">All statuses</option>
           <option value="active">Live</option>
@@ -220,7 +220,7 @@ export default function PhotoSpotsPage() {
                 </div>
 
                 {spot.best_time && (
-                  <p className="mt-1.5 flex items-center gap-1.5 text-sm text-saffron">
+                  <p className="mt-1.5 flex items-center gap-1.5 text-sm text-accent">
                     <Clock className="size-3.5" aria-hidden />
                     {spot.best_time}
                   </p>
@@ -241,7 +241,7 @@ export default function PhotoSpotsPage() {
                   <div className="flex items-center gap-1">
                     <Link
                       to={`/photo-spots/${spot.id}/edit`}
-                      className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-indigo/10 hover:text-indigo"
+                      className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-brand/10 hover:text-brand"
                       aria-label={`Edit ${spot.name}`}
                     >
                       <Pencil className="size-4" aria-hidden />
@@ -268,7 +268,7 @@ export default function PhotoSpotsPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="font-medium text-indigo underline-offset-2 hover:underline"
+            className="font-medium text-brand underline-offset-2 hover:underline"
           >
             Clear filters
           </button>

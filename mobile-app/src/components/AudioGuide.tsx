@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { Info, Pause, Play, Volume2 } from 'lucide-react-native'
 import type { AudioGuide as AudioGuideState } from '@/hooks/useAudioGuide'
-import { fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing, text } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n } from '@/lib/i18n'
@@ -135,9 +135,9 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   text: { flex: 1 },
-  title: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.text },
+  title: { ...text.bodyMd, color: t.colors.text },
   sub: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  subText: { fontFamily: fonts.body, fontSize: 9, lineHeight: 14, color: t.colors.textMuted, flex: 1 },
+  subText: { ...text.small, color: t.colors.textMuted, flex: 1 },
   langs: { flexDirection: 'row', gap: 4 },
   lang: {
     minWidth: 36,

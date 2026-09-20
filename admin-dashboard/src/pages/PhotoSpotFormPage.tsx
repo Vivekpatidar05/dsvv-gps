@@ -23,7 +23,7 @@ const MapPicker = lazy(() =>
  * colour not already spoken for by a marker type — my choice, not the spec's,
  * which assigns no colour to this feature.
  */
-const MARKER_COLOR = 'var(--color-indigo)'
+const MARKER_COLOR = 'var(--color-brand)'
 
 /**
  * Suggestions, not a fixed list — the column is free text, and staff will have
@@ -241,7 +241,7 @@ export default function PhotoSpotFormPage() {
         <button
           type="submit"
           disabled={saving}
-          className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+          className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
         >
           {saving ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -340,7 +340,7 @@ export default function PhotoSpotFormPage() {
               type="checkbox"
               checked={form.is_active}
               onChange={(event) => update('is_active', event.target.checked)}
-              className="mt-0.5 size-4 shrink-0 accent-indigo"
+              className="mt-0.5 size-4 shrink-0 accent-brand"
             />
             <span>
               <span className="block text-sm font-medium">Visible to visitors</span>
@@ -362,7 +362,7 @@ export default function PhotoSpotFormPage() {
         <button
           type="submit"
           disabled={saving}
-          className="flex items-center justify-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+          className="flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
         >
           {saving ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -380,7 +380,7 @@ function BackLink() {
   return (
     <Link
       to="/photo-spots"
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-indigo"
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-brand"
     >
       <ArrowLeft className="size-4" aria-hidden />
       All photo spots

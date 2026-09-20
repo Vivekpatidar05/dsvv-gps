@@ -24,8 +24,8 @@ export function CheckinsTrendChart({ data }: { data: DayPoint[] }) {
       <AreaChart data={data} margin={{ top: 8, right: 12, bottom: 4, left: -12 }}>
         <defs>
           <linearGradient id="checkinsFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--color-saffron)" stopOpacity={0.35} />
-            <stop offset="100%" stopColor="var(--color-saffron)" stopOpacity={0.02} />
+            <stop offset="0%" stopColor="var(--color-accent)" stopOpacity={0.35} />
+            <stop offset="100%" stopColor="var(--color-accent)" stopOpacity={0.02} />
           </linearGradient>
         </defs>
 
@@ -47,7 +47,7 @@ export function CheckinsTrendChart({ data }: { data: DayPoint[] }) {
         <Area
           type="monotone"
           dataKey="checkins"
-          stroke="var(--color-saffron)"
+          stroke="var(--color-accent)"
           strokeWidth={2}
           fill="url(#checkinsFill)"
         />

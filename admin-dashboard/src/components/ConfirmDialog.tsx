@@ -54,7 +54,7 @@ export function ConfirmDialog({
   const confirmClasses =
     tone === 'danger'
       ? 'bg-clay hover:bg-clay/90'
-      : 'bg-indigo hover:bg-indigo-2'
+      : 'bg-brand hover:bg-brand-2'
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-5">
@@ -76,7 +76,7 @@ export function ConfirmDialog({
         <div className="flex items-start gap-3">
           <span
             className={`grid size-10 shrink-0 place-items-center rounded-xl ${
-              tone === 'danger' ? 'bg-clay/10 text-clay' : 'bg-saffron-lt text-saffron'
+              tone === 'danger' ? 'bg-clay/10 text-clay' : 'bg-accent-lt text-accent'
             }`}
           >
             <TriangleAlert className="size-5" aria-hidden />

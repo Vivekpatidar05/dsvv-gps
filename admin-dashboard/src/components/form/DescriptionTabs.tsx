@@ -57,7 +57,7 @@ export function DescriptionTabs({ values, onChange }: DescriptionTabsProps) {
         onChange={(event) => onChange(active, event.target.value)}
         rows={7}
         placeholder={`${tab.hint} This is read aloud, so write it the way you would say it.`}
-        className="mt-3 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none transition placeholder:text-muted/70 focus:border-indigo focus:ring-4 focus:ring-indigo/10"
+        className="mt-3 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none transition placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/10"
       />
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
@@ -71,7 +71,7 @@ export function DescriptionTabs({ values, onChange }: DescriptionTabsProps) {
             type="button"
             onClick={() => (isSpeaking ? stop() : speak(text, tab.lang))}
             disabled={text.trim() === ''}
-            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo disabled:opacity-50 disabled:hover:border-line disabled:hover:text-ink"
+            className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-medium transition hover:border-brand/30 hover:text-brand disabled:opacity-50 disabled:hover:border-line disabled:hover:text-ink"
           >
             {isSpeaking ? (
               <>
@@ -89,8 +89,8 @@ export function DescriptionTabs({ values, onChange }: DescriptionTabsProps) {
       </div>
 
       {voiceMissing && text.trim() !== '' && (
-        <p className="mt-2 flex items-start gap-2 rounded-xl bg-saffron-lt px-3 py-2 text-xs text-muted">
-          <Info className="mt-0.5 size-3.5 shrink-0 text-saffron" aria-hidden />
+        <p className="mt-2 flex items-start gap-2 rounded-xl bg-accent-lt px-3 py-2 text-xs text-muted">
+          <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
           <span>
             This computer has no {tab.label} voice installed, so the preview will fall back to
             another accent. Visitors’ phones may still have one — Android ships Hindi

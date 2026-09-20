@@ -55,37 +55,37 @@ export const BUILDING_CATEGORY_META: Record<BuildingCategory, CategoryMeta> = {
   // violet, because it is the only brand colour not already spoken for.
   facility: {
     label: 'Facility',
-    color: 'var(--color-indigo-2)',
-    pill: 'bg-indigo-2/10 text-indigo-2',
-    dot: 'bg-indigo-2',
+    color: 'var(--color-brand-2)',
+    pill: 'bg-brand-2/10 text-brand-2',
+    dot: 'bg-brand-2',
   },
 }
 
-/** Tourist spots are all saffron on the map, but keep distinct labels. */
+/** Tourist spots all take the accent on the map, but keep distinct labels. */
 export const TOURIST_CATEGORY_META: Record<TouristCategory, CategoryMeta> = {
   temple: {
     label: 'Temple',
-    color: 'var(--color-saffron)',
-    pill: 'bg-saffron/10 text-saffron',
-    dot: 'bg-saffron',
+    color: 'var(--color-accent)',
+    pill: 'bg-accent/10 text-accent',
+    dot: 'bg-accent',
   },
   heritage: {
     label: 'Heritage',
-    color: 'var(--color-saffron)',
-    pill: 'bg-saffron/10 text-saffron',
-    dot: 'bg-saffron',
+    color: 'var(--color-accent)',
+    pill: 'bg-accent/10 text-accent',
+    dot: 'bg-accent',
   },
   garden: {
     label: 'Garden',
-    color: 'var(--color-saffron)',
-    pill: 'bg-saffron/10 text-saffron',
-    dot: 'bg-saffron',
+    color: 'var(--color-accent)',
+    pill: 'bg-accent/10 text-accent',
+    dot: 'bg-accent',
   },
   research: {
     label: 'Research',
-    color: 'var(--color-saffron)',
-    pill: 'bg-saffron/10 text-saffron',
-    dot: 'bg-saffron',
+    color: 'var(--color-accent)',
+    pill: 'bg-accent/10 text-accent',
+    dot: 'bg-accent',
   },
 }
 

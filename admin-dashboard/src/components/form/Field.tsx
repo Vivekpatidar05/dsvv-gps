@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 export const INPUT_CLASSES =
   'w-full rounded-xl border border-line bg-white px-4 py-2.5 text-sm outline-none transition ' +
-  'placeholder:text-muted/70 focus:border-indigo focus:ring-4 focus:ring-indigo/10 ' +
+  'placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/10 ' +
   'disabled:cursor-not-allowed disabled:bg-paper'
 
 interface FieldProps {

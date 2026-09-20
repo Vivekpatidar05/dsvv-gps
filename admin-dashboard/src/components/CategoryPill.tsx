@@ -4,7 +4,7 @@ import { buildingCategoryMeta, touristCategoryMeta } from '@/lib/categories'
  * Pill-shaped tag with a tinted background, per the design system.
  *
  * `kind` picks which colour map to read: building categories each have their
- * own marker colour, while every tourist spot is saffron.
+ * own marker colour, while every tourist spot takes the accent.
  */
 export function CategoryPill({
   category,

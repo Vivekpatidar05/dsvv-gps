@@ -172,27 +172,50 @@ create table building_views (
 
 ## Design system
 
-Both applications use the same visual identity. Colours reflect DSVV — deep indigo for trust and technology, saffron for its spiritual character.
+Both applications use the same visual identity: champagne and bronze on warm
+paper, with a burnt-saffron accent. The palette reflects DSVV — the bronze of
+its architecture and brass, the saffron of its spiritual character.
 
 ```
---indigo:      #241E5C   (primary — buttons, headers, active states)
---indigo-2:    #3A2FA0   (gradient partner)
---saffron:     #E8760C   (accent — highlights, QR badges, CTAs)
---saffron-lt:  #FFF2E4
+--brand:       #694D23   (primary — buttons, headers, active states)
+--brand-2:     #8C682C   (gradient partner)
+--accent:      #9C5416   (accent — highlights, QR badges, CTAs)
+--accent-lt:   #F7E7D5
 --teal:        #0F7A5F   (success, "open now", academic markers)
 --clay:        #B23B2E   (temple markers)
 --sky:         #1A5FA8   (administrative markers)
 --leaf:        #3E8E4E   (sports markers)
---paper:       #F5F4F9   (page background — cool off-white, tinted towards indigo)
---line:        #E6E4EF   (borders)
---ink:         #171432   (primary text)
---muted:       #78748C   (secondary text)
+--paper:       #F8F5EE   (page background — warm off-white)
+--line:        #E0DCCC   (borders)
+--ink:         #282D24   (primary text)
+--muted:       #74776B   (secondary text)
+--subtle:      #8A8D81   (faintest tier — hints, placeholders)
 ```
 
-Category → marker colour:
-`academic` → teal · `hostel` → #C97C12 · `temple` → clay · `admin` → sky · `sports` → leaf · tourist spots → saffron
+`brand` and `accent` are two different colours and must stay that way. The
+bronze fills; the saffron marks what asks to be noticed. Setting them equal
+removes every distinction the interfaces draw with them.
 
-**Typography:** `Outfit` for headings and numbers, `Inter` for body text. Load from Google Fonts.
+The mobile app carries a second, dark palette — obsidian grounds with a lifted
+champagne — behind the same token names, so a screen is written once. Its
+values live in `mobile-app/src/lib/theme.ts`, which is the source of truth for
+mobile; `admin-dashboard/src/index.css` is the source of truth for the
+dashboard. Both must agree with the table above.
+
+Category → marker colour:
+`academic` → teal · `hostel` → #C97C12 · `temple` → clay · `admin` → sky · `sports` → leaf · tourist spots → accent
+
+Marker colours deliberately sit outside the champagne palette. A marker's
+colour is how a category is told apart at a glance on a crowded map, so the
+hues have to be far apart from one another and from the brand.
+
+**Typography:** `Playfair Display` for editorial headings, `Manrope` for
+interface labels and numbers, `DM Sans` for body text. Load from Google Fonts.
+
+**Legibility:** 11px is the floor for any text on mobile, and every heading is
+set at a line height of at least 1.3× — neither Playfair Display nor DM Sans
+carries a Devanagari glyph, so Hindi falls back to the system face, which needs
+more vertical room than the Latin it replaces.
 
 **Style rules:** generous border radius (12–20px), soft shadows not hard borders, no emoji as primary UI icons (use `lucide-react` on web, `lucide-react-native` on mobile). Category tags are pill-shaped with tinted backgrounds.
 
@@ -227,7 +250,7 @@ Full form covering every column. Critically:
 **`/photo-spots`** — same pattern, simpler form
 
 **`/qr-codes` — QR Centre**
-Lists every building and tourist spot. Per row: a rendered QR encoding `dsvvgps://building/{slug}` (or `dsvvgps://spot/{slug}`), a "Download PNG" button, and a "Print sheet" view that lays out 6 QR codes per A4 page with the building name printed above each — matching the gate board design (indigo header bar, building name, QR, "Scan for information & audio guide", saffron DSVV GPS footer).
+Lists every building and tourist spot. Per row: a rendered QR encoding `dsvvgps://building/{slug}` (or `dsvvgps://spot/{slug}`), a "Download PNG" button, and a "Print sheet" view that lays out 6 QR codes per A4 page with the building name printed above each — matching the gate board design (brand header bar, building name, QR, "Scan for information & audio guide", accent DSVV GPS footer). QR modules print in `--ink`, not the brand: a sign is scanned in whatever light the campus has, and the bronze more than halves the contrast ratio.
 
 **`/analytics`** — visitor trends over time, peak hours, building popularity, all from `visitor_checkins` and `building_views`.
 

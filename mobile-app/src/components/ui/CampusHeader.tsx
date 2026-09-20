@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Compass, ScanLine } from 'lucide-react-native'
 import { useRouter } from 'expo-router'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
-import { fonts, type Theme } from '@/lib/theme'
+import { text, type Theme } from '@/lib/theme'
 import { useI18n } from '@/lib/i18n'
 import { LanguageButton } from './LanguageToggle'
 
@@ -60,14 +60,8 @@ const makeStyles = (t: Theme) =>
       justifyContent: 'center',
     },
     brand: { flex: 1 },
-    title: { fontFamily: fonts.heading, fontSize: 16, letterSpacing: -0.4, color: t.colors.text },
-    location: {
-      fontFamily: fonts.body,
-      fontSize: 7,
-      letterSpacing: 1.3,
-      color: t.colors.textMuted,
-      marginTop: 4,
-    },
+    title: { ...text.h3, color: t.colors.text },
+    location: { ...text.overline, color: t.colors.textMuted, marginTop: 3 },
     actions: { flexDirection: 'row', gap: 6 },
     settings: {
       width: 44,

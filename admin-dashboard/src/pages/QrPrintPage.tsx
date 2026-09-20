@@ -41,7 +41,7 @@ export default function QrPrintPage() {
           <div>
             <Link
               to="/qr-codes"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-indigo"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-brand"
             >
               <ArrowLeft className="size-4" aria-hidden />
               Back to QR Centre
@@ -58,7 +58,7 @@ export default function QrPrintPage() {
             type="button"
             onClick={() => window.print()}
             disabled={loading || toPrint.length === 0}
-            className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+            className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
           >
             <Printer className="size-4" aria-hidden />
             Print
@@ -66,8 +66,8 @@ export default function QrPrintPage() {
         </div>
 
         {!loading && hiddenCount > 0 && (
-          <div className="mb-6 flex items-start gap-2.5 rounded-card border border-saffron/25 bg-saffron-lt px-4 py-3.5 text-sm print:hidden">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-saffron" aria-hidden />
+          <div className="mb-6 flex items-start gap-2.5 rounded-card border border-accent/25 bg-accent-lt px-4 py-3.5 text-sm print:hidden">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
             <div>
               <p className="font-medium">
                 {hiddenCount} of these {hiddenCount === 1 ? 'is' : 'are'} hidden from visitors

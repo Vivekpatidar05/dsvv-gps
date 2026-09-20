@@ -72,7 +72,7 @@ export function PathMap({
         source: 'paths',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['case', ['get', 'selected'], '#E8760C', '#3A2FA0'],
+          'line-color': ['case', ['get', 'selected'], '#9C5416', '#8C682C'],
           'line-width': ['case', ['get', 'selected'], 6, 4],
           'line-opacity': 0.95,
         },
@@ -84,7 +84,7 @@ export function PathMap({
         type: 'line',
         source: 'draft',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#E8760C', 'line-width': 4, 'line-dasharray': [2, 1.5] },
+        paint: { 'line-color': '#9C5416', 'line-width': 4, 'line-dasharray': [2, 1.5] },
       })
       map.addLayer({
         id: 'draft-points',
@@ -94,7 +94,7 @@ export function PathMap({
         paint: {
           'circle-radius': 5,
           'circle-color': '#FFFFFF',
-          'circle-stroke-color': '#E8760C',
+          'circle-stroke-color': '#9C5416',
           'circle-stroke-width': 2.5,
         },
       })
@@ -123,7 +123,7 @@ export function PathMap({
         },
         paint: {
           'text-color': '#FFFFFF',
-          'text-halo-color': '#171432',
+          'text-halo-color': '#282D24',
           'text-halo-width': 1.5,
         },
       })

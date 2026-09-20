@@ -17,7 +17,7 @@ import { AppearanceToggle } from '@/components/ui/AppearanceToggle'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n } from '@/lib/i18n'
-import { fonts, type Theme } from '@/lib/theme'
+import { text, type Theme } from '@/lib/theme'
 
 export default function MoreScreen() {
   const t = useTheme()
@@ -144,20 +144,8 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.colors.bg },
     content: { paddingHorizontal: 22, paddingTop: 13, paddingBottom: 25 },
-    eyebrow: {
-      fontFamily: fonts.bodySemi,
-      fontSize: 9,
-      letterSpacing: 1.7,
-      color: t.colors.accent,
-    },
-    title: {
-      fontFamily: fonts.display,
-      fontSize: 33,
-      lineHeight: 40,
-      color: t.colors.text,
-      marginTop: 12,
-      marginBottom: 24,
-    },
+    eyebrow: { ...text.overline, color: t.colors.accent },
+    title: { ...text.display, color: t.colors.text, marginTop: 10, marginBottom: 22 },
     welcome: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -179,14 +167,8 @@ const makeStyles = (t: Theme) =>
       justifyContent: 'center',
     },
     copy: { flex: 1 },
-    welcomeTitle: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: t.colors.text },
-    subtitle: {
-      fontFamily: fonts.body,
-      fontSize: 10,
-      lineHeight: 16,
-      color: t.colors.textMuted,
-      marginTop: 6,
-    },
+    welcomeTitle: { ...text.display, fontSize: 24, lineHeight: 32, color: t.colors.text },
+    subtitle: { ...text.small, color: t.colors.textMuted, marginTop: 5 },
     group: {
       borderWidth: 1,
       borderColor: t.colors.border,
@@ -200,26 +182,13 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       gap: 12,
       padding: 15,
-      minHeight: 67,
+      minHeight: 72,
       backgroundColor: t.colors.surface,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: t.colors.border,
     },
-    settingTitle: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.text },
-    settingBody: {
-      fontFamily: fonts.body,
-      fontSize: 10,
-      lineHeight: 16,
-      color: t.colors.textMuted,
-      marginTop: 5,
-    },
+    settingTitle: { ...text.bodyMd, color: t.colors.text },
+    settingBody: { ...text.small, color: t.colors.textMuted, marginTop: 4 },
     control: { padding: 14, backgroundColor: t.colors.surface },
-    footer: {
-      fontFamily: fonts.body,
-      fontSize: 9,
-      letterSpacing: 1,
-      lineHeight: 21,
-      color: t.colors.textMuted,
-      textAlign: 'center',
-    },
+    footer: { ...text.caption, letterSpacing: 0.8, lineHeight: 20, color: t.colors.textMuted, textAlign: 'center' },
   })

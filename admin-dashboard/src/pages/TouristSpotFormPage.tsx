@@ -23,8 +23,8 @@ const MapPicker = lazy(() =>
   import('@/components/form/MapPicker').then((module) => ({ default: module.MapPicker })),
 )
 
-/** Every tourist spot is saffron on the map, per the design system. */
-const MARKER_COLOR = 'var(--color-saffron)'
+/** Every tourist spot takes the accent on the map, per the design system. */
+const MARKER_COLOR = 'var(--color-accent)'
 
 interface FormState {
   name: string
@@ -307,7 +307,7 @@ export default function TouristSpotFormPage() {
         <button
           type="submit"
           disabled={saving}
-          className="flex items-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+          className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
         >
           {saving ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -554,7 +554,7 @@ export default function TouristSpotFormPage() {
         <button
           type="submit"
           disabled={saving}
-          className="flex items-center justify-center gap-2 rounded-xl bg-indigo px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-indigo-2 disabled:opacity-55"
+          className="flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
         >
           {saving ? (
             <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -572,7 +572,7 @@ function BackLink() {
   return (
     <Link
       to="/tourist-spots"
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-indigo"
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-brand"
     >
       <ArrowLeft className="size-4" aria-hidden />
       All tourist spots
@@ -597,7 +597,7 @@ function Toggle({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 size-4 shrink-0 accent-indigo"
+        className="mt-0.5 size-4 shrink-0 accent-brand"
       />
       <span>
         <span className="block text-sm font-medium">{label}</span>

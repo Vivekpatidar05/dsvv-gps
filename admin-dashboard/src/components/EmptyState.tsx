@@ -31,8 +31,8 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
-      <span className="grid size-12 place-items-center rounded-2xl bg-saffron-lt">
-        <Icon className="size-6 text-saffron" aria-hidden />
+      <span className="grid size-12 place-items-center rounded-2xl bg-accent-lt">
+        <Icon className="size-6 text-accent" aria-hidden />
       </span>
       <p className="mt-4 font-heading font-medium">{title}</p>
       <p className="mt-1 max-w-sm text-sm text-muted">{description}</p>
@@ -40,7 +40,7 @@ export function EmptyState({
       {action?.to && (
         <Link
           to={action.to}
-          className={`${ACTION_CLASSES} bg-indigo text-white hover:bg-indigo-2`}
+          className={`${ACTION_CLASSES} bg-brand text-white hover:bg-brand-2`}
         >
           {action.label}
         </Link>

@@ -13,7 +13,7 @@ import {
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { ImageOff, X } from 'lucide-react-native'
 import { toThumbnailUrl } from '@/lib/details'
-import { fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing, text } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n } from '@/lib/i18n'
@@ -201,5 +201,5 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
   },
-  counterText: { fontFamily: fonts.bodySemi, fontSize: 13, color: '#12102B' },
+  counterText: { ...text.label, color: t.colors.onPhotoAction },
 })

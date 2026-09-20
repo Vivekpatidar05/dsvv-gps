@@ -45,7 +45,7 @@ export default function DashboardPage() {
           type="button"
           onClick={reload}
           disabled={loading}
-          className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-medium transition hover:border-indigo/30 hover:text-indigo disabled:opacity-55"
+          className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-medium transition hover:border-brand/30 hover:text-brand disabled:opacity-55"
         >
           <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden />
           Refresh
@@ -96,7 +96,7 @@ export default function DashboardPage() {
               label="Visitors today"
               value={data.visitorsToday}
               hint="Since midnight"
-              tone="bg-saffron-lt text-saffron"
+              tone="bg-accent-lt text-accent"
             />
             <StatCard
               icon={ScanLine}
@@ -173,8 +173,8 @@ export default function DashboardPage() {
               <ul className="space-y-4">
                 {data.recentCheckins.map((checkin) => (
                   <li key={checkin.id} className="flex items-center gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-saffron-lt">
-                      <DoorOpen className="size-4 text-saffron" aria-hidden />
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-lt">
+                      <DoorOpen className="size-4 text-accent" aria-hidden />
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium capitalize">

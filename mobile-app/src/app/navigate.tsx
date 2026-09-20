@@ -44,7 +44,7 @@ import { buildCampusSteps } from '@/lib/campus-steps'
 import { useNavigationVoice } from '@/hooks/useNavigationVoice'
 import { useLineReveal } from '@/hooks/useLineReveal'
 import { SmoothPuck } from '@/components/navigate/SmoothPuck'
-import { fonts, radius, spacing } from '@/lib/theme'
+import { fonts, radius, spacing, text } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n } from '@/lib/i18n'
@@ -1023,10 +1023,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     borderTopColor: 'rgba(255,255,255,0.2)',
   },
   thenLabel: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 10,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    ...text.overline,
     color: 'rgba(255,255,255,0.55)',
   },
   thenText: {

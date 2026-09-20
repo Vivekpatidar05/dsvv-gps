@@ -2,8 +2,8 @@ import { QRCodeSVG } from 'qrcode.react'
 import type { QrTarget } from '@/lib/qr'
 
 /**
- * One printed sign, matching the gate board design: indigo header, the
- * location's name, the QR code, the scan instruction, and a saffron footer.
+ * One printed sign, matching the gate board design: a brand header, the
+ * location's name, the QR code, the scan instruction, and an accent footer.
  *
  * Dimensions are in millimetres rather than pixels so the on-screen preview is
  * the same size as the paper — six of these tile one A4 page exactly, and what
@@ -16,7 +16,7 @@ import type { QrTarget } from '@/lib/qr'
 export function SignCard({ target }: { target: QrTarget }) {
   return (
     <div className="qr-card flex flex-col overflow-hidden rounded-[3mm] border border-line bg-white">
-      <div className="bg-indigo px-[4mm] py-[2.5mm] text-center">
+      <div className="bg-brand px-[4mm] py-[2.5mm] text-center">
         <p className="font-heading text-[3mm] font-semibold tracking-wide text-white">
           DEV SANSKRITI VISHWAVIDYALAYA
         </p>
@@ -32,7 +32,7 @@ export function SignCard({ target }: { target: QrTarget }) {
           level="H"
           marginSize={0}
           bgColor="#FFFFFF"
-          fgColor="#241E5C"
+          fgColor="#282D24"
           className="h-[36mm] w-[36mm]"
           title={`QR code for ${target.name}`}
         />
@@ -42,7 +42,7 @@ export function SignCard({ target }: { target: QrTarget }) {
         </p>
       </div>
 
-      <div className="bg-saffron px-[4mm] py-[2mm] text-center">
+      <div className="bg-accent px-[4mm] py-[2mm] text-center">
         <p className="font-heading text-[3mm] font-semibold tracking-wide text-white">
           DSVV GPS
         </p>

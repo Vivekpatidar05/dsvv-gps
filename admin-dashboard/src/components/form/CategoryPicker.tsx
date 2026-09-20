@@ -39,13 +39,13 @@ export function CategoryPicker<T extends string>({
             onClick={() => onChange(category)}
             className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition ${
               selected
-                ? 'border-indigo bg-indigo/5 text-ink'
-                : 'border-line bg-white text-muted hover:border-indigo/30 hover:text-ink'
+                ? 'border-brand bg-brand/5 text-ink'
+                : 'border-line bg-white text-muted hover:border-brand/30 hover:text-ink'
             }`}
           >
             <span className={`size-3 shrink-0 rounded-full ${entry.dot}`} aria-hidden />
             <span className="flex-1 truncate">{entry.label}</span>
-            {selected && <Check className="size-4 shrink-0 text-indigo" aria-hidden />}
+            {selected && <Check className="size-4 shrink-0 text-brand" aria-hidden />}
           </button>
         )
       })}

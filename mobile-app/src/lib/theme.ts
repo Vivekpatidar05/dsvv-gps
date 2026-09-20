@@ -9,6 +9,15 @@
  * Obsidian and champagne surfaces follow the approved campus experience.
  * Pearl mode carries the same hierarchy onto warm paper. Category markers
  * retain their campus meaning.
+ *
+ * Two colours carry the identity and they are not the same colour. `brand` is
+ * the champagne bronze that fills buttons, gradients and the header field;
+ * `accent` is a burnt saffron used for the things that ask to be noticed —
+ * icons, links, the active chip, a tourist-spot pin. They were briefly set to
+ * one value, which removed every distinction the app draws with them and left
+ * a saved bookmark invisible on a photograph. Every value below is measured
+ * against the ground it sits on: body text clears 4.5:1, the faintest tier and
+ * anything non-textual clears 3:1.
  */
 
 export type Mode = 'light' | 'dark'
@@ -74,28 +83,45 @@ export const fonts = {
 } as const
 
 /**
- * The type scale.
+ * The type scale. Screens use these rather than a bare `fontSize`.
+ *
+ * Named `text` rather than `type`: in an import clause `type` is TypeScript's
+ * own type-only modifier, so `import { type, fonts }` does not mean what it
+ * looks like it means.
  *
  * Negative tracking on large text, positive on small uppercase labels. Both
  * are what stop type looking defaulted: headings at stock spacing look loose,
  * uppercase at stock spacing looks cramped.
+ *
+ * ELEVEN IS THE FLOOR. A visual pass once set labels at seven and eight
+ * points and body copy at nine, which is legible on a desk and not legible on
+ * a phone held at arm's length in Haridwar sunlight — the only way this app is
+ * ever used. Android's own floor for a label is eleven, so it is the floor
+ * here, and nothing smaller than `overline` may carry text at all.
+ *
+ * LINE HEIGHTS CARRY DEVANAGARI. Neither Playfair Display nor DM Sans has a
+ * Devanagari glyph, so Hindi falls back to the system face, which stacks
+ * matras above and below the shirorekha and needs more room than the Latin it
+ * replaces. Every ratio below is at least 1.3 for that reason; a heading set
+ * tighter looks correct in English and clips in Hindi.
  */
-export const type = {
-  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.7 },
-  h1: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 30, letterSpacing: -0.5 },
-  h2: { fontFamily: fonts.heading, fontSize: 19, lineHeight: 25, letterSpacing: -0.3 },
-  h3: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 21, letterSpacing: -0.15 },
+export const text = {
+  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 40, letterSpacing: -0.4 },
+  h1: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 32, letterSpacing: -0.3 },
+  h2: { fontFamily: fonts.heading, fontSize: 19, lineHeight: 26, letterSpacing: -0.2 },
+  h3: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 23 },
   bodyMd: { fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 22 },
   small: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
   smallMd: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18 },
-  caption: { fontFamily: fonts.body, fontSize: 11.5, lineHeight: 16 },
+  caption: { fontFamily: fonts.body, fontSize: 12, lineHeight: 17 },
+  captionMd: { fontFamily: fonts.bodyMedium, fontSize: 12, lineHeight: 17 },
   label: { fontFamily: fonts.bodySemi, fontSize: 13, lineHeight: 17 },
   overline: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 10.5,
-    lineHeight: 14,
-    letterSpacing: 1.2,
+    fontFamily: fonts.bodySemi,
+    fontSize: 11,
+    lineHeight: 15,
+    letterSpacing: 1.1,
     textTransform: 'uppercase' as const,
   },
 } as const
@@ -117,9 +143,11 @@ export interface Palette {
   raised: string
 
   text: string
+  /** Secondary copy: descriptions, captions, the inactive tab. */
   textMuted: string
+  /** The faintest tier: hints, timestamps, a placeholder. Never body copy. */
   textSubtle: string
-  /** Text and icons on a brand, accent or photo fill. Contrasts with the primary action fill. */
+  /** Text and icons on a brand or accent fill. Contrasts with that fill, not with the page. */
   onBrand: string
 
   border: string
@@ -148,7 +176,52 @@ export interface Palette {
   scrim: string
   /** Full-screen dim behind a modal. */
   backdrop: string
+
+  // ---------------------------------------------------------------------------
+  // Over a photograph
+  //
+  // A photograph is its own ground: it is the same picture in both modes, so
+  // these do not change with the mode and they are not derived from the page
+  // palette. They exist because the alternative is what the screens were doing
+  // — a literal cream hex in one file, `accent` in another — and `accent` is a
+  // dark bronze in light mode, which is how the saved bookmark on the home
+  // hero came to be invisible. All of them are measured against a photograph
+  // under `photoScrim`.
+  // ---------------------------------------------------------------------------
+
+  /** Headline and body set over a scrimmed photograph. */
+  onPhoto: string
+  /** Supporting copy over a photograph. */
+  onPhotoMuted: string
+  /** An eyebrow, an icon, or a selected control over a photograph. */
+  onPhotoAccent: string
+  /** The wash that makes the above readable, as a two-stop gradient. */
+  photoScrim: Gradient
+  /** A lighter wash, where only an edge or a seam has to stay legible. */
+  photoScrimSoft: Gradient
+  /** A pill floating on a photograph, and its hairline. */
+  photoChip: string
+  photoChipBorder: string
+  /** The one filled control that sits on a photograph, and its content. */
+  photoAction: string
+  onPhotoAction: string
 }
+
+/**
+ * A photograph looks the same in both modes, so what is drawn on top of one
+ * does too. Shared by both palettes rather than duplicated into each.
+ */
+const OVER_PHOTO = {
+  onPhoto: '#FFF8E7',
+  onPhotoMuted: '#DFDFD0',
+  onPhotoAccent: '#E5CEA2',
+  photoScrim: ['rgba(16,23,18,0.05)', 'rgba(16,23,18,0.96)'] as Gradient,
+  photoScrimSoft: ['rgba(16,23,18,0)', 'rgba(16,23,18,0.65)'] as Gradient,
+  photoChip: 'rgba(19,35,25,0.65)',
+  photoChipBorder: 'rgba(247,239,207,0.22)',
+  photoAction: '#DEC28E',
+  onPhotoAction: '#282013',
+} as const
 
 const LIGHT: Palette = {
   bg: '#F8F5EE',
@@ -159,7 +232,9 @@ const LIGHT: Palette = {
 
   text: '#282D24',
   textMuted: '#74776B',
-  textSubtle: '#74776B',
+  // Three tiers, not two: this was equal to textMuted, which silently flattened
+  // every hint and placeholder into the same weight as the copy above it.
+  textSubtle: '#8A8D81',
   onBrand: '#FFFDF8',
 
   border: '#E0DCCC',
@@ -169,8 +244,10 @@ const LIGHT: Palette = {
   brandDeep: '#694D23',
   brandSoft: '#EDE8DD',
 
-  accent: '#8C682C',
-  accentSoft: '#F0E8D9',
+  // Burnt saffron: the campus identity's warm note, kept distinct from the
+  // bronze above so an icon, a link and a spot pin still read as themselves.
+  accent: '#9C5416',
+  accentSoft: '#F7E7D5',
 
   success: '#0F7A5F',
   successSoft: '#DEF1EA',
@@ -185,6 +262,8 @@ const LIGHT: Palette = {
   black: '#0B0918',
   scrim: 'rgba(11,9,24,0.55)',
   backdrop: 'rgba(11,9,24,0.6)',
+
+  ...OVER_PHOTO,
 }
 
 /**
@@ -205,7 +284,7 @@ const DARK: Palette = {
 
   text: '#F2F0E8',
   textMuted: '#A2A79A',
-  textSubtle: '#A2A79A',
+  textSubtle: '#868B80',
   onBrand: '#282013',
 
   border: '#363A2F',
@@ -215,8 +294,10 @@ const DARK: Palette = {
   brandDeep: '#AD8E56',
   brandSoft: '#2C291F',
 
-  accent: '#D9BB82',
-  accentSoft: '#2C291F',
+  // The same saffron note as pearl mode, lifted to hold against the obsidian
+  // ground the way every other colour here is.
+  accent: '#EDA95A',
+  accentSoft: '#33271A',
 
   success: '#3FBE9C',
   successSoft: '#0F3229',
@@ -231,13 +312,24 @@ const DARK: Palette = {
   black: '#000000',
   scrim: 'rgba(4,3,12,0.62)',
   backdrop: 'rgba(4,3,12,0.72)',
+
+  ...OVER_PHOTO,
 }
 
 // -----------------------------------------------------------------------------
 // Category identity
 // -----------------------------------------------------------------------------
 
-/** Marker colours, lifted in dark mode so they hold against a near-black ground. */
+/**
+ * Marker colours, lifted in dark mode so they hold against a near-black ground.
+ *
+ * These deliberately stay outside the champagne palette. A marker's colour is
+ * how someone tells a hostel from a temple at a glance on a crowded map, so
+ * the hues have to be far apart from one another — a map drawn in nine shades
+ * of bronze is a prettier map that answers no question. They are the
+ * categories and colours PROJECT-SPEC.md assigns, and they match the printed
+ * signage and the dashboard.
+ */
 const CATEGORY_COLORS: Record<Mode, Record<string, string>> = {
   light: {
     academic: '#0F7A5F',
@@ -279,8 +371,10 @@ const CATEGORY_COLORS: Record<Mode, Record<string, string>> = {
  */
 const GRADIENTS: Record<Mode, Record<GradientName, Gradient>> = {
   light: {
-    brand: ['#8C682C', '#8C682C'],
-    brandSoft: ['#A17D40', '#8C682C'],
+    // Two stops, and they differ. Both of these were set to one value, which
+    // made every `gradients.brand` fill render as a flat block.
+    brand: ['#A17D40', '#694D23'],
+    brandSoft: ['#B08B4E', '#8C682C'],
     saffron: ['#F2941F', '#D06A05'],
     teal: ['#14957A', '#0B6B52'],
     hostel: ['#E0A02E', '#B06B0D'],
@@ -293,9 +387,9 @@ const GRADIENTS: Record<Mode, Record<GradientName, Gradient>> = {
     dawn: ['#E0873C', '#8B4DD6'],
   },
   dark: {
-    brand: ['#D9BB82', '#D9BB82'],
-    brandSoft: ['#E2C999', '#C1A268'],
-    saffron: ['#D9BB82', '#C07A12'],
+    brand: ['#E2C999', '#AD8E56'],
+    brandSoft: ['#EBD7AF', '#C1A268'],
+    saffron: ['#EDA95A', '#C07A12'],
     teal: ['#1BA88A', '#0E7B5E'],
     hostel: ['#E5AC46', '#B87A1C'],
     clay: ['#D06B54', '#A03C2E'],
@@ -474,7 +568,9 @@ function makeTheme(mode: Mode): Theme {
       return `${base}${mode === 'light' ? '1A' : '2E'}`
     },
     spotColor: colors.accent,
-    photoColor: mode === 'light' ? '#3A2FA0' : '#A08BF0',
+    // Read from the category table rather than repeated as a literal — the two
+    // had already drifted apart in dark mode.
+    photoColor: markers.photo,
   }
 }
 
@@ -496,4 +592,4 @@ export function markerColorFor(category: string | null | undefined): string {
 }
 
 export const touristSpotColor = LIGHT.accent
-export const photoSpotColor = '#3A2FA0'
+export const photoSpotColor = CATEGORY_COLORS.light.photo
