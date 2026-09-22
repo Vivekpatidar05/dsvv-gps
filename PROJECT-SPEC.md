@@ -168,6 +168,8 @@ create table building_views (
 
 **Row Level Security:** public anonymous role gets `SELECT` only on `buildings`, `tourist_spots`, `photo_spots`. Public role gets `INSERT` only on `visitor_checkins` and `building_views`. All writes to content tables require an authenticated admin session. Include these policies in `schema.sql`.
 
+Tables added since follow the same rules, and `supabase/schema.sql` is the complete current schema: `campus_paths` and `help_points` (migration 0006) are readable by the public, active rows only; `path_recordings` is insert-only for the public.
+
 ---
 
 ## Design system
@@ -282,6 +284,11 @@ Lists every building and tourist spot. Per row: a rendered QR encoding `dsvvgps:
 ## PHASE 2 — Mobile App (after Phase 1 is working and real data is entered)
 
 Screens: campus map with markers and search, building detail with auto-playing audio guide and language switcher, QR scanner, Tourist Mode list and detail with 360° panorama, gate check-in screen, offline caching, AR navigation view.
+
+Added later:
+
+- **Plan My Visit** — the visitor gives a time budget, interests and a starting point; the app chooses which places to see and in what order, respecting opening hours, and walks them through each stop. This is the orienteering problem with time windows, solved exactly on the phone by dynamic programming over subsets for up to 14 candidate places, and by best-ratio insertion with 2-opt beyond that (`mobile-app/src/lib/visit-planner.ts`, checked against brute force by `mobile-app/scripts/test-visit-planner.mjs`).
+- **Help & safety** — where the visitor is, the nearest gate and help desk, one-tap calls, sending their location, and the nearest water, toilets, medical room, food, ATM and parking. Works with no connection. Campus contacts and gates come from the `help_points` table, which staff edit on the dashboard's Help points page; India's national emergency numbers (112, 108, 1091) are built in, and no campus number is ever invented.
 
 Deep link scheme: `dsvvgps://` configured in `app.json` with Android intent filters.
 

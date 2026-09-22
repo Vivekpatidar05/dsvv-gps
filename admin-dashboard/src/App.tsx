@@ -24,6 +24,8 @@ const TouristSpotFormPage = lazy(() => import('@/pages/TouristSpotFormPage'))
 const PhotoSpotsPage = lazy(() => import('@/pages/PhotoSpotsPage'))
 const PhotoSpotFormPage = lazy(() => import('@/pages/PhotoSpotFormPage'))
 const CampusPathsPage = lazy(() => import('@/pages/CampusPathsPage'))
+const HelpPointsPage = lazy(() => import('@/pages/HelpPointsPage'))
+const HelpPointFormPage = lazy(() => import('@/pages/HelpPointFormPage'))
 const QrCodesPage = lazy(() => import('@/pages/QrCodesPage'))
 const QrPrintPage = lazy(() => import('@/pages/QrPrintPage'))
 const AnalyticsPage = lazy(() => import('@/pages/AnalyticsPage'))
@@ -69,6 +71,9 @@ export default function App() {
                 <Route path="photo-spots/new" element={<PhotoSpotFormPage />} />
                 <Route path="photo-spots/:id/edit" element={<PhotoSpotFormPage />} />
                 <Route path="campus-paths" element={<CampusPathsPage />} />
+                <Route path="help-points" element={<HelpPointsPage />} />
+                <Route path="help-points/new" element={<HelpPointFormPage />} />
+                <Route path="help-points/:id/edit" element={<HelpPointFormPage />} />
                 <Route path="qr-codes" element={<QrCodesPage />} />
                 <Route path="analytics" element={<AnalyticsPage />} />
                 <Route path="*" element={<NotFoundPage />} />

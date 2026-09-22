@@ -52,6 +52,23 @@ export type BuildingCategory = (typeof BUILDING_CATEGORIES)[number]
 export const TOURIST_CATEGORIES = ['temple', 'heritage', 'garden', 'research'] as const
 export type TouristCategory = (typeof TOURIST_CATEGORIES)[number]
 
+/**
+ * What a help point is. Gates, desks, security and medical are the places and
+ * people to go to; the rest are the essentials that sit outside any building
+ * (inside one, they are ticked in `buildings.facilities` instead).
+ */
+export const HELP_POINT_KINDS = [
+  'gate',
+  'help_desk',
+  'security',
+  'medical',
+  'drinking_water',
+  'toilets',
+  'parking',
+  'atm',
+] as const
+export type HelpPointKind = (typeof HELP_POINT_KINDS)[number]
+
 // -----------------------------------------------------------------------------
 // Row shapes — one per table, columns in schema order
 // -----------------------------------------------------------------------------
@@ -217,6 +234,28 @@ export type PathRecordingRow = {
   recorded_at: Timestamp
 }
 
+/** Somewhere to go or someone to call for help — see schema.sql section 8. */
+export type HelpPointRow = {
+  id: string
+  kind: HelpPointKind
+  name: string
+  name_hi: string | null
+  /** Dialled exactly as written: digits, spaces, '+' and '-' only. */
+  phone: string | null
+  /** Free text — 'Open 24 hours', '9 am – 5 pm'. */
+  hours: string | null
+  hours_hi: string | null
+  /** How to find it — 'Left of the main gate'. */
+  note: string | null
+  note_hi: string | null
+  /** Both set or both null: a point may be only a phone number. */
+  latitude: number | null
+  longitude: number | null
+  is_active: boolean
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
 // -----------------------------------------------------------------------------
 // The Database type consumed by @supabase/supabase-js
 // -----------------------------------------------------------------------------
@@ -264,6 +303,12 @@ export type Database = {
         Row: PathRecordingRow
         Insert: Insertable<PathRecordingRow, 'points'>
         Update: Updatable<PathRecordingRow>
+        Relationships: []
+      }
+      help_points: {
+        Row: HelpPointRow
+        Insert: Insertable<HelpPointRow, 'kind' | 'name'>
+        Update: Updatable<HelpPointRow>
         Relationships: []
       }
       building_views: {
@@ -355,3 +400,7 @@ export type CampusPathUpdate = Tables['campus_paths']['Update']
 
 export type PathRecording = Tables['path_recordings']['Row']
 export type PathRecordingInsert = Tables['path_recordings']['Insert']
+
+export type HelpPoint = Tables['help_points']['Row']
+export type HelpPointInsert = Tables['help_points']['Insert']
+export type HelpPointUpdate = Tables['help_points']['Update']

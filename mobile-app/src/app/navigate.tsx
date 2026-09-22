@@ -28,7 +28,7 @@ import {
 import Mapbox from '@/lib/mapbox'
 import { fetchWalkingRoute, type WalkingRoute } from '@/lib/directions'
 import { useCampusGraph } from '@/hooks/useCampusGraph'
-import { distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
+import { NETWORK_REACH_METRES, distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
 import { distanceMetres, formatDistance } from '@/lib/geo'
 import { env } from '@/lib/env'
 import { isOffRoute, type Position } from '@/lib/route-progress'
@@ -62,14 +62,6 @@ const ARRIVED_METRES = 15
  */
 const OFF_ROUTE_STRIKES = 3
 
-/**
- * How close both ends must be to a mapped path for campus routing to apply.
- *
- * Beyond this the walker is somewhere the network does not cover — off campus,
- * or in a corner nobody has traced yet — and Mapbox's roads, imperfect as they
- * are, beat refusing to route at all.
- */
-const NETWORK_REACH_METRES = 60
 
 /** A fix worse than this is too vague to navigate on; say so rather than lie. */
 const POOR_ACCURACY_METRES = 30
@@ -84,7 +76,14 @@ export default function NavigateScreen() {
   const styles = useThemedStyles(makeStyles)
   const router = useRouter()
   const { t: tr } = useI18n()
-  const params = useLocalSearchParams<{ lat: string; lng: string; name: string }>()
+  // `accessible=1` opens in step-free mode: a visitor who planned a step-free
+  // walk should not have to ask for it a second time at every stop.
+  const params = useLocalSearchParams<{
+    lat: string
+    lng: string
+    name: string
+    accessible?: string
+  }>()
   const cameraRef = useRef<Mapbox.Camera>(null)
 
   const [mode, setMode] = useState<Mode>('preview')
@@ -96,7 +95,7 @@ export default function NavigateScreen() {
   const [rerouting, setRerouting] = useState(false)
   const [source, setSource] = useState<'campus' | 'roads'>('roads')
   /** Step-free routing, for a wheelchair or anyone avoiding stairs. */
-  const [accessible, setAccessible] = useState(false)
+  const [accessible, setAccessible] = useState(params.accessible === '1')
   /** False once the walker drags the map — the camera stops chasing them. */
   const [following, setFollowing] = useState(true)
   /** The upcoming-turns list, collapsed by default while walking. */

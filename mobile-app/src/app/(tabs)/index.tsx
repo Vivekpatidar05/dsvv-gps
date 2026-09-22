@@ -16,10 +16,11 @@ import {
   CloudDownload,
   Headphones,
   Landmark,
+  LifeBuoy,
   Map as MapIcon,
   Navigation,
   Rotate3d,
-  ScanLine,
+  Route,
   Search,
   SlidersHorizontal,
 } from 'lucide-react-native'
@@ -130,10 +131,18 @@ export default function HomeScreen() {
             <SlidersHorizontal size={16} color={t.colors.textMuted} />
           </Pressable>
           <View style={styles.actions}>
+            {/* Scan lives in the header on every campus screen and Offline has
+                its own card further down, so neither needs a tile. Help sits
+                in the first screenful, where someone lost looks first. */}
             <QuickAction
               icon={MapIcon}
               label={tr('actionMap')}
               onPress={() => router.push('/map')}
+            />
+            <QuickAction
+              icon={Route}
+              label={tr('actionPlan')}
+              onPress={() => router.push('/plan')}
             />
             <QuickAction
               icon={Landmark}
@@ -141,14 +150,9 @@ export default function HomeScreen() {
               onPress={() => router.push('/tourist')}
             />
             <QuickAction
-              icon={ScanLine}
-              label={tr('actionScan')}
-              onPress={() => router.push('/scan')}
-            />
-            <QuickAction
-              icon={CloudDownload}
-              label={tr('actionOffline')}
-              onPress={() => router.push('/offline')}
+              icon={LifeBuoy}
+              label={tr('actionHelp')}
+              onPress={() => router.push('/help')}
             />
           </View>
           {stale && <OfflineNotice cachedAt={cachedAt} />}

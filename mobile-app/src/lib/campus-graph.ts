@@ -137,6 +137,56 @@ export function distanceToNetwork(graph: CampusGraph, point: LatLng): number {
   return closest
 }
 
+/**
+ * How close both ends must be to a mapped path for campus routing to apply.
+ *
+ * Beyond this the walker is somewhere the network does not cover — off campus,
+ * or in a corner nobody has traced yet — and Mapbox's roads, imperfect as they
+ * are, beat refusing to route at all. Shared by navigation and by the walking
+ * estimates, so a planned walk and the directions for it agree on when the
+ * campus paths are used.
+ */
+export const NETWORK_REACH_METRES = 60
+
+/**
+ * Walking distance from one node to every other node on the network.
+ *
+ * The same Dijkstra as findCampusRoute below, without stopping at a target:
+ * one run answers "how far is everything from here", which is what the visit
+ * planner and the nearest-help list need, at the cost of one route each.
+ * Unreachable nodes stay at Infinity.
+ */
+export function networkDistancesFrom(
+  graph: CampusGraph,
+  startId: number,
+  options: { requireAccessible?: boolean } = {},
+): number[] {
+  const count = graph.nodes.length
+  const best = new Array<number>(count).fill(Infinity)
+  const settled = new Array<boolean>(count).fill(false)
+  best[startId] = 0
+
+  for (let step = 0; step < count; step += 1) {
+    let current = -1
+    let currentCost = Infinity
+    for (let index = 0; index < count; index += 1) {
+      if (!settled[index] && best[index] < currentCost) {
+        current = index
+        currentCost = best[index]
+      }
+    }
+    if (current === -1) break
+    settled[current] = true
+
+    for (const edge of graph.adjacency[current]) {
+      if (options.requireAccessible && !edge.isAccessible) continue
+      const candidate = currentCost + edge.metres
+      if (candidate < best[edge.to]) best[edge.to] = candidate
+    }
+  }
+  return best
+}
+
 export interface CampusRoute {
   coordinates: Position[]
   metres: number

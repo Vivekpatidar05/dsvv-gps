@@ -5,6 +5,7 @@ import {
   ChartColumn,
   Landmark,
   LayoutDashboard,
+  LifeBuoy,
   QrCode,
   Route,
   type LucideIcon,
@@ -27,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/tourist-spots', label: 'Tourist spots', icon: Landmark, ready: true },
   { to: '/photo-spots', label: 'Photo spots', icon: Camera, ready: true },
   { to: '/campus-paths', label: 'Campus paths', icon: Route, ready: true },
+  { to: '/help-points', label: 'Help points', icon: LifeBuoy, ready: true },
   { to: '/qr-codes', label: 'QR Centre', icon: QrCode, ready: true },
   { to: '/analytics', label: 'Analytics', icon: ChartColumn, ready: true },
 ]

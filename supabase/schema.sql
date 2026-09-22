@@ -670,7 +670,76 @@ create policy "Admins delete recordings"
 
 
 -- =============================================================================
--- 8. VERIFY
+-- 8. HELP POINTS
+--
+-- What the app's Help screen offers someone lost or in trouble: gates, help
+-- desks, security, medical rooms, and water, toilets, parking and ATMs that do
+-- not belong to any building (those inside a building live in
+-- buildings.facilities). A point can be walked to, called, or both.
+--
+-- Phone numbers are DSVV's to supply; the app shows only what is entered here,
+-- next to India's national emergency numbers. Added by migration 0006.
+-- =============================================================================
+
+create table if not exists help_points (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null,                     -- gate | help_desk | security | medical |
+                                          -- drinking_water | toilets | parking | atm
+  name text not null,                     -- 'Main gate', 'Security control room'
+  name_hi text,
+  phone text                              -- dialled exactly as written
+    check (phone is null or phone ~ '^\+?[0-9][0-9 -]{2,19}$'),
+  hours text,                             -- 'Open 24 hours', '9 am – 5 pm'
+  hours_hi text,
+  note text,                              -- how to find it: 'Left of the main gate'
+  note_hi text,
+  latitude double precision,
+  longitude double precision,
+  is_active boolean default true,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  -- A pin is both coordinates or neither.
+  constraint help_points_whole_location
+    check ((latitude is null) = (longitude is null)),
+  -- A help point nobody can call and nobody can find helps nobody.
+  constraint help_points_reachable
+    check (phone is not null or latitude is not null)
+);
+
+create index if not exists help_points_is_active_idx on help_points (is_active);
+
+drop trigger if exists help_points_set_updated_at on help_points;
+create trigger help_points_set_updated_at
+  before update on help_points
+  for each row execute function set_updated_at();
+
+alter table help_points enable row level security;
+
+drop policy if exists "Public reads active help points" on help_points;
+create policy "Public reads active help points"
+  on help_points for select
+  to anon
+  using (is_active = true);
+
+drop policy if exists "Admins read all help points" on help_points;
+create policy "Admins read all help points"
+  on help_points for select to authenticated using (is_admin());
+
+drop policy if exists "Admins insert help points" on help_points;
+create policy "Admins insert help points"
+  on help_points for insert to authenticated with check (is_admin());
+
+drop policy if exists "Admins update help points" on help_points;
+create policy "Admins update help points"
+  on help_points for update to authenticated using (is_admin()) with check (is_admin());
+
+drop policy if exists "Admins delete help points" on help_points;
+create policy "Admins delete help points"
+  on help_points for delete to authenticated using (is_admin());
+
+
+-- =============================================================================
+-- 9. VERIFY
 --
 -- Run these after the script to confirm the security is actually on. Every row
 -- of the first query must show rowsecurity = true.

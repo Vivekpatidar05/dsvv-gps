@@ -78,6 +78,16 @@ src/
   can execute, because those are emulator architectures. The `development`
   profile deliberately keeps all four so the app still runs in an emulator on
   a laptop.
+- **The visit planner has its own test.** `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
+  scripts/test-visit-planner.mjs` (Node 23.6+) checks the exact solver against
+  brute force on hundreds of random campuses and measures the heuristic
+  against it. The planner is plain TypeScript with no React Native imports, so
+  Node runs it directly.
+- **Help points need migration 0006.** Until
+  `supabase/migrations/0006_help_points.sql` has been run, the Help screen still
+  works — national numbers, the visitor's position, facilities recorded on
+  buildings — and treats the missing table as "no help points yet", not as an
+  error.
 - **`preview` is `arm64-v8a` only; `production` keeps `armeabi-v7a` too.** The
   two profiles differ on purpose. A phone installs one architecture and
   ignores the rest, so carrying 32-bit ARM in a sideloaded test APK added

@@ -58,6 +58,44 @@ export function FilterChips<T extends string>({
   )
 }
 
+/**
+ * One selectable chip, for rows that wrap rather than scroll, or that allow
+ * several choices at once. Same shape and colours as the filter row above, so
+ * a choice looks like a choice wherever it appears.
+ */
+export function ChoiceChip({
+  label,
+  selected,
+  onPress,
+  multiple = false,
+  disabled = false,
+}: {
+  label: string
+  selected: boolean
+  onPress: () => void
+  /** A chip in a group where several may be on: announced as a checkbox. */
+  multiple?: boolean
+  disabled?: boolean
+}) {
+  const styles = useThemedStyles(makeStyles)
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole={multiple ? 'checkbox' : 'radio'}
+      accessibilityState={multiple ? { checked: selected, disabled } : { selected, disabled }}
+      style={({ pressed }) => [
+        styles.chip,
+        selected && styles.chipActive,
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={[styles.chipText, selected && styles.chipTextActive]}>{label}</Text>
+    </Pressable>
+  )
+}
+
 /** Small tinted badge — category, status, and facts on a list card. */
 export function Pill({
   label,
@@ -100,6 +138,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     borderColor: t.colors.brand,
   },
   pressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },
+  disabled: { opacity: 0.45 },
   chipText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: t.colors.textMuted },
   chipTextActive: { fontFamily: fonts.bodyBold, color: t.colors.onBrand },
   pill: {

@@ -8,7 +8,9 @@ import {
   CloudDownload,
   Info,
   Landmark,
+  LifeBuoy,
   Moon,
+  Route,
   ScanLine,
   Volume2,
 } from 'lucide-react-native'
@@ -68,6 +70,18 @@ export default function MoreScreen() {
         </View>
         <Text style={styles.eyebrow}>{tr('readyForVisit')}</Text>
         <View style={styles.group}>
+          <Setting
+            icon={Route}
+            title={tr('planTitle')}
+            body={tr('planMoreBody')}
+            onPress={() => router.push('/plan')}
+          />
+          <Setting
+            icon={LifeBuoy}
+            title={tr('helpTitle')}
+            body={tr('helpMoreBody')}
+            onPress={() => router.push('/help')}
+          />
           <Setting
             icon={CloudDownload}
             title={tr('campusOfflineTitle')}
