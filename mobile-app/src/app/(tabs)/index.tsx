@@ -282,8 +282,8 @@ function Story({ place, onPress }: { place: Place; onPress: () => void }) {
   const localised = useLocalised()
   const cat = categoryKey(place.category)
   return (
-    <FadeInUp>
-      <PressCard style={styles.story} onPress={onPress}>
+    <FadeInUp style={styles.storyFill}>
+      <PressCard style={[styles.story, styles.storyFill]} onPress={onPress}>
         <View style={styles.storyPhoto}>
           {place.coverPhoto ? (
             <CoverImage uri={toThumbnailUrl(place.coverPhoto)} fallbackUri={place.coverPhoto} />
@@ -292,7 +292,9 @@ function Story({ place, onPress }: { place: Place; onPress: () => void }) {
           )}
         </View>
         <View style={styles.storyCopy}>
-          <Text style={styles.storyCategory}>{cat ? tr(cat) : tr('placeWord')}</Text>
+          <Text style={styles.storyCategory} numberOfLines={1}>
+            {cat ? tr(cat) : tr('placeWord')}
+          </Text>
           <Text style={styles.storyName} numberOfLines={2}>
             {localised(place.name, place.nameHi)}
           </Text>
@@ -300,7 +302,7 @@ function Story({ place, onPress }: { place: Place; onPress: () => void }) {
             <Text style={styles.storyDesc} numberOfLines={2}>
               {localised(place.shortDesc, place.shortDescHi) || tr('onCampusPlace')}
             </Text>
-            <ArrowRight size={14} color={t.colors.accent} />
+            <ArrowRight size={14} color={t.colors.accent} style={styles.storyArrow} />
           </View>
         </View>
       </PressCard>
@@ -383,7 +385,17 @@ const makeStyles = (t: Theme) =>
     sectionTitle: { ...text.h2, color: t.colors.text, flex: 1 },
     viewAll: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 },
     link: { ...text.smallMd, color: t.colors.accent },
-    rail: { flexDirection: 'row', gap: RAIL_GAP, paddingHorizontal: PAGE_MARGIN },
+    // Every card is stretched to the height of the tallest. The fixed text
+    // slots below make them equal at the default font size; the stretch keeps
+    // them equal when something still differs — a large system font size, or
+    // a Hindi name set in the phone's own Devanagari face.
+    rail: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      gap: RAIL_GAP,
+      paddingHorizontal: PAGE_MARGIN,
+    },
+    storyFill: { flex: 1 },
     story: {
       borderRadius: 17,
       overflow: 'hidden',
@@ -397,7 +409,7 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    storyCopy: { padding: 12 },
+    storyCopy: { flex: 1, padding: 12 },
     storyCategory: { ...text.overline, color: t.colors.accent },
     storyName: {
       ...text.display,
@@ -412,8 +424,16 @@ const makeStyles = (t: Theme) =>
       // the screen no place name on campus runs past two.
       minHeight: 56,
     },
-    storyFoot: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    storyDesc: { ...text.small, color: t.colors.textMuted, flex: 1 },
+    // Pinned to the bottom of the card, so the descriptions line up across
+    // the row even if a card has been stretched taller than its own content.
+    storyFoot: { flexDirection: 'row', alignItems: 'flex-start', gap: 5, marginTop: 'auto' },
+    // Always two lines' room. A one-line description ("Boys hostel with 50
+    // rooms") beside a two-line one made one card 19 points shorter than its
+    // neighbour, which is what left the row ragged.
+    storyDesc: { ...text.small, color: t.colors.textMuted, flex: 1, minHeight: 38 },
+    // Centred on the first line of the description (19 − 14 = 5, halved),
+    // so the arrow sits in the same place on every card.
+    storyArrow: { marginTop: 2.5 },
     feature: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -428,7 +448,10 @@ const makeStyles = (t: Theme) =>
     featureCopy: { flex: 1 },
     featureTitle: { ...text.bodyMd, color: t.colors.text },
     featureBody: { ...text.small, color: t.colors.textMuted, marginTop: 4 },
-    skeleton: { height: 250, borderRadius: 17 },
+    // The card's own height at the default font size: 2 + 112 + 12 + 15 + 6
+    // + 56 + 8 + 38 + 12. A placeholder that is a different size makes the
+    // screen jump when the real cards arrive.
+    skeleton: { height: 261, borderRadius: 17 },
     notice: {
       fontFamily: fonts.body,
       fontSize: 13,
