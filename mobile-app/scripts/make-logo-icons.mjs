@@ -129,3 +129,32 @@ console.log('wrote android-icon-background.png')
   await sharp(mark.buffer).png().toFile(`${OUT}/splash-icon.png`)
   console.log('wrote splash-icon.png')
 }
+
+// The in-app mark: the emblem alone on transparency, drawn beside the
+// university's name at the top of the campus screens. 168px is three times
+// the largest size it is shown at, so it stays sharp on a 3x screen.
+{
+  const mark = await sized(emblem, 168)
+  await sharp(mark.buffer).png().toFile(`${OUT}/dsvv-emblem.png`)
+  console.log('wrote dsvv-emblem.png')
+}
+
+// The dashboard's copies. Same crop, so the two applications carry one mark:
+// the sidebar and login lockup, and the browser tab's favicon.
+{
+  const DASHBOARD = '../admin-dashboard/public'
+  const mark = await sized(emblem, 168)
+  await sharp(mark.buffer).png().toFile(`${DASHBOARD}/dsvv-emblem.png`)
+  const tab = await sized(emblem, 60)
+  await sharp({ create: { width: 64, height: 64, channels: 4, background: CLEAR } })
+    .composite([
+      {
+        input: tab.buffer,
+        left: Math.round((64 - tab.width) / 2),
+        top: Math.round((64 - tab.height) / 2),
+      },
+    ])
+    .png()
+    .toFile(`${DASHBOARD}/favicon.png`)
+  console.log('wrote dashboard dsvv-emblem.png and favicon.png')
+}

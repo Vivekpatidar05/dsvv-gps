@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
+import { Image } from 'expo-image'
 import {
   ChevronRight,
   CloudDownload,
-  Compass,
   Info,
   Landmark,
   Moon,
@@ -18,6 +18,7 @@ import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { useI18n } from '@/lib/i18n'
 import { text, type Theme } from '@/lib/theme'
+import emblem from '../../../assets/images/dsvv-emblem.png'
 
 export default function MoreScreen() {
   const t = useTheme()
@@ -32,9 +33,7 @@ export default function MoreScreen() {
         <Text style={styles.eyebrow}>{tr('moreEyebrow')}</Text>
         <Text style={styles.title}>{tr('moreTitle')}</Text>
         <View style={styles.welcome}>
-          <View style={styles.mark}>
-            <Compass size={27} color={t.colors.accent} />
-          </View>
+          <Image source={emblem} style={styles.mark} contentFit="contain" accessible={false} />
           <View style={styles.copy}>
             <Text style={styles.welcomeTitle}>{tr('moreWelcome')}</Text>
             <Text style={styles.subtitle}>{tr('moreWelcomeBody')}</Text>
@@ -157,15 +156,8 @@ const makeStyles = (t: Theme) =>
       borderRadius: 18,
       marginBottom: 24,
     },
-    mark: {
-      width: 49,
-      height: 49,
-      borderRadius: 25,
-      borderWidth: 1,
-      borderColor: t.colors.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
+    // The university's emblem at its generated proportions (168 x 126).
+    mark: { width: 60, height: 45 },
     copy: { flex: 1 },
     welcomeTitle: { ...text.display, fontSize: 24, lineHeight: 32, color: t.colors.text },
     subtitle: { ...text.small, color: t.colors.textMuted, marginTop: 5 },

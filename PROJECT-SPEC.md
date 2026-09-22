@@ -200,7 +200,22 @@ The mobile app carries a second, dark palette — obsidian grounds with a lifted
 champagne — behind the same token names, so a screen is written once. Its
 values live in `mobile-app/src/lib/theme.ts`, which is the source of truth for
 mobile; `admin-dashboard/src/index.css` is the source of truth for the
-dashboard. Both must agree with the table above.
+dashboard, which matches the table above exactly.
+
+The mobile app's light ("pearl") mode sits one step deeper than the table. The
+paper ground above, with near-white cards on it, read as glare on a phone held
+outdoors, so the app uses a sandstone ground and brings its cards forward from
+it rather than letting them dissolve into it:
+
+```
+bg #EAE5DA · surface #F4F1E9 · surfaceAlt #E0D9CA · border #D4CBB9
+text #25281F · textMuted #5D6054 · textSubtle #717467
+brand #86632A · brandDeep #654A21 · accent #914E18
+```
+
+The hues are the same family; every value was lowered with the ground so body
+text still clears 4.5:1 on the darkest surface it sits on. The dashboard, used
+indoors on a monitor, keeps the paper values.
 
 Category → marker colour:
 `academic` → teal · `hostel` → #C97C12 · `temple` → clay · `admin` → sky · `sports` → leaf · tourist spots → accent

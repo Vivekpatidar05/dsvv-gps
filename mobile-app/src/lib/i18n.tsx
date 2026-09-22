@@ -36,11 +36,11 @@ const en = {
   // Campus experience
   tabSaved: 'Saved',
   tabMore: 'More',
-  campusCompanion: 'YOUR CAMPUS COMPANION',
   discoveryGreeting: 'NAMASTE. MAKE YOURSELF AT HOME.',
   discoveryTitle: 'A place to find\nyour own path.',
   discoveryBody: 'Discover the spaces, stories\nand spirit of DSVV.',
   heroShowSlide: 'Show {name}',
+  heroPlaceBody: 'Its story, its photographs and the walk there.',
   worthDiscovering: 'Worth discovering',
   placesEyebrow: 'EVERY DESTINATION, WITHIN REACH',
   placesTitle: 'Find your next stop.',
@@ -77,7 +77,8 @@ const en = {
   hearStory: 'Hear the story behind the place',
 
   // Home
-  campusBrand: 'DSVV Campus',
+  // Two lines, split where the university's own lockup splits it.
+  universityName: 'Dev Sanskriti\nVishwavidyalaya',
   campusLocation: 'HARIDWAR, INDIA',
   campusUniversity: 'DEV SANSKRITI VISHWAVIDYALAYA',
   campusExplore: 'Explore the campus',
@@ -401,11 +402,11 @@ export type StrKey = keyof typeof en
 const hi: Record<StrKey, string> = {
   tabSaved: 'सहेजे गए',
   tabMore: 'और',
-  campusCompanion: 'आपका परिसर साथी',
   discoveryGreeting: 'नमस्ते। अपनेपन का अनुभव करें।',
   discoveryTitle: 'अपनी राह खोजें।\nअपने परिसर में।',
   discoveryBody: 'DSVV के स्थानों, कहानियों\nऔर संस्कृति को जानें।',
   heroShowSlide: '{name} दिखाएँ',
+  heroPlaceBody: 'इसकी कहानी, तस्वीरें और वहाँ तक का रास्ता।',
   worthDiscovering: 'देखने योग्य स्थान',
   placesEyebrow: 'हर मंज़िल, आपकी पहुँच में',
   placesTitle: 'अपना अगला पड़ाव खोजें।',
@@ -441,7 +442,7 @@ const hi: Record<StrKey, string> = {
   personalAudio: 'आपकी अपनी ऑडियो गाइड',
   hearStory: 'स्थान की कहानी सुनें',
 
-  campusBrand: 'DSVV परिसर',
+  universityName: 'देव संस्कृति\nविश्वविद्यालय',
   campusLocation: 'हरिद्वार, भारत',
   campusUniversity: 'देव संस्कृति विश्वविद्यालय',
   campusExplore: 'परिसर की सैर करें',

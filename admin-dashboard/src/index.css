@@ -5,7 +5,8 @@
    Tailwind v4 reads this @theme block and generates utilities from it, so
    --color-accent becomes bg-accent / text-accent / border-accent, and
    --font-heading becomes font-heading. Keep these values identical to the
-   design system table in PROJECT-SPEC.md so the mobile app matches.
+   design system table in PROJECT-SPEC.md, which also records the one place
+   the mobile app departs from it: its light mode sits on a deeper ground.
 --------------------------------------------------------------------------- */
 @theme {
   /* Tailwind ships its own indigo/teal/sky palettes whose names collide with

@@ -7,7 +7,7 @@
  * exactly one mode, and that is the entire class of bug this prevents.
  *
  * Obsidian and champagne surfaces follow the approved campus experience.
- * Pearl mode carries the same hierarchy onto warm paper. Category markers
+ * Pearl mode carries the same hierarchy onto warm sandstone. Category markers
  * retain their campus meaning.
  *
  * Two colours carry the identity and they are not the same colour. `brand` is
@@ -223,40 +223,57 @@ const OVER_PHOTO = {
   onPhotoAction: '#282013',
 } as const
 
+/**
+ * Pearl is sandstone, not paper.
+ *
+ * The first pearl ground was #F8F5EE with near-white cards on it: every card,
+ * tile and field on the home screen was within a few percent of the page
+ * behind it, so outdoors the screen read as one sheet of glare with hairlines
+ * drawn on it. The ground now sits about six points of lightness lower, the
+ * colour of the campus's own sandstone, and cards come forward from it
+ * instead of disappearing into it. Cards are still not pure white — a white
+ * card on a tinted ground is the brightest thing on the screen, and it should
+ * not be.
+ *
+ * Lowering the ground cost text contrast, so the text tiers moved down with
+ * it. They now clear their targets on the darkest ground they sit on, which
+ * the old values did not: muted copy on a feature card was 3.7:1 before and
+ * is 4.6:1 now.
+ */
 const LIGHT: Palette = {
-  bg: '#F8F5EE',
-  surface: '#FFFDF8',
-  surfaceAlt: '#EDE8DD',
-  sunken: '#E0DCCC',
-  raised: '#FFFDF8',
+  bg: '#EAE5DA',
+  surface: '#F4F1E9',
+  surfaceAlt: '#E0D9CA',
+  sunken: '#D5CDBC',
+  raised: '#F6F3EC',
 
-  text: '#282D24',
-  textMuted: '#74776B',
+  text: '#25281F',
+  textMuted: '#5D6054',
   // Three tiers, not two: this was equal to textMuted, which silently flattened
   // every hint and placeholder into the same weight as the copy above it.
-  textSubtle: '#8A8D81',
+  textSubtle: '#717467',
   onBrand: '#FFFDF8',
 
-  border: '#E0DCCC',
-  borderStrong: '#C8BEA9',
+  border: '#D4CBB9',
+  borderStrong: '#B5A991',
 
-  brand: '#8C682C',
-  brandDeep: '#694D23',
-  brandSoft: '#EDE8DD',
+  brand: '#86632A',
+  brandDeep: '#654A21',
+  brandSoft: '#E2D9C6',
 
   // Burnt saffron: the campus identity's warm note, kept distinct from the
   // bronze above so an icon, a link and a spot pin still read as themselves.
-  accent: '#9C5416',
-  accentSoft: '#F7E7D5',
+  accent: '#914E18',
+  accentSoft: '#EEDAC2',
 
-  success: '#0F7A5F',
-  successSoft: '#DEF1EA',
-  warning: '#B26A00',
-  warningSoft: '#FBEDD6',
-  danger: '#B23B2E',
-  dangerSoft: '#F9E0DC',
-  info: '#1A5FA8',
-  infoSoft: '#DFEAF7',
+  success: '#0C6F56',
+  successSoft: '#D5E8DD',
+  warning: '#9A5B00',
+  warningSoft: '#F2E2C6',
+  danger: '#A8372B',
+  dangerSoft: '#F1D7D0',
+  info: '#185A9E',
+  infoSoft: '#D6E2EF',
 
   white: '#FFFDF8',
   black: '#0B0918',

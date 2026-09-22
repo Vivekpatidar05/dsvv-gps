@@ -1,25 +1,32 @@
-import { MapPin } from 'lucide-react'
-
+/**
+ * Heights for the emblem. It is wider than it is tall (168 × 126), so the
+ * width follows from the height rather than being forced square.
+ */
 const MARK_SIZES = {
-  sm: 'size-8 rounded-lg',
-  md: 'size-10 rounded-xl',
-  lg: 'size-14 rounded-2xl',
-} as const
-
-const ICON_SIZES = {
-  sm: 'size-4',
-  md: 'size-5',
-  lg: 'size-7',
+  sm: 'h-8',
+  md: 'h-10',
+  lg: 'h-14',
 } as const
 
 export type LogoSize = keyof typeof MARK_SIZES
 
-/** The accent tile on its own — used where space is tight. */
+/**
+ * The university's emblem on its own — used where space is tight.
+ *
+ * The same crop as the mobile app's launcher icon and header, made by
+ * mobile-app/scripts/make-logo-icons.mjs, so the dashboard and the app a
+ * visitor installs carry one mark. Decorative: every place it appears, the
+ * name is written beside it or the page title says whose dashboard this is.
+ */
 export function LogoMark({ size = 'md' }: { size?: LogoSize }) {
   return (
-    <span className={`grid shrink-0 place-items-center bg-accent ${MARK_SIZES[size]}`}>
-      <MapPin className={`text-white ${ICON_SIZES[size]}`} strokeWidth={2.5} aria-hidden />
-    </span>
+    <img
+      src="/dsvv-emblem.png"
+      alt=""
+      aria-hidden
+      className={`w-auto shrink-0 select-none ${MARK_SIZES[size]}`}
+      draggable={false}
+    />
   )
 }
 

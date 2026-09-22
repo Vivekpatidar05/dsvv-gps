@@ -10,40 +10,44 @@ import { categoryKey, useI18n, useLocalised } from '@/lib/i18n'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { text, type Theme } from '@/lib/theme'
 import type { Place } from '@/lib/places'
+import shriramPhoto from '../../../assets/images/campus-shriram.webp'
 
 /**
  * The home screen's opening photograph, which changes.
  *
- * Three slides: the welcome, then two places on campus. It is the same card
+ * The welcome, then places on campus, up to three slides. It is the same card
  * the screen has always had — same height, same scrim, same type, same round
  * action in the corner — and only the picture and the words inside it move.
  *
  * WHY THESE PLACES
- *   A hero photograph is displayed about 1080 pixels wide on a modern handset.
- *   Most cover photos in the database are list thumbnails: four of them are
- *   under 250 pixels across, which is fine in a row and unusable filling half
- *   a screen. So the slides are not "whatever has a photo" — they are the
- *   slugs below, in this order, and a slug is skipped until it has a cover
- *   photograph of its own. Patel Bhawan is listed and has no photograph yet;
- *   it will appear here on its own the day one is uploaded, with no change to
- *   this file. Until then the next slug fills the slot.
+ *   Shriram Bhawan opens: most courses are taught there, so it is the
+ *   building a visitor is most likely to be looking for. The welcome sits on
+ *   its photograph, and the bookmark and arrow on that slide belong to it.
+ *   Mahakal Mandir follows, then Patel Bhawan.
+ *
+ *   A hero photograph is displayed about 1080 pixels wide on a modern handset,
+ *   and most cover photos in the database are list thumbnails — five are under
+ *   250 pixels across, fine in a row and unusable filling half a screen. So
+ *   after the welcome a slug is skipped until it has a cover photograph of its
+ *   own. Patel Bhawan has none yet; it becomes the third slide by itself the
+ *   day one is uploaded, with no change to this file. Until then there are
+ *   two slides, deliberately: the only other hero-sized photograph is Panini
+ *   Hostel's, and it was taken off this card on request. A blurred thumbnail
+ *   stretched across the screen would be worse than a shorter rotation.
  *
  * WHY FIVE SECONDS
  *   The headline is set at 33 points in a display serif and the body beneath
  *   it is a full sentence. Reading both takes about three seconds, and a
  *   carousel that moves before its reader has finished is a carousel nobody
  *   reads. Five is slow enough to finish and quick enough that a visitor who
- *   pauses on the home screen sees all three.
+ *   pauses on the home screen sees every slide.
  */
 
-/** Preference order. A slug without a cover photograph is skipped, not shown blank. */
-const HERO_SLUGS = [
-  'mahakal-mandir',
-  'shriram-bhawan',
-  'patel-bhawan',
-  'panini-hostel',
-  'arvind-hostel',
-]
+/**
+ * Preference order. The first carries the welcome and has its photograph
+ * bundled; each after it is skipped until it has a cover photograph.
+ */
+const HERO_SLUGS = ['shriram-bhawan', 'mahakal-mandir', 'patel-bhawan']
 
 const SLIDE_COUNT = 3
 const DWELL_MS = 5000
@@ -53,13 +57,33 @@ const RESUME_MS = 12000
 
 interface Slide {
   key: string
-  /** Null uses the bundled campus photograph, which needs no connection. */
+  /**
+   * The database photograph. The welcome has a bundled copy that stands in
+   * until this loads, or for good when there is no connection.
+   */
   photo: string | null
   eyebrow: string
   title: string
   body: string
   place: Place | null
   open: () => void
+}
+
+/**
+ * The places the hero shows: the welcome's own place, then the ones with a
+ * photograph of their own. Home reads this too, so "Worth discovering" does
+ * not repeat a building the visitor has just seen above it.
+ */
+export function heroPlaces(places: Place[]): { welcome: Place | null; rest: Place[] } {
+  const bySlug = new Map(places.filter((p) => p.slug).map((p) => [p.slug as string, p]))
+  const [first, ...others] = HERO_SLUGS
+  return {
+    welcome: bySlug.get(first) ?? null,
+    rest: others
+      .map((slug) => bySlug.get(slug))
+      .filter((place): place is Place => Boolean(place?.coverPhoto))
+      .slice(0, SLIDE_COUNT - 1),
+  }
 }
 
 export function HeroCarousel({ places }: { places: Place[] }) {
@@ -103,14 +127,13 @@ export function HeroCarousel({ places }: { places: Place[] }) {
   )
 
   const slides = useMemo<Slide[]>(() => {
-    const bySlug = new Map(places.filter((p) => p.slug).map((p) => [p.slug as string, p]))
-    const welcomePlace = bySlug.get(HERO_SLUGS[0]) ?? null
+    const { welcome: welcomePlace, rest: others } = heroPlaces(places)
 
     // The welcome always shows, with or without a connection: its photograph
-    // ships inside the app.
+    // ships inside the app, and the database copy replaces it when it loads.
     const welcome: Slide = {
       key: 'welcome',
-      photo: null,
+      photo: welcomePlace?.coverPhoto ?? null,
       eyebrow: tr('discoveryGreeting'),
       title: tr('discoveryTitle'),
       body: tr('discoveryBody'),
@@ -118,22 +141,25 @@ export function HeroCarousel({ places }: { places: Place[] }) {
       open: () => (welcomePlace ? openPlace(welcomePlace) : router.push('/map')),
     }
 
-    const rest: Slide[] = []
-    for (const slug of HERO_SLUGS.slice(1)) {
-      if (rest.length >= SLIDE_COUNT - 1) break
-      const place = bySlug.get(slug)
-      if (!place?.coverPhoto) continue
+    const rest = others.map((place): Slide => {
       const category = categoryKey(place.category)
-      rest.push({
+      const title = localised(place.name, place.nameHi) ?? place.name
+      const description = localised(place.shortDesc, place.shortDescHi)
+      return {
         key: place.id,
         photo: place.coverPhoto,
         eyebrow: category ? tr(category) : tr('placeWord'),
-        title: localised(place.name, place.nameHi) ?? place.name,
-        body: localised(place.shortDesc, place.shortDescHi) || tr('onCampusPlace'),
+        title,
+        // Mahakal Mandir's description is its own name. Printed under the
+        // headline, that reads as the same words twice.
+        body:
+          description && description.trim().toLowerCase() !== title.trim().toLowerCase()
+            ? description
+            : tr('heroPlaceBody'),
         place,
         open: () => openPlace(place),
-      })
-    }
+      }
+    })
     return [welcome, ...rest]
   }, [places, tr, localised, openPlace, router])
 
@@ -190,10 +216,10 @@ export function HeroCarousel({ places }: { places: Place[] }) {
           accessibilityElementsHidden={i !== safeIndex}
           importantForAccessibility={i === safeIndex ? 'auto' : 'no-hide-descendants'}
         >
-          {slide.photo ? (
-            <CoverImage uri={slide.photo} recyclingKey={slide.key} transition={0} />
+          {slide.key === 'welcome' ? (
+            <CampusPhoto uri={slide.photo} fallback={shriramPhoto} />
           ) : (
-            <CampusPhoto />
+            slide.photo && <CoverImage uri={slide.photo} recyclingKey={slide.key} transition={0} />
           )}
           <GradientView
             colors={t.colors.photoScrim}

@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
@@ -28,9 +36,15 @@ import { CategoryIcon } from '@/components/ui/CategoryIcon'
 import { FadeInUp, PressCard } from '@/components/ui/Motion'
 import { Shimmer } from '@/components/ui/Shimmer'
 import { CampusHeader } from '@/components/ui/CampusHeader'
-import { HeroCarousel } from '@/components/home/HeroCarousel'
+import { CollapsingHeaderScrollView } from '@/components/ui/CollapsingHeader'
+import { HeroCarousel, heroPlaces } from '@/components/home/HeroCarousel'
 import { OfflineNotice } from '@/components/OfflineNotice'
 import type { Place } from '@/lib/places'
+
+/** How many cards "Worth discovering" carries. */
+const DISCOVERY_COUNT = 5
+const RAIL_GAP = 12
+const PAGE_MARGIN = 22
 
 export default function HomeScreen() {
   const t = useTheme()
@@ -57,15 +71,24 @@ export default function HomeScreen() {
   }, [])
 
   const discoveries = useMemo(() => {
-    const listed = places.filter((place) => place.slug)
-    return [...listed]
-      .sort((a, b) => {
-        const priority = (place: Place) =>
-          place.category === 'temple' ? 0 : place.kind === 'spot' ? 1 : 2
-        return priority(a) - priority(b)
-      })
-      .slice(0, 2)
+    // Whatever the hero already shows is left out: two cards for the same
+    // building on one screen is a card that could have been somewhere else.
+    const { welcome, rest } = heroPlaces(places)
+    const featured = new Set([welcome, ...rest].map((place) => place?.id))
+    // A card with a photograph before one with only an icon; within each,
+    // temples, then heritage spots, then everything else.
+    const rank = (place: Place) =>
+      (place.coverPhoto ? 0 : 3) +
+      (place.category === 'temple' ? 0 : place.kind === 'spot' ? 1 : 2)
+    return places
+      .filter((place) => place.slug && !featured.has(place.id))
+      .sort((a, b) => rank(a) - rank(b))
+      .slice(0, DISCOVERY_COUNT)
   }, [places])
+  // The next card shows at the right edge, which is what tells a visitor the
+  // row moves. Capped so a tablet does not get cards as wide as a phone.
+  const { width } = useWindowDimensions()
+  const cardWidth = Math.min(Math.round((width - PAGE_MARGIN * 2) * 0.64), 300)
   const closest = useMemo(
     () =>
       here
@@ -86,8 +109,8 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <CampusHeader />
-      <ScrollView
+      <CollapsingHeaderScrollView
+        header={<CampusHeader />}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
         refreshControl={
@@ -140,28 +163,41 @@ export default function HomeScreen() {
               <ArrowRight size={13} color={t.colors.accent} />
             </Pressable>
           </View>
-          {loading && discoveries.length === 0 ? (
-            <View style={styles.stories}>
-              <Shimmer style={styles.skeleton} />
-              <Shimmer style={styles.skeleton} />
-            </View>
-          ) : error && discoveries.length === 0 ? (
-            <Pressable onPress={reload} accessibilityRole="button">
-              <Text style={styles.notice}>
-                {error} {tr('tapToRetry')}
-              </Text>
-            </Pressable>
-          ) : discoveries.length === 0 ? (
+        </View>
+        {loading && discoveries.length === 0 ? (
+          <View style={styles.rail}>
+            <Shimmer style={[styles.skeleton, { width: cardWidth }]} />
+            <Shimmer style={[styles.skeleton, { width: cardWidth }]} />
+          </View>
+        ) : error && discoveries.length === 0 ? (
+          <Pressable onPress={reload} accessibilityRole="button" style={styles.body}>
+            <Text style={styles.notice}>
+              {error} {tr('tapToRetry')}
+            </Text>
+          </Pressable>
+        ) : discoveries.length === 0 ? (
+          <View style={styles.body}>
             <Text style={styles.notice}>{tr('homeEmpty')}</Text>
-          ) : (
-            <View style={styles.stories}>
-              {discoveries.map((place) => (
-                <View key={place.id} style={styles.storyWrap}>
-                  <Story place={place} onPress={() => openPlace(place)} />
-                </View>
-              ))}
-            </View>
-          )}
+          </View>
+        ) : (
+          // Full width, outside the page margin, so a card slides out past the
+          // edge of the screen rather than being cut off 22 points short of it.
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={cardWidth + RAIL_GAP}
+            snapToAlignment="start"
+            contentContainerStyle={styles.rail}
+          >
+            {discoveries.map((place) => (
+              <View key={place.id} style={{ width: cardWidth }}>
+                <Story place={place} onPress={() => openPlace(place)} />
+              </View>
+            ))}
+          </ScrollView>
+        )}
+        <View style={styles.body}>
           <Feature
             icon={Headphones}
             title={tr('guideStory')}
@@ -213,7 +249,7 @@ export default function HomeScreen() {
             />
           )}
         </View>
-      </ScrollView>
+      </CollapsingHeaderScrollView>
     </SafeAreaView>
   )
 }
@@ -257,7 +293,7 @@ function Story({ place, onPress }: { place: Place; onPress: () => void }) {
         </View>
         <View style={styles.storyCopy}>
           <Text style={styles.storyCategory}>{cat ? tr(cat) : tr('placeWord')}</Text>
-          <Text style={styles.storyName} numberOfLines={3}>
+          <Text style={styles.storyName} numberOfLines={2}>
             {localised(place.name, place.nameHi)}
           </Text>
           <View style={styles.storyFoot}>
@@ -309,7 +345,7 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.colors.bg },
     content: { paddingBottom: 26 },
-    body: { paddingHorizontal: 22 },
+    body: { paddingHorizontal: PAGE_MARGIN },
     search: {
       height: 52,
       flexDirection: 'row',
@@ -347,8 +383,7 @@ const makeStyles = (t: Theme) =>
     sectionTitle: { ...text.h2, color: t.colors.text, flex: 1 },
     viewAll: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 },
     link: { ...text.smallMd, color: t.colors.accent },
-    stories: { flexDirection: 'row', gap: 12 },
-    storyWrap: { flex: 1, minWidth: 0 },
+    rail: { flexDirection: 'row', gap: RAIL_GAP, paddingHorizontal: PAGE_MARGIN },
     story: {
       borderRadius: 17,
       overflow: 'hidden',
@@ -357,7 +392,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.colors.surface,
     },
     storyPhoto: {
-      height: 122,
+      height: 112,
       backgroundColor: t.colors.surfaceAlt,
       alignItems: 'center',
       justifyContent: 'center',
@@ -371,9 +406,11 @@ const makeStyles = (t: Theme) =>
       color: t.colors.text,
       marginTop: 6,
       marginBottom: 8,
-      // Three lines at this leading, so two cards side by side keep their
-      // descriptions on the same baseline whatever the names are.
-      minHeight: 84,
+      // Two lines at this leading, whether the name fills them or not, so
+      // every card in the row keeps its description on the same baseline.
+      // Three were needed when two cards split the width; at two-thirds of
+      // the screen no place name on campus runs past two.
+      minHeight: 56,
     },
     storyFoot: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     storyDesc: { ...text.small, color: t.colors.textMuted, flex: 1 },
@@ -391,7 +428,7 @@ const makeStyles = (t: Theme) =>
     featureCopy: { flex: 1 },
     featureTitle: { ...text.bodyMd, color: t.colors.text },
     featureBody: { ...text.small, color: t.colors.textMuted, marginTop: 4 },
-    skeleton: { height: 230, flex: 1, borderRadius: 17 },
+    skeleton: { height: 250, borderRadius: 17 },
     notice: {
       fontFamily: fonts.body,
       fontSize: 13,

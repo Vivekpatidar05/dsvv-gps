@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import * as Location from 'expo-location'
@@ -11,6 +11,7 @@ import { distanceMetres } from '@/lib/geo'
 import { text, type Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
 import { CampusHeader } from './ui/CampusHeader'
+import { CollapsingHeaderScrollView } from './ui/CollapsingHeader'
 import { SearchField } from './ui/SearchField'
 import { FilterChips } from './ui/Chips'
 import { PlaceRow } from './ui/PlaceRow'
@@ -97,47 +98,16 @@ export function PlacesScreen({ savedOnly = false }: { savedOnly?: boolean }) {
   }, [places, search, category, here, sortByName, localised])
   const loading = savedOnly ? !saved.ready && !saved.loadFailed : query.loading
 
+  // One scrolling page, title and search included. They used to sit above
+  // the list and stay put, which left a list of saved places about half the
+  // screen to scroll in; now they leave with the page and the header returns
+  // on the first scroll up.
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <CampusHeader />
-      <View style={styles.heading}>
-        <Text style={styles.eyebrow}>{tr(savedOnly ? 'savedEyebrow' : 'placesEyebrow')}</Text>
-        <Text style={styles.title}>{tr(savedOnly ? 'savedTitle' : 'placesTitle')}</Text>
-        <Text style={styles.subtitle}>{tr(savedOnly ? 'savedSubtitle' : 'placesSubtitle')}</Text>
-      </View>
-      <SearchField
-        value={search}
-        onChange={setSearch}
-        placeholder={tr(savedOnly ? 'searchSaved' : 'searchPlaces')}
-      />
-      {!savedOnly && <FilterChips options={filters} value={category} onChange={setCategory} />}
-      <View style={styles.resultHead}>
-        <Text style={styles.count}>
-          {loading && places.length === 0
-            ? tr('loading')
-            : tr(visible.length === 1 ? 'placeOne' : 'placeMany', { n: visible.length })}
-        </Text>
-        <Pressable
-          style={styles.sort}
-          accessibilityRole="button"
-          accessibilityLabel={tr('sortPlaces')}
-          accessibilityState={{ selected: sortByName }}
-          onPress={() => setSortByName((value) => !value)}
-        >
-          <ArrowDownAZ size={14} color={t.colors.accent} />
-          <Text style={styles.sortLabel}>
-            {sortByName ? tr('sortName') : here ? tr('sortNearest') : tr('sortFeatured')}
-          </Text>
-        </Pressable>
-      </View>
-      {query.stale && (
-        <View style={styles.notice}>
-          <OfflineNotice cachedAt={query.cachedAt} />
-        </View>
-      )}
-      <ScrollView
+      <CollapsingHeaderScrollView
+        header={<CampusHeader />}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -147,45 +117,86 @@ export function PlacesScreen({ savedOnly = false }: { savedOnly?: boolean }) {
           />
         }
       >
-        {loading && places.length === 0 && <ListSkeleton count={5} />}
-        {savedOnly && saved.loadFailed && <Text style={styles.error}>{tr('savedLoadFailed')}</Text>}
-        {!savedOnly && query.error && (
-          <Pressable accessibilityRole="button" onPress={query.reload}>
-            <Text style={styles.error}>
-              {query.error} {tr('tapToRetry')}
+        <View style={styles.heading}>
+          <Text style={styles.eyebrow}>{tr(savedOnly ? 'savedEyebrow' : 'placesEyebrow')}</Text>
+          <Text style={styles.title}>{tr(savedOnly ? 'savedTitle' : 'placesTitle')}</Text>
+          <Text style={styles.subtitle}>
+            {tr(savedOnly ? 'savedSubtitle' : 'placesSubtitle')}
+          </Text>
+        </View>
+        <SearchField
+          value={search}
+          onChange={setSearch}
+          placeholder={tr(savedOnly ? 'searchSaved' : 'searchPlaces')}
+        />
+        {!savedOnly && <FilterChips options={filters} value={category} onChange={setCategory} />}
+        <View style={styles.resultHead}>
+          <Text style={styles.count}>
+            {loading && places.length === 0
+              ? tr('loading')
+              : tr(visible.length === 1 ? 'placeOne' : 'placeMany', { n: visible.length })}
+          </Text>
+          <Pressable
+            style={styles.sort}
+            accessibilityRole="button"
+            accessibilityLabel={tr('sortPlaces')}
+            accessibilityState={{ selected: sortByName }}
+            onPress={() => setSortByName((value) => !value)}
+          >
+            <ArrowDownAZ size={14} color={t.colors.accent} />
+            <Text style={styles.sortLabel}>
+              {sortByName ? tr('sortName') : here ? tr('sortNearest') : tr('sortFeatured')}
             </Text>
           </Pressable>
-        )}
-        {!loading && !(savedOnly && saved.loadFailed) && visible.length === 0 && (
-          <View style={styles.empty}>
-            {savedOnly ? (
-              <Bookmark size={38} color={t.colors.accent} />
-            ) : (
-              <Search size={38} color={t.colors.accent} />
-            )}
-            <Text style={styles.emptyTitle}>
-              {tr(savedOnly && places.length === 0 ? 'savedEmptyTitle' : 'nothingMatches')}
-            </Text>
-            <Text style={styles.emptyBody}>
-              {tr(savedOnly && places.length === 0 ? 'savedEmptyBody' : 'tryDifferentSearch')}
-            </Text>
-            {savedOnly && places.length === 0 && (
-              <Button
-                label={tr('startExploring')}
-                onPress={() => router.push('/buildings')}
-                style={styles.emptyAction}
-              />
-            )}
+        </View>
+        {query.stale && (
+          <View style={styles.notice}>
+            <OfflineNotice cachedAt={query.cachedAt} />
           </View>
         )}
-        {visible.map((place) => (
-          <PlaceRow
-            key={placeKey(place)}
-            place={place}
-            metres={here ? distanceMetres(here.coords, place) : null}
-          />
-        ))}
-      </ScrollView>
+        <View style={styles.list}>
+          {loading && places.length === 0 && <ListSkeleton count={5} />}
+          {savedOnly && saved.loadFailed && (
+            <Text style={styles.error}>{tr('savedLoadFailed')}</Text>
+          )}
+          {!savedOnly && query.error && (
+            <Pressable accessibilityRole="button" onPress={query.reload}>
+              <Text style={styles.error}>
+                {query.error} {tr('tapToRetry')}
+              </Text>
+            </Pressable>
+          )}
+          {!loading && !(savedOnly && saved.loadFailed) && visible.length === 0 && (
+            <View style={styles.empty}>
+              {savedOnly ? (
+                <Bookmark size={38} color={t.colors.accent} />
+              ) : (
+                <Search size={38} color={t.colors.accent} />
+              )}
+              <Text style={styles.emptyTitle}>
+                {tr(savedOnly && places.length === 0 ? 'savedEmptyTitle' : 'nothingMatches')}
+              </Text>
+              <Text style={styles.emptyBody}>
+                {tr(savedOnly && places.length === 0 ? 'savedEmptyBody' : 'tryDifferentSearch')}
+              </Text>
+              {savedOnly && places.length === 0 && (
+                <Button
+                  label={tr('startExploring')}
+                  onPress={() => router.push('/buildings')}
+                  style={styles.emptyAction}
+                />
+              )}
+            </View>
+          )}
+          {visible.map((place) => (
+            <PlaceRow
+              key={placeKey(place)}
+              place={place}
+              metres={here ? distanceMetres(here.coords, place) : null}
+            />
+          ))}
+        </View>
+      </CollapsingHeaderScrollView>
     </SafeAreaView>
   )
 }
@@ -208,7 +219,8 @@ const makeStyles = (t: Theme) =>
     count: { ...text.caption, color: t.colors.textMuted },
     sort: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 },
     sortLabel: { ...text.captionMd, color: t.colors.accent },
-    list: { paddingHorizontal: 22, paddingBottom: 24 },
+    content: { paddingBottom: 24 },
+    list: { paddingHorizontal: 22 },
     notice: { paddingHorizontal: 22 },
     error: { ...text.small, color: t.colors.danger, paddingVertical: 16 },
     empty: { alignItems: 'center', paddingVertical: 45, paddingHorizontal: 15 },
