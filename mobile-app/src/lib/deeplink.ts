@@ -1,8 +1,11 @@
+import { normaliseCode } from './group'
+
 export type ScannedTarget =
   | { kind: 'building'; slug: string }
   | { kind: 'spot'; slug: string }
   | { kind: 'checkin' }
   | { kind: 'record' }
+  | { kind: 'group'; code: string }
 
 /**
  * Parses the strings printed on the campus signboards.
@@ -16,7 +19,7 @@ export type ScannedTarget =
  * so the scanner can say "that is not a DSVV code" rather than navigating to a
  * screen that will not load.
  */
-const PATTERN = /^dsvvgps:\/\/(building|spot|checkin|record)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\/?$/i
+const PATTERN = /^dsvvgps:\/\/(building|spot|checkin|record|group)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?\/?$/i
 
 export function parseScannedCode(raw: string): ScannedTarget | null {
   const match = PATTERN.exec(raw.trim())
@@ -30,6 +33,12 @@ export function parseScannedCode(raw: string): ScannedTarget | null {
   // so the code printed in the dashboard is the only way in.
   if (kind === 'record') return { kind: 'record' }
   if (!slug) return null
+
+  // Group codes are shown on a phone, never printed; case is not significant.
+  if (kind === 'group') {
+    const code = normaliseCode(slug)
+    return code ? { kind: 'group', code } : null
+  }
 
   return kind === 'building'
     ? { kind: 'building', slug: slug.toLowerCase() }
@@ -47,5 +56,7 @@ export function describeTarget(target: ScannedTarget): string {
       return 'Checking you in…'
     case 'record':
       return 'Opening the path recorder…'
+    case 'group':
+      return 'Joining the group…'
   }
 }

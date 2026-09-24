@@ -44,8 +44,8 @@ npx expo start            # then open the development build on your phone
 ```
 src/
 ├── app/              Expo Router — each file is a screen, the filename is the route
-│   ├── _layout.tsx   fonts, splash, shared header styling
-│   └── index.tsx     campus map (currently a scaffold check)
+│   ├── _layout.tsx   fonts, splash, shared header styling, group mode
+│   └── (tabs)/       home, map, buildings, tourist, saved, scan, more
 ├── components/       shared UI
 ├── lib/
 │   ├── env.ts        reads and validates .env at startup
@@ -83,6 +83,32 @@ src/
   brute force on hundreds of random campuses and measures the heuristic
   against it. The planner is plain TypeScript with no React Native imports, so
   Node runs it directly.
+- **All the logic checks run with `npm test`** (Node 23.6+), which runs every
+  `scripts/test-*.mjs` in turn: positioning, the path network, guidance, indoor
+  routing, shade and the cool route, group mode, learning, walk traces and the
+  visit planner. `scripts/ts-hooks.mjs` lets Node load `src/lib` exactly as
+  Metro does. `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
+  scripts/test-positioning.mjs --live` also replays walks on the real campus
+  paths.
+- **Campus intelligence needs migration 0007.** Until
+  `supabase/migrations/0007_campus_intelligence.sql` has been run, the app works
+  exactly as before: indoor maps, outlines, photo directions and the learned
+  figures read as "none yet". Anonymous events (views, junctions, shared walks)
+  are dropped rather than retried while the tables are missing, so nothing is
+  learned until the migration runs — see the note in `src/lib/outbox.ts`.
+- **Two native modules arrived with 0007's features** — `expo-audio` (the sound
+  beacon) and `expo-task-manager` (sharing a group location with the screen
+  off). Both are loaded with `require` inside `try`, so an installed APK built
+  before them keeps working on an over-the-air update and simply offers
+  neither; a new APK turns them on. `index.ts` is the entry point (not
+  `expo-router/entry`) because a background task must be defined before
+  anything else runs.
+- **The Expo packages are held at the release the installed APKs were built
+  with** (`expo.install.exclude` in `package.json`), so `expo-doctor` does not
+  ask for newer patch versions. Over-the-air updates reach every APK with the
+  same `runtimeVersion` (the app version, 1.1.0); upgrading native packages
+  under it would send JavaScript to APKs whose native half does not match.
+  Upgrade them together with a new app version and a new APK.
 - **Help points need migration 0006.** Until
   `supabase/migrations/0006_help_points.sql` has been run, the Help screen still
   works — national numbers, the visitor's position, facilities recorded on

@@ -35,6 +35,8 @@ import {
   SectionTitle,
 } from '@/components/DetailScaffold'
 import { FadeInUp } from '@/components/ui/Motion'
+import { NextPlaces } from '@/components/detail/NextPlaces'
+import { recordPlaceView } from '@/lib/visit-learning'
 
 export default function TouristSpotDetailScreen() {
   const t = useTheme()
@@ -50,6 +52,11 @@ export default function TouristSpotDetailScreen() {
     fetchTouristSpotBySlug(slug!),
   )
   const spot: TouristSpot | null = query.data ?? null
+
+  // An anonymous place event, for "where people go next" (lib/learning.ts).
+  useEffect(() => {
+    if (spot) recordPlaceView({ id: spot.id, kind: 'spot' })
+  }, [spot])
 
   useEffect(() => {
     let cancelled = false
@@ -121,6 +128,8 @@ export default function TouristSpotDetailScreen() {
         name: displayName,
         lat: String(spot.latitude),
         lng: String(spot.longitude),
+        id: spot.id,
+        kind: 'spot',
       },
     })
 
@@ -285,6 +294,8 @@ export default function TouristSpotDetailScreen() {
                 />
               </View>
             </FadeInUp>
+
+            <NextPlaces placeId={spot.id} from={spot} />
 
             {spot.photos.length > 0 && (
               <FadeInUp index={3}>

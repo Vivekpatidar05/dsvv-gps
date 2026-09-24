@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Building2,
+  DoorOpen,
   Pencil,
   Plus,
   RefreshCw,
@@ -327,6 +328,14 @@ function RowActions({
 }) {
   return (
     <div className="flex items-center justify-end gap-1">
+      <Link
+        to={`/buildings/${building.id}/indoor`}
+        className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-brand/10 hover:text-brand"
+        aria-label={`Indoor map of ${building.name}`}
+        title="Indoor map"
+      >
+        <DoorOpen className="size-4" aria-hidden />
+      </Link>
       <Link
         to={`/buildings/${building.id}/edit`}
         className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-brand/10 hover:text-brand"

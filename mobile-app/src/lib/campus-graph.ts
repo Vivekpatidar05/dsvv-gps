@@ -2,9 +2,21 @@ import { distanceMetres, type LatLng } from './geo'
 import { distanceToSegment, type Position } from './route-progress'
 
 export interface CampusPathSegment {
+  /**
+   * The campus_paths row this came from. Optional because segments cached on
+   * a phone before ids were kept have none; everything keyed on it (which
+   * paths a walk used) simply skips those until the next refresh.
+   */
+  id?: string | null
   points: Position[]
   isAccessible: boolean
   isLit: boolean
+  /** paved | unpaved | steps, when someone has recorded it. */
+  surface?: string | null
+  /** Roofed: keeps off sun and rain. Migration 0007; absent means no. */
+  isCovered?: boolean
+  /** Shaded by trees for most of the day. Migration 0007; absent means no. */
+  isTreeLined?: boolean
 }
 
 /**
@@ -32,6 +44,8 @@ export interface GraphEdge {
   metres: number
   isAccessible: boolean
   isLit: boolean
+  /** Index into CampusGraph.segments of the line this edge was drawn on. */
+  segment: number
 }
 
 export interface CampusGraph {
@@ -61,14 +75,18 @@ export function buildCampusGraph(segments: CampusPathSegment[]): CampusGraph {
     if (exact !== undefined) return exact
 
     // Nothing at that exact key — look for an existing node close enough to be
-    // the same junction.
+    // the same junction: the nearest, so a vertex between two junctions
+    // joins the one it was drawn at rather than whichever was made first.
     const point: LatLng = { latitude: position[1], longitude: position[0] }
+    let nearest: { id: number; metres: number } | null = null
     for (const node of nodes) {
       const candidate: LatLng = { latitude: node.position[1], longitude: node.position[0] }
-      if (distanceMetres(point, candidate) <= JOIN_METRES) {
-        byKey.set(key, node.id)
-        return node.id
-      }
+      const metres = distanceMetres(point, candidate)
+      if (metres <= JOIN_METRES && (!nearest || metres < nearest.metres)) nearest = { id: node.id, metres }
+    }
+    if (nearest) {
+      byKey.set(key, nearest.id)
+      return nearest.id
     }
 
     const id = nodes.length
@@ -78,7 +96,7 @@ export function buildCampusGraph(segments: CampusPathSegment[]): CampusGraph {
     return id
   }
 
-  for (const segment of segments) {
+  segments.forEach((segment, segmentIndex) => {
     for (let index = 0; index < segment.points.length - 1; index += 1) {
       const from = nodeAt(segment.points[index])
       const to = nodeAt(segment.points[index + 1])
@@ -94,17 +112,123 @@ export function buildCampusGraph(segments: CampusPathSegment[]): CampusGraph {
         metres,
         isAccessible: segment.isAccessible,
         isLit: segment.isLit,
+        segment: segmentIndex,
       })
       adjacency[to].push({
         to: from,
         metres,
         isAccessible: segment.isAccessible,
         isLit: segment.isLit,
+        segment: segmentIndex,
       })
     }
-  }
+  })
 
+  joinLooseEnds(nodes, adjacency)
   return { nodes, adjacency, segments }
+}
+
+/** Where on the segment start–end a point is nearest: 0 at start, 1 at end, and how far. */
+function projectOntoSegment(
+  point: Position,
+  start: Position,
+  end: Position,
+): { t: number; metres: number } {
+  const metresPerDegreeLat = 111_320
+  const metresPerDegreeLng = metresPerDegreeLat * Math.cos((point[1] * Math.PI) / 180)
+  const px = point[0] * metresPerDegreeLng
+  const py = point[1] * metresPerDegreeLat
+  const ax = start[0] * metresPerDegreeLng
+  const ay = start[1] * metresPerDegreeLat
+  const dx = end[0] * metresPerDegreeLng - ax
+  const dy = end[1] * metresPerDegreeLat - ay
+  const lengthSquared = dx * dx + dy * dy
+  const t =
+    lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared))
+  return { t, metres: Math.hypot(px - (ax + t * dx), py - (ay + t * dy)) }
+}
+
+/** Closer than this to an edge's end, a loose end joins that vertex rather than splitting the edge. */
+const SPLIT_MARGIN_METRES = 0.5
+
+/**
+ * Joins T-junctions.
+ *
+ * A path drawn to stop against the side of another ends beside that path's
+ * line — usually nowhere near one of its vertices, which is all the merge
+ * above can join. Left like that, routes detour or fail, and the walking
+ * filter (particle-filter.ts) cannot pass from one path to the other. So each
+ * loose end — a node on one path only — within JOIN_METRES of another path's
+ * line is joined to it, splitting that edge at the nearest point.
+ *
+ * Only loose ends, and only other lines: two paths that merely pass close by
+ * are left alone, and so is the far side of a path's own sharp turn.
+ */
+function joinLooseEnds(nodes: GraphNode[], adjacency: GraphEdge[][]): void {
+  const neighboursOf = (id: number) => new Set(adjacency[id].map((edge) => edge.to))
+  const looseEnds = nodes.filter((node) => neighboursOf(node.id).size === 1).map((node) => node.id)
+
+  for (const end of looseEnds) {
+    // An earlier join may have attached something here already.
+    const neighbours = neighboursOf(end)
+    if (neighbours.size !== 1) continue
+    const [neighbour] = neighbours
+    const own = adjacency[end][0]
+    const position = nodes[end].position
+
+    let best: { a: number; b: number; t: number; metres: number } | null = null
+    for (let a = 0; a < adjacency.length; a += 1) {
+      if (a === end || a === neighbour) continue
+      for (const edge of adjacency[a]) {
+        const b = edge.to
+        if (b <= a || b === end || b === neighbour) continue
+        const { t, metres } = projectOntoSegment(position, nodes[a].position, nodes[b].position)
+        if (metres <= JOIN_METRES && (!best || metres < best.metres)) best = { a, b, t, metres }
+      }
+    }
+    if (!best) continue
+    const { a, b, t, metres } = best
+
+    const edgeMetres = adjacency[a].find((edge) => edge.to === b)?.metres ?? 0
+    let junction: number
+    if (t * edgeMetres <= SPLIT_MARGIN_METRES) {
+      junction = a
+    } else if ((1 - t) * edgeMetres <= SPLIT_MARGIN_METRES) {
+      junction = b
+    } else {
+      junction = nodes.length
+      const [lngA, latA] = nodes[a].position
+      const [lngB, latB] = nodes[b].position
+      nodes.push({ id: junction, position: [lngA + (lngB - lngA) * t, latA + (latB - latA) * t] })
+      adjacency.push([])
+      // Every edge between a and b (overlapping lines give more than one)
+      // now runs through the junction, keeping its own flags and line.
+      for (const [from, to, share] of [
+        [a, b, t],
+        [b, a, 1 - t],
+      ] as const) {
+        adjacency[from] = adjacency[from].map((edge) => {
+          if (edge.to !== to) return edge
+          adjacency[junction].push({ ...edge, to: from, metres: edge.metres * share })
+          return { ...edge, to: junction, metres: edge.metres * share }
+        })
+      }
+    }
+
+    adjacency[end].push({ ...own, to: junction, metres })
+    adjacency[junction].push({ ...own, to: end, metres })
+  }
+}
+
+/**
+ * How many different nodes a node connects to. Three or more is a junction —
+ * a place where a walker has a choice to make, which is where wrong turns
+ * happen and where the dashboard counts them.
+ */
+export function nodeDegree(graph: CampusGraph, id: number): number {
+  const neighbours = new Set<number>()
+  for (const edge of graph.adjacency[id] ?? []) neighbours.add(edge.to)
+  return neighbours.size
 }
 
 /** The graph node nearest a coordinate, and how far away it is. */
@@ -190,6 +314,8 @@ export function networkDistancesFrom(
 export interface CampusRoute {
   coordinates: Position[]
   metres: number
+  /** Graph node ids along the route, one per coordinate. */
+  nodes: number[]
 }
 
 /**
@@ -246,9 +372,11 @@ export function findCampusRoute(
   if (best[end.id] === Infinity) return null
 
   const coordinates: Position[] = []
+  const nodes: number[] = []
   for (let at = end.id; at !== -1; at = previous[at]) {
     coordinates.unshift(graph.nodes[at].position)
+    nodes.unshift(at)
   }
 
-  return { coordinates, metres: best[end.id] }
+  return { coordinates, metres: best[end.id], nodes }
 }

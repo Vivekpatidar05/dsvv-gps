@@ -1,32 +1,43 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import {
-  Check,
-  Footprints,
-  Lightbulb,
-  Pencil,
-  Route,
-  Trash2,
-  TriangleAlert,
-  Undo2,
-  X,
-} from 'lucide-react'
+import { Check, Pencil, Route, TriangleAlert, Undo2, X } from 'lucide-react'
 import {
   createCampusPath,
   deleteCampusPath,
   deletePathRecording,
+  dismissSuggestion,
   fetchCampusPaths,
+  fetchDismissedSuggestions,
   fetchPathRecordings,
+  fetchPathWalkStats,
+  fetchSharedWalks,
   formatMetres,
   pathLengthMetres,
   updateCampusPath,
+  type PathWalkStat,
+  type SharedWalk,
 } from '@/lib/campus-paths'
 import { fetchBuildings } from '@/lib/buildings'
+import { parseOutline } from '@/lib/outline'
+import { anchorEdits, findIslands, findLooseEnds, joinEdits, type LooseEnd } from '@/lib/path-network'
+import { suggestPaths, type Suggestion } from '@/lib/path-suggestions'
+import { pathUsage, STALE_DAYS } from '@/lib/path-usage'
+import { formatRelativeTime } from '@/lib/format'
 import { useToast } from '@/lib/toast-context'
+import { useCampusIntelligence } from '@/hooks/useCampusIntelligence'
 import type { Building, CampusPath, PathPoints, PathRecording } from '@/types/database'
 import { PathMap } from '@/components/PathMap'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { MigrationNotice } from '@/components/MigrationNotice'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
+import { PathListItem, type PathFlag } from '@/components/paths/PathListItem'
+import { NetworkCheck } from '@/components/paths/NetworkCheck'
+import { SuggestionsPanel } from '@/components/paths/SuggestionsPanel'
+
+/** Shared walks are kept for 30 days (see guard_walk_trace_flood). */
+const WALK_DAYS = 30
+/** Walks matched in one go; the busiest weeks are well under this. */
+const MAX_WALKS_MATCHED = 1500
 
 /**
  * Draw the campus's own footpaths on satellite imagery.
@@ -37,11 +48,13 @@ import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
  *
  * Deliberately line-based rather than node-and-edge: whoever maps the campus
  * draws lines that overlap at junctions, and the app works out the graph by
- * joining endpoints that nearly touch. Asking a non-technical person to place
- * nodes and connect edges by hand would make this unusable.
+ * joining ends that nearly touch. Asking a non-technical person to place
+ * nodes and connect edges by hand would make this unusable — so the network
+ * check says plainly where lines that were meant to meet do not.
  */
 export default function CampusPathsPage() {
   const { show } = useToast()
+  const campus = useCampusIntelligence()
 
   const [paths, setPaths] = useState<CampusPath[]>([])
   const [recordings, setRecordings] = useState<PathRecording[]>([])
@@ -49,11 +62,21 @@ export default function CampusPathsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  /** Null until loaded, or when migration 0007 is missing. */
+  const [walks, setWalks] = useState<SharedWalk[] | null>(null)
+  const [dismissed, setDismissed] = useState<PathPoints[]>([])
+  const [walkStats, setWalkStats] = useState<PathWalkStat[] | null>(null)
+  const [extrasError, setExtrasError] = useState<string | null>(null)
+
   const [drawing, setDrawing] = useState(false)
   const [draft, setDraft] = useState<PathPoints>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedSuggestionId, setSelectedSuggestionId] = useState<string | null>(null)
+  const [focus, setFocus] = useState<{ key: string; points: PathPoints } | null>(null)
   const [saving, setSaving] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<CampusPath | null>(null)
+  const [pendingPublish, setPendingPublish] = useState<Suggestion | null>(null)
+  const [publishing, setPublishing] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -78,6 +101,33 @@ export default function CampusPathsPage() {
     void load()
   }, [load])
 
+  // Shared walks, turned-down suggestions and path usage: migration 0007.
+  useEffect(() => {
+    if (campus !== 'ready') return
+    let cancelled = false
+    const now = Date.now()
+    Promise.all([
+      fetchSharedWalks(new Date(now - WALK_DAYS * 86_400_000)),
+      fetchDismissedSuggestions(),
+      fetchPathWalkStats(new Date(now - STALE_DAYS * 86_400_000)),
+    ])
+      .then(([walkRows, dismissedRows, stats]) => {
+        if (cancelled) return
+        setWalks(walkRows)
+        setDismissed(dismissedRows ?? [])
+        setWalkStats(stats)
+        setExtrasError(null)
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setExtrasError(caught instanceof Error ? caught.message : 'Could not load shared walks.')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [campus])
+
   const selected = useMemo(
     () => paths.find((path) => path.id === selectedId) ?? null,
     [paths, selectedId],
@@ -88,9 +138,74 @@ export default function CampusPathsPage() {
     [paths],
   )
 
+  /** What visitors are routed on: active paths, in the order the app reads them. */
+  const routed = useMemo(
+    () => paths.filter((path) => path.is_active).map((path) => ({ id: path.id, points: path.points })),
+    [paths],
+  )
+  const looseEnds = useMemo(() => findLooseEnds(routed), [routed])
+  const islands = useMemo(() => findIslands(routed), [routed])
+
+  /** Footprints, so a walk through a building is not taken for a path. */
+  const outlines = useMemo(
+    () =>
+      buildings.flatMap((building) => {
+        const ring = parseOutline(building.outline)
+        return ring ? [ring] : []
+      }),
+    [buildings],
+  )
+  const suggestionReport = useMemo(() => {
+    if (!walks) return null
+    const recent = walks.slice(0, MAX_WALKS_MATCHED)
+    return {
+      ...suggestPaths({
+        paths: routed,
+        walks: recent.map((walk) => ({ id: walk.id, points: walk.points, recordedAt: walk.recorded_at })),
+        dismissed,
+        outlines,
+      }),
+      limited: walks.length > recent.length,
+    }
+  }, [walks, routed, dismissed, outlines])
+  const suggestions = useMemo(() => suggestionReport?.suggestions ?? [], [suggestionReport])
+
+  const usage = useMemo(
+    () => (walkStats ? pathUsage(paths, walkStats, new Date()) : null),
+    [paths, walkStats],
+  )
+
+  const mapBuildings = useMemo(
+    () =>
+      buildings.map((building) => ({
+        id: building.id,
+        name: building.name,
+        latitude: building.latitude,
+        longitude: building.longitude,
+      })),
+    [buildings],
+  )
+  const mapLooseEnds = useMemo(
+    () => looseEnds.map((end) => ({ key: end.key, from: end.position, to: end.target.position })),
+    [looseEnds],
+  )
+
+  const labelOf = useCallback(
+    (pathId: string) => {
+      const index = paths.findIndex((path) => path.id === pathId)
+      if (index === -1) return 'A path'
+      return paths[index].name ?? `Path ${index + 1}`
+    },
+    [paths],
+  )
+
   function handleMapClick(point: [number, number]) {
     if (!drawing) return
     setDraft((current) => [...current, point])
+  }
+
+  function replacePath(updated: CampusPath) {
+    setPaths((current) => current.map((row) => (row.id === updated.id ? updated : row)))
   }
 
   async function saveDraft() {
@@ -113,10 +228,22 @@ export default function CampusPathsPage() {
     }
   }
 
-  async function toggleFlag(path: CampusPath, field: 'is_accessible' | 'is_lit') {
+  async function toggleFlag(path: CampusPath, field: PathFlag) {
     try {
-      const updated = await updateCampusPath(path.id, { [field]: !path[field] })
-      setPaths((current) => current.map((row) => (row.id === path.id ? updated : row)))
+      replacePath(await updateCampusPath(path.id, { [field]: !(path[field] ?? false) }))
+    } catch (caught) {
+      show(caught instanceof Error ? caught.message : 'Could not update the path.', 'error')
+    }
+  }
+
+  async function setSurface(path: CampusPath, surface: string | null) {
+    // Steps are never step-free: marking them so keeps wheelchair routes off
+    // this path in the same click, rather than relying on someone to notice.
+    const changes: Partial<CampusPath> =
+      surface === 'steps' && path.is_accessible ? { surface, is_accessible: false } : { surface }
+    try {
+      replacePath(await updateCampusPath(path.id, changes))
+      if (changes.is_accessible === false) show('Marked as steps — and so no longer step-free.')
     } catch (caught) {
       show(caught instanceof Error ? caught.message : 'Could not update the path.', 'error')
     }
@@ -157,6 +284,79 @@ export default function CampusPathsPage() {
     } catch (caught) {
       show(caught instanceof Error ? caught.message : 'Could not discard it.', 'error')
     }
+  }
+
+  /** Writes edits to existing lines one at a time, keeping the page in step. */
+  async function applyEdits(edits: { id: string; points: PathPoints }[]) {
+    for (const edit of edits) replacePath(await updateCampusPath(edit.id, { points: edit.points }))
+  }
+
+  async function joinLooseEnd(end: LooseEnd) {
+    try {
+      await applyEdits(joinEdits(routed, end))
+      show('Joined — routes now cross here.')
+    } catch (caught) {
+      show(caught instanceof Error ? caught.message : 'Could not join the paths.', 'error')
+    }
+  }
+
+  async function publishSuggestion() {
+    const suggestion = pendingPublish
+    if (!suggestion) return
+    setPublishing(true)
+    try {
+      // The ends were placed on the side of other lines; give those lines a
+      // vertex there so every version of the app joins them.
+      await applyEdits(anchorEdits(routed, suggestion.points))
+      // Nobody has checked this walked line for steps or lights yet, so it
+      // claims neither until someone does: a wheelchair route or a night
+      // walk must not be sent across a lawn on a guess.
+      const created = await createCampusPath({
+        points: suggestion.points,
+        name: 'Walked path (suggested)',
+        is_accessible: false,
+        is_lit: false,
+      })
+      setPaths((current) => [...current, created])
+      setSelectedSuggestionId(null)
+      setSelectedId(created.id)
+      setPendingPublish(null)
+      show('Published. Mark it step-free or lit below if it is.')
+    } catch (caught) {
+      show(caught instanceof Error ? caught.message : 'Could not publish the path.', 'error')
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  async function turnDown(suggestion: Suggestion) {
+    try {
+      await dismissSuggestion(suggestion.points)
+      setDismissed((current) => [...current, suggestion.points])
+      if (selectedSuggestionId === suggestion.id) setSelectedSuggestionId(null)
+      show('It will not be suggested again.')
+    } catch (caught) {
+      show(caught instanceof Error ? caught.message : 'Could not save that.', 'error')
+    }
+  }
+
+  function showSuggestion(suggestion: Suggestion) {
+    setSelectedSuggestionId(suggestion.id)
+    setSelectedId(null)
+    setFocus({ key: `suggestion:${suggestion.id}`, points: suggestion.points })
+  }
+
+  function selectPath(id: string) {
+    setSelectedId(id)
+    setSelectedSuggestionId(null)
+  }
+
+  function staleText(path: CampusPath): string | null {
+    if (!usage?.stale.has(path.id)) return null
+    const last = usage.lastWalked.get(path.id)
+    return last
+      ? `Not walked in ${STALE_DAYS} days — last ${formatRelativeTime(last)}. Is it still open?`
+      : `No guided walk has used it in ${STALE_DAYS} days. Is it still open?`
   }
 
   return (
@@ -209,6 +409,7 @@ export default function CampusPathsPage() {
             onClick={() => {
               setDrawing(true)
               setSelectedId(null)
+              setSelectedSuggestionId(null)
             }}
             className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2"
           >
@@ -241,38 +442,77 @@ export default function CampusPathsPage() {
           <p className="font-medium">Click along the path to trace it.</p>
           <p className="mt-0.5 text-muted">
             Follow what you can see on the ground. Where two paths meet, click close to the
-            existing line — the app joins ends that nearly touch, so junctions form themselves.
+            existing line — the app joins ends within 6 m, and the network check below points out
+            any that stop further off.
           </p>
         </div>
       )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="overflow-hidden rounded-card bg-white shadow-soft lg:col-span-2">
-          <div className="h-[560px] w-full">
-            {loading ? (
-              <SkeletonGroup label="Loading map">
-                <Skeleton className="h-[560px] rounded-none" />
-              </SkeletonGroup>
-            ) : (
-              <PathMap
-                paths={paths}
-                draft={draft}
-                drawing={drawing}
-                selectedId={selectedId}
-                onMapClick={handleMapClick}
-                onSelectPath={setSelectedId}
-                buildings={buildings.map((building) => ({
-                  id: building.id,
-                  name: building.name,
-                  latitude: building.latitude,
-                  longitude: building.longitude,
-                }))}
-              />
-            )}
+        <div className="space-y-3 lg:col-span-2">
+          <div className="overflow-hidden rounded-card bg-white shadow-soft">
+            <div className="h-[560px] w-full">
+              {loading ? (
+                <SkeletonGroup label="Loading map">
+                  <Skeleton className="h-[560px] rounded-none" />
+                </SkeletonGroup>
+              ) : (
+                <PathMap
+                  paths={paths}
+                  draft={draft}
+                  drawing={drawing}
+                  selectedId={selectedId}
+                  onMapClick={handleMapClick}
+                  onSelectPath={selectPath}
+                  buildings={mapBuildings}
+                  staleIds={usage?.stale}
+                  suggestions={suggestions}
+                  selectedSuggestionId={selectedSuggestionId}
+                  onSelectSuggestion={(id) => {
+                    const suggestion = suggestions.find((entry) => entry.id === id)
+                    if (suggestion) showSuggestion(suggestion)
+                  }}
+                  looseEnds={mapLooseEnds}
+                  focus={focus}
+                />
+              )}
+            </div>
           </div>
+          <MapLegend shadeFlags={campus === 'ready'} />
         </div>
 
         <div className="space-y-6">
+          {campus === 'missing' && (
+            <MigrationNotice feature="shade and shelter marks, suggested paths and path usage" compact />
+          )}
+          {extrasError && (
+            <p role="alert" className="rounded-card bg-clay/8 px-4 py-3 text-sm text-clay">
+              Could not load shared walks: {extrasError}
+            </p>
+          )}
+
+          {!loading && !error && (
+            <NetworkCheck
+              looseEnds={looseEnds}
+              islands={islands}
+              nameOf={labelOf}
+              onShow={(points, key) => setFocus({ key: `loose:${key}`, points })}
+              onJoin={joinLooseEnd}
+            />
+          )}
+
+          {suggestionReport && (
+            <SuggestionsPanel
+              suggestions={suggestions}
+              walksChecked={Math.min(walks?.length ?? 0, MAX_WALKS_MATCHED)}
+              limited={suggestionReport.limited}
+              selectedId={selectedSuggestionId}
+              onSelect={showSuggestion}
+              onPublish={setPendingPublish}
+              onDismiss={(suggestion) => void turnDown(suggestion)}
+            />
+          )}
+
           {recordings.length > 0 && (
             <section className="rounded-card border border-accent/25 bg-white shadow-soft">
               <header className="border-b border-line px-5 py-4">
@@ -351,6 +591,8 @@ export default function CampusPathsPage() {
               <h2 className="text-base">Paths</h2>
               <p className="mt-0.5 text-sm text-muted">
                 Click a line on the map to select it.
+                {usage && !usage.judged && usage.allWalks > 0 &&
+                  ` Paths nobody walks are flagged once more guided walks have been taken (${usage.allWalks} so far in ${STALE_DAYS} days).`}
               </p>
             </header>
 
@@ -364,66 +606,24 @@ export default function CampusPathsPage() {
                 </p>
               </div>
             ) : (
-              <ul className="max-h-[380px] divide-y divide-line overflow-y-auto">
-                {paths.map((path, index) => {
-                  const active = path.id === selectedId
-                  return (
-                    <li
-                      key={path.id}
-                      className={`px-5 py-3 transition ${active ? 'bg-brand/5' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(path.id)}
-                        className="flex w-full items-center justify-between gap-2 text-left"
-                      >
-                        <span className="text-sm font-medium">
-                          {path.name ?? `Path ${index + 1}`}
-                        </span>
-                        <span className="text-xs text-muted">
-                          {formatMetres(pathLengthMetres(path.points))}
-                        </span>
-                      </button>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => toggleFlag(path, 'is_accessible')}
-                          title="Step-free — usable by a wheelchair"
-                          className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
-                            path.is_accessible
-                              ? 'bg-teal/10 text-teal'
-                              : 'bg-muted/10 text-muted'
-                          }`}
-                        >
-                          <Footprints className="size-3" aria-hidden />
-                          {path.is_accessible ? 'Step-free' : 'Has steps'}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => toggleFlag(path, 'is_lit')}
-                          title="Lit after dark"
-                          className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
-                            path.is_lit ? 'bg-accent/15 text-accent' : 'bg-muted/10 text-muted'
-                          }`}
-                        >
-                          <Lightbulb className="size-3" aria-hidden />
-                          {path.is_lit ? 'Lit' : 'Unlit'}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setPendingDelete(path)}
-                          className="ml-auto rounded-lg p-1.5 text-muted transition hover:bg-clay/10 hover:text-clay"
-                          aria-label="Delete this path"
-                        >
-                          <Trash2 className="size-3.5" aria-hidden />
-                        </button>
-                      </div>
-                    </li>
-                  )
-                })}
+              <ul className="max-h-[480px] divide-y divide-line overflow-y-auto">
+                {paths.map((path, index) => (
+                  <PathListItem
+                    key={path.id}
+                    path={path}
+                    label={path.name ?? `Path ${index + 1}`}
+                    active={path.id === selectedId}
+                    shadeFlags={campus === 'ready'}
+                    staleSince={staleText(path)}
+                    onSelect={() => {
+                      selectPath(path.id)
+                      setFocus({ key: `path:${path.id}:${Date.now()}`, points: path.points })
+                    }}
+                    onToggle={(flag) => void toggleFlag(path, flag)}
+                    onSurface={(surface) => void setSurface(path, surface)}
+                    onDelete={() => setPendingDelete(path)}
+                  />
+                ))}
               </ul>
             )}
           </section>
@@ -445,6 +645,52 @@ export default function CampusPathsPage() {
         onConfirm={handleDelete}
         onCancel={() => setPendingDelete(null)}
       />
+
+      <ConfirmDialog
+        open={pendingPublish !== null}
+        tone="primary"
+        busy={publishing}
+        title="Publish this path?"
+        description={`It becomes part of the network the app routes visitors on${
+          pendingPublish ? ` — ${formatMetres(pendingPublish.metres)}, walked ${pendingPublish.walks} times` : ''
+        }. It is marked as having steps and unlit until you check it; change either below.`}
+        confirmLabel="Publish path"
+        onConfirm={() => void publishSuggestion()}
+        onCancel={() => !publishing && setPendingPublish(null)}
+      />
     </div>
+  )
+}
+
+function MapLegend({ shadeFlags }: { shadeFlags: boolean }) {
+  const item = 'flex items-center gap-1.5'
+  const swatch = 'inline-block h-1 w-5 rounded-full'
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-xs text-muted" aria-label="Map key">
+      <li className={item}>
+        <span className={`${swatch} bg-brand-2`} aria-hidden />
+        Path
+      </li>
+      {shadeFlags && (
+        <>
+          <li className={item}>
+            <span className={`${swatch} bg-sky`} aria-hidden />
+            Covered
+          </li>
+          <li className={item}>
+            <span className={`${swatch} bg-leaf`} aria-hidden />
+            Tree-lined
+          </li>
+          <li className={item}>
+            <span className={`${swatch} border-t-2 border-dashed border-hostel`} aria-hidden />
+            Suggested from walks
+          </li>
+        </>
+      )}
+      <li className={item}>
+        <span className="inline-block size-2.5 rounded-full border-2 border-clay bg-white" aria-hidden />
+        Loose end
+      </li>
+    </ul>
   )
 }

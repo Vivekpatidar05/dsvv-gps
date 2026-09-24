@@ -1,6 +1,6 @@
 {
   "name": "mobile-app",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "version": "1.0.0",
   "dependencies": {
     "@expo-google-fonts/dm-sans": "^0.4.2",
@@ -13,6 +13,7 @@
     "@supabase/supabase-js": "^2.112.3",
     "expo": "~57.0.12",
     "expo-asset": "^57.0.10",
+    "expo-audio": "~57.0.3",
     "expo-blur": "~57.0.2",
     "expo-camera": "~57.0.3",
     "expo-constants": "~57.0.10",
@@ -32,9 +33,12 @@
     "expo-splash-screen": "~57.0.6",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.2",
+    "expo-task-manager": "~57.0.9",
     "expo-updates": "^57.0.14",
     "expo-web-browser": "~57.0.2",
     "lucide-react-native": "^1.31.0",
+    "polygon-clipping": "^0.15.7",
+    "qrcode-generator": "^2.0.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.2",
@@ -60,7 +64,38 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "node scripts/run-tests.mjs"
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "expo",
+        "expo-asset",
+        "expo-audio",
+        "expo-blur",
+        "expo-camera",
+        "expo-constants",
+        "expo-dev-client",
+        "expo-device",
+        "expo-font",
+        "expo-glass-effect",
+        "expo-haptics",
+        "expo-image",
+        "expo-image-picker",
+        "expo-linking",
+        "expo-location",
+        "expo-router",
+        "expo-sensors",
+        "expo-speech",
+        "expo-splash-screen",
+        "expo-system-ui",
+        "expo-task-manager",
+        "expo-updates",
+        "expo-web-browser",
+        "react-native"
+      ]
+    }
   },
   "private": true
 }

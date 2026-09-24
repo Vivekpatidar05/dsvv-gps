@@ -15,6 +15,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { ThemeProvider, useTheme } from '@/lib/ThemeContext'
 import { LanguageProvider } from '@/lib/i18n'
 import { SavedPlacesProvider } from '@/lib/saved-places'
+import { GroupProvider } from '@/lib/group-session'
+import { flushOutbox } from '@/lib/outbox'
 import { fonts } from '@/lib/theme'
 import { isConfigured, missingEnv } from '@/lib/env'
 import { SetupNeeded } from '@/components/SetupNeeded'
@@ -53,9 +55,13 @@ export default function RootLayout() {
       <ThemeProvider>
         <LanguageProvider>
           <SavedPlacesProvider>
-            <ErrorBoundary>
-              <Chrome />
-            </ErrorBoundary>
+            {/* Above every screen, so a group keeps sharing while the
+                visitor moves around the app. */}
+            <GroupProvider>
+              <ErrorBoundary>
+                <Chrome />
+              </ErrorBoundary>
+            </GroupProvider>
           </SavedPlacesProvider>
         </LanguageProvider>
       </ThemeProvider>
@@ -74,6 +80,12 @@ function Chrome(): ReactNode {
   const router = useRouter()
   // Guards against a second redirect if fonts resolve in two passes.
   const redirected = useRef(false)
+
+  // Anonymous events recorded while offline — a walk's junctions, a place
+  // visited — are sent the next time the app opens with a connection.
+  useEffect(() => {
+    if (isConfigured) void flushOutbox()
+  }, [])
 
   // Send first-time visitors through the intro once.
   useEffect(() => {

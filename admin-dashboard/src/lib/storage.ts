@@ -22,6 +22,7 @@ export const MEDIA_FOLDERS = {
   buildings: 'buildings',
   touristSpots: 'tourist-spots',
   photoSpots: 'photo-spots',
+  floorPlans: 'floor-plans',
 } as const
 
 export type MediaFolder = (typeof MEDIA_FOLDERS)[keyof typeof MEDIA_FOLDERS]
@@ -253,7 +254,7 @@ export interface UploadedImage {
   warning?: string
 }
 
-function assertUploadable(file: File): void {
+export function assertUploadable(file: File): void {
   if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
     throw new Error(
       `"${file.name}" is a ${file.type || 'unknown'} file. Please use JPG, PNG, WebP or AVIF.`,
@@ -381,6 +382,36 @@ export async function uploadPanorama(
   await putObject(path, blob, format)
 
   return getPublicUrl(path)
+}
+
+/** Floor plans narrower than this on their longest side are too coarse to read room numbers from. */
+export const MIN_PLAN_LONG_EDGE = 800
+
+/**
+ * Upload a floor plan image.
+ *
+ * JPEG rather than WebP, as for panoramas: the app lays the plan over its
+ * map with the map engine's own image loader rather than an ordinary image
+ * view. 2048 px on the longest side keeps room numbers legible across a
+ * large building while staying well inside what phone GPUs accept as a
+ * texture. No thumbnail — nothing lists plans at small size.
+ */
+export async function uploadFloorPlan(
+  file: File,
+  buildingId: string,
+): Promise<{ url: string; aspect: number }> {
+  assertUploadable(file)
+  const preset = { maxWidth: 2048, quality: 0.9, format: 'image/jpeg' } as const
+  const { blob, sourceWidth, sourceHeight } = await compressImage(file, preset)
+  if (Math.max(sourceWidth, sourceHeight) < MIN_PLAN_LONG_EDGE) {
+    throw new Error(
+      `“${file.name}” is only ${sourceWidth}x${sourceHeight} pixels. A floor plan needs at ` +
+        `least ${MIN_PLAN_LONG_EDGE} pixels on the longest side for room names to be readable.`,
+    )
+  }
+  const path = buildObjectPath(MEDIA_FOLDERS.floorPlans, buildingId, `plan_${crypto.randomUUID()}`, preset.format)
+  await putObject(path, blob, preset.format)
+  return { url: getPublicUrl(path), aspect: sourceHeight / sourceWidth }
 }
 
 /**

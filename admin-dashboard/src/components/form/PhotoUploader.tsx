@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import {
   ACCEPTED_IMAGE_TYPES,
+  assertUploadable,
   COVER_ASPECT,
   deleteByUrl,
   isFramedCover,
@@ -22,7 +23,10 @@ import {
   type MediaFolder,
 } from '@/lib/storage'
 import { useToast } from '@/lib/toast-context'
+import { preparePhoto, releasePhoto, withFacesBlurred, type PreparedPhoto } from '@/lib/photo-prep'
+import type { Box } from '@/lib/face-blur'
 import { CoverCropper } from './CoverCropper'
+import { PhotoReview } from './PhotoReview'
 
 interface PhotoUploaderProps {
   photos: string[]
@@ -68,6 +72,14 @@ export function PhotoUploader({
 
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(0)
+  /** The photo being checked for faces and light, and how far along. */
+  const [checking, setChecking] = useState<{ position: string; share: number } | null>(null)
+  /** The photo waiting for the person to look at it, and how to answer. */
+  const [review, setReview] = useState<{
+    photo: PreparedPhoto
+    position: string
+    answer: (faces: Box[] | null) => void
+  } | null>(null)
 
   /** The photo currently open in the cropper, or null when it is closed. */
   const [cropSource, setCropSource] = useState<string | null>(null)
@@ -100,17 +112,45 @@ export function PhotoUploader({
     // Sequential, not parallel: a staff member dropping twenty photos on
     // campus wifi would otherwise open twenty simultaneous uploads and stall
     // them all.
+    //
+    // Each photo is checked first — sharpness, light, and faces, which are
+    // blurred before anything leaves the computer. A photo with anything to
+    // look at is shown for a decision; a clean one goes straight up.
     const uploaded: string[] = []
     const warnings: string[] = []
-    for (const file of files) {
+    let facesBlurred = 0
+    for (const [index, file] of files.entries()) {
+      const position = files.length > 1 ? `Photo ${index + 1} of ${files.length}` : 'Photo'
+      let prepared: PreparedPhoto | null = null
       try {
-        const result = await uploadImage(file, folder, recordId)
+        assertUploadable(file)
+        setChecking({ position, share: 0 })
+        prepared = await preparePhoto(file, (share) => setChecking({ position, share }))
+        setChecking(null)
+
+        let upload: File = file
+        const worthALook =
+          prepared.faces.length > 0 ||
+          prepared.quality.warnings.length > 0 ||
+          prepared.faceCheck === 'unavailable'
+        if (worthALook) {
+          const photo = prepared
+          const faces = await new Promise<Box[] | null>((answer) => setReview({ photo, position, answer }))
+          setReview(null)
+          if (faces === null) continue
+          upload = await withFacesBlurred(prepared, faces)
+          facesBlurred += faces.length
+        }
+
+        const result = await uploadImage(upload, folder, recordId)
         uploaded.push(result.url)
         sessionUploads.current.add(result.url)
         if (result.warning) warnings.push(result.warning)
       } catch (caught) {
         show(caught instanceof Error ? caught.message : `Could not upload ${file.name}.`, 'error')
       } finally {
+        setChecking(null)
+        if (prepared) releasePhoto(prepared)
         setUploading((count) => count - 1)
       }
     }
@@ -124,7 +164,10 @@ export function PhotoUploader({
     const next = [...photos, ...uploaded]
     onPhotosChange(next)
 
-    show(`${uploaded.length} ${uploaded.length === 1 ? 'photo' : 'photos'} uploaded.`)
+    show(
+      `${uploaded.length} ${uploaded.length === 1 ? 'photo' : 'photos'} uploaded` +
+        (facesBlurred > 0 ? ` — ${facesBlurred} ${facesBlurred === 1 ? 'face' : 'faces'} blurred.` : '.'),
+    )
 
     // First photo in becomes the cover unless one is already chosen — and the
     // framing step follows straight on, because a cover left unframed is
@@ -247,9 +290,11 @@ export function PhotoUploader({
         />
 
         {uploading > 0 && (
-          <p className="mt-3 flex items-center justify-center gap-2 text-sm text-muted">
+          <p className="mt-3 flex items-center justify-center gap-2 text-sm text-muted" role="status">
             <Loader2 className="size-4 animate-spin" aria-hidden />
-            Uploading {uploading} {uploading === 1 ? 'photo' : 'photos'}…
+            {checking
+              ? `${checking.position}: checking for faces and light… ${Math.round(checking.share * 100)}%`
+              : `Uploading ${uploading} ${uploading === 1 ? 'photo' : 'photos'}…`}
           </p>
         )}
       </div>
@@ -390,6 +435,16 @@ export function PhotoUploader({
           {supportsCover && 'The cover photo is the one shown on the map card. '}
           Removing a photo here deletes it from storage when you save.
         </p>
+      )}
+
+      {review && (
+        <PhotoReview
+          key={review.photo.preview}
+          photo={review.photo}
+          position={review.position}
+          onUpload={(faces) => review.answer(faces)}
+          onSkip={() => review.answer(null)}
+        />
       )}
 
       {cropSource && (

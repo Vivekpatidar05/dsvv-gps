@@ -10,6 +10,7 @@ import {
   buildUtterance,
   FAR_METRES,
   NEAR_METRES,
+  type ClockGuidance,
   type Trigger,
 } from '@/lib/nav-voice'
 
@@ -25,6 +26,11 @@ interface Options {
   arrived: boolean
   rerouting: boolean
   destination: string
+  /**
+   * Guidance without looking: the current turn as a clock hour and a count
+   * of steps. Null speaks the turns the usual way.
+   */
+  clock?: ClockGuidance | null
 }
 
 export interface NavigationVoice {
@@ -55,6 +61,7 @@ export function useNavigationVoice({
   arrived,
   rerouting,
   destination,
+  clock = null,
 }: Options): NavigationVoice {
   const [muted, setMuted] = useState(false)
   /**
@@ -82,10 +89,18 @@ export function useNavigationVoice({
     }
   }, [])
 
+  // Read at the moment of speaking, so the step count is the current one.
+  const clockRef = useRef(clock)
+  clockRef.current = clock
+
   const say = useCallback(
     (trigger: Trigger, options: { step?: RouteStep | null; metres?: number }) => {
       if (mutedRef.current) return
-      const line = buildUtterance(trigger, lang, { ...options, destination })
+      const line = buildUtterance(trigger, lang, {
+        ...options,
+        destination,
+        clock: clockRef.current,
+      })
       if (!line) return
 
       // Cut off whatever was mid-sentence: an instruction that has been

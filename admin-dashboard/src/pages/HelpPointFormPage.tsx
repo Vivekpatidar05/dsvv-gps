@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Loader2, MapPinOff, Save, TriangleAlert } from 'lucide-react'
 import {
@@ -10,6 +10,8 @@ import {
   updateHelpPoint,
 } from '@/lib/help-points'
 import { useToast } from '@/lib/toast-context'
+import { createDraftTracker, DraftTrackerContext } from '@/lib/translation-drafts'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { HELP_POINT_KINDS, type HelpPointInsert, type HelpPointKind } from '@/types/database'
 import { Field, FieldSet, FormSection, INPUT_CLASSES } from '@/components/form/Field'
 import { BilingualField } from '@/components/form/BilingualField'
@@ -65,6 +67,11 @@ export default function HelpPointFormPage() {
   const { show } = useToast()
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  /** Hindi boxes still holding a machine draft nobody has read — asked about before saving. */
+  const [draftTracker] = useState(createDraftTracker)
+  const [unreadDrafts, setUnreadDrafts] = useState<string[] | null>(null)
+  const draftsAcceptedRef = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<Errors>({})
   const [loading, setLoading] = useState(isEdit)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -140,6 +147,13 @@ export default function HelpPointFormPage() {
       show('Please fix the highlighted fields.', 'error')
       return
     }
+
+    const unread = draftTracker.unread()
+    if (unread.length > 0 && !draftsAcceptedRef.current) {
+      setUnreadDrafts(unread)
+      return
+    }
+    draftsAcceptedRef.current = false
 
     setSaving(true)
 
@@ -222,7 +236,8 @@ export default function HelpPointFormPage() {
   )
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <DraftTrackerContext.Provider value={draftTracker}>
+    <form ref={formRef} onSubmit={handleSubmit} noValidate>
       <BackLink />
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
@@ -394,7 +409,23 @@ export default function HelpPointFormPage() {
         </Link>
         {saveButton}
       </div>
+      <ConfirmDialog
+        open={unreadDrafts !== null}
+        tone="primary"
+        title="Save Hindi nobody has read?"
+        description={`${[...new Set(unreadDrafts ?? [])].join(', ')} still ${
+          (unreadDrafts?.length ?? 0) === 1 ? 'holds' : 'hold'
+        } a machine translation, word for word. Machine translation gets names and meanings wrong — read it through first, or save it as it is.`}
+        confirmLabel="Save as it is"
+        onConfirm={() => {
+          draftsAcceptedRef.current = true
+          setUnreadDrafts(null)
+          formRef.current?.requestSubmit()
+        }}
+        onCancel={() => setUnreadDrafts(null)}
+      />
     </form>
+    </DraftTrackerContext.Provider>
   )
 }
 

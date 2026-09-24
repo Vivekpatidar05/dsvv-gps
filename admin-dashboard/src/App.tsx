@@ -19,6 +19,7 @@ import LoginPage from '@/pages/LoginPage'
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
 const BuildingsPage = lazy(() => import('@/pages/BuildingsPage'))
 const BuildingFormPage = lazy(() => import('@/pages/BuildingFormPage'))
+const IndoorMapPage = lazy(() => import('@/pages/IndoorMapPage'))
 const TouristSpotsPage = lazy(() => import('@/pages/TouristSpotsPage'))
 const TouristSpotFormPage = lazy(() => import('@/pages/TouristSpotFormPage'))
 const PhotoSpotsPage = lazy(() => import('@/pages/PhotoSpotsPage'))
@@ -29,6 +30,8 @@ const HelpPointFormPage = lazy(() => import('@/pages/HelpPointFormPage'))
 const QrCodesPage = lazy(() => import('@/pages/QrCodesPage'))
 const QrPrintPage = lazy(() => import('@/pages/QrPrintPage'))
 const AnalyticsPage = lazy(() => import('@/pages/AnalyticsPage'))
+const WayfindingPage = lazy(() => import('@/pages/WayfindingPage'))
+const ContentStudioPage = lazy(() => import('@/pages/ContentStudioPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 /**
@@ -64,6 +67,7 @@ export default function App() {
                 <Route path="buildings" element={<BuildingsPage />} />
                 <Route path="buildings/new" element={<BuildingFormPage />} />
                 <Route path="buildings/:id/edit" element={<BuildingFormPage />} />
+                <Route path="buildings/:id/indoor" element={<IndoorMapPage />} />
                 <Route path="tourist-spots" element={<TouristSpotsPage />} />
                 <Route path="tourist-spots/new" element={<TouristSpotFormPage />} />
                 <Route path="tourist-spots/:id/edit" element={<TouristSpotFormPage />} />
@@ -76,6 +80,8 @@ export default function App() {
                 <Route path="help-points/:id/edit" element={<HelpPointFormPage />} />
                 <Route path="qr-codes" element={<QrCodesPage />} />
                 <Route path="analytics" element={<AnalyticsPage />} />
+                <Route path="wayfinding" element={<WayfindingPage />} />
+                <Route path="content" element={<ContentStudioPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

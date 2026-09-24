@@ -43,6 +43,16 @@ export async function updatePhotoSpot(id: string, input: PhotoSpotUpdate): Promi
   return data
 }
 
+/**
+ * Saves which way the camera faces (migration 0007) — on its own, like a
+ * building's outline, so a database without the column cannot stop the rest
+ * of the spot being saved.
+ */
+export async function updatePhotoSpotFacing(id: string, facing: number | null): Promise<void> {
+  const { error } = await supabase.from('photo_spots').update({ facing_degrees: facing }).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
 /** Row first, then media — same reasoning as buildings and tourist spots. */
 export async function deletePhotoSpot(spot: PhotoSpot): Promise<void> {
   const { error } = await supabase.from('photo_spots').delete().eq('id', spot.id)

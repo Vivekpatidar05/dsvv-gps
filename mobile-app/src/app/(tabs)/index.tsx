@@ -23,6 +23,7 @@ import {
   Route,
   Search,
   SlidersHorizontal,
+  Users,
 } from 'lucide-react-native'
 import { usePlaces } from '@/hooks/usePlaces'
 import { hasCampusTour, openCampusTour } from '@/lib/campus-tour'
@@ -209,6 +210,12 @@ export default function HomeScreen() {
             onPress={() => router.push('/tourist')}
           />
           <Feature
+            icon={Users}
+            title={tr('groupTitle')}
+            body={tr('groupMoreBody')}
+            onPress={() => router.push('/group')}
+          />
+          <Feature
             icon={CloudDownload}
             title={tr('campusOfflineTitle')}
             body={tr('campusOfflineBody')}
@@ -247,6 +254,8 @@ export default function HomeScreen() {
                     lat: String(closest.latitude),
                     lng: String(closest.longitude),
                     name: localised(closest.name, closest.nameHi),
+                    id: closest.id,
+                    kind: closest.kind,
                   },
                 })
               }

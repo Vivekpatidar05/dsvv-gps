@@ -39,11 +39,19 @@ export const SmoothPuck = memo(function SmoothPuck({
   position,
   routeLine,
   course,
+  snap = true,
 }: {
   position: LatLng | null
   routeLine: Position[]
   /** Bearing of the route under the walker, in degrees. */
   course: number | null
+  /**
+   * Snap onto the route line. Off for a position from the path particle
+   * filter, which is already on a path — and which, after a wrong turn, is
+   * on the wrong one, where snapping would draw the walker back onto the
+   * route they have just left.
+   */
+  snap?: boolean
 }) {
   const t = useTheme()
   const styles = useThemedStyles(makeStyles)
@@ -63,7 +71,7 @@ export const SmoothPuck = memo(function SmoothPuck({
   useEffect(() => {
     if (!position) return
 
-    const snapped = snapToLine(position, routeLine) ?? [
+    const snapped = (snap ? snapToLine(position, routeLine) : null) ?? [
       position.longitude,
       position.latitude,
     ]
@@ -76,7 +84,7 @@ export const SmoothPuck = memo(function SmoothPuck({
     // `drawn` deliberately omitted: including it would restart the glide on
     // every animation frame, so the puck would never actually travel.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position, routeLine])
+  }, [position, routeLine, snap])
 
   useEffect(() => {
     if (course === null) return

@@ -15,11 +15,15 @@ import {
   Accessibility,
   ChevronDown,
   ChevronUp,
+  CloudRain,
   Compass,
   Crosshair,
+  DoorOpen,
   Footprints,
   Map as MapIcon,
+  MapPinned,
   Navigation,
+  Trees,
   TriangleAlert,
   Volume2,
   VolumeX,
@@ -28,8 +32,11 @@ import {
 import Mapbox from '@/lib/mapbox'
 import { fetchWalkingRoute, type WalkingRoute } from '@/lib/directions'
 import { useCampusGraph } from '@/hooks/useCampusGraph'
+import { useFusedNavigation, type FusedPosition } from '@/hooks/useFusedNavigation'
+import { useBuildingOutlines, useWeather } from '@/hooks/useCampusExtras'
 import { NETWORK_REACH_METRES, distanceToNetwork, findCampusRoute } from '@/lib/campus-graph'
-import { distanceMetres, formatDistance } from '@/lib/geo'
+import { comfortAlternative, type ComfortRoute } from '@/lib/cool-route'
+import { distanceMetres, formatDistance, type LatLng } from '@/lib/geo'
 import { env } from '@/lib/env'
 import { isOffRoute, type Position } from '@/lib/route-progress'
 import {
@@ -41,9 +48,21 @@ import {
   splitAtFix,
 } from '@/lib/route-tracker'
 import { buildCampusSteps } from '@/lib/campus-steps'
+import { makeProjection } from '@/lib/particle-filter'
+import { shadeMatters, shapesFromOutlines, sunShareFunction } from '@/lib/shade'
+import { sunPosition } from '@/lib/sun'
+import { clockHour, stepsFor, turnAt } from '@/lib/guidance'
+import { useGuidanceMode } from '@/lib/guidance-mode'
+import { logJunctions, logReroute, roundForPrivacy } from '@/lib/wayfinding-log'
+import { appendPoint, type LngLat } from '@/lib/trace'
+import { logPathWalks, setWalkSharing, shareWalkIfAllowed, walkSharingChoice } from '@/lib/walk-share'
+import { recordArrival, recordDeparture, type PlaceRef } from '@/lib/visit-learning'
+import { recordWalkPace, usePace } from '@/lib/pace-store'
+import type { PlaceKind } from '@/types/database'
 import { useNavigationVoice } from '@/hooks/useNavigationVoice'
 import { useLineReveal } from '@/hooks/useLineReveal'
 import { SmoothPuck } from '@/components/navigate/SmoothPuck'
+import { GuidanceControls } from '@/components/navigate/GuidanceControls'
 import { fonts, radius, spacing, text } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -54,11 +73,20 @@ import { ManeuverBadge, ManeuverIcon } from '@/components/navigate/ManeuverIcon'
 const ARRIVED_METRES = 15
 
 /**
+ * With the path filter running, the walker's position is on a path, and a
+ * building's pin is usually off it — a door, a courtyard. Reaching the end of
+ * the route line is arriving.
+ */
+const END_OF_ROUTE_METRES = 6
+
+/**
  * Consecutive off-route fixes before re-planning.
  *
  * GPS under trees can throw a single reading tens of metres sideways. Acting
  * on one would re-route a walker who never left the path, so three in a row
- * are required — roughly ten seconds of genuinely being elsewhere.
+ * are required — roughly ten seconds of genuinely being elsewhere. Used only
+ * when the path filter is not running (off the mapped paths, or on a road
+ * route); on campus paths the filter decides, and far sooner.
  */
 const OFF_ROUTE_STRIKES = 3
 
@@ -66,10 +94,31 @@ const OFF_ROUTE_STRIKES = 3
 /** A fix worse than this is too vague to navigate on; say so rather than lie. */
 const POOR_ACCURACY_METRES = 30
 
+/** Raw fixes this good are recorded for a shared walk. */
+const TRACE_ACCURACY_METRES = 20
+
 type Mode = 'preview' | 'navigating'
 
 /** Named so the lock can be released precisely, without touching other holds. */
 const KEEP_AWAKE_TAG = 'dsvv-gps-navigation'
+
+const PLACE_KINDS = new Set<string>(['building', 'spot', 'photo'])
+
+/** A location object for planning from a point that did not come from GPS. */
+function locationAt(point: LatLng): Location.LocationObject {
+  return {
+    coords: {
+      latitude: point.latitude,
+      longitude: point.longitude,
+      altitude: null,
+      accuracy: null,
+      altitudeAccuracy: null,
+      heading: null,
+      speed: null,
+    },
+    timestamp: Date.now(),
+  } as Location.LocationObject
+}
 
 export default function NavigateScreen() {
   const t = useTheme()
@@ -78,17 +127,28 @@ export default function NavigateScreen() {
   const { t: tr } = useI18n()
   // `accessible=1` opens in step-free mode: a visitor who planned a step-free
   // walk should not have to ask for it a second time at every stop.
+  // `id` and `kind` name the place being walked to, for the anonymous
+  // statistics; `building`, `room`, `roomName` and `entrance` carry a walk
+  // that continues indoors to a room.
   const params = useLocalSearchParams<{
     lat: string
     lng: string
     name: string
     accessible?: string
+    id?: string
+    kind?: string
+    building?: string
+    room?: string
+    roomName?: string
+    entrance?: string
   }>()
   const cameraRef = useRef<Mapbox.Camera>(null)
 
   const [mode, setMode] = useState<Mode>('preview')
   const [position, setPosition] = useState<Location.LocationObject | null>(null)
   const [route, setRoute] = useState<WalkingRoute | null>(null)
+  /** Graph nodes of a campus route, for the path filter; null for a road route. */
+  const [routeNodes, setRouteNodes] = useState<number[] | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -104,16 +164,46 @@ export default function NavigateScreen() {
   const [fromGate, setFromGate] = useState(false)
   /** True once locating has taken long enough to deserve an alternative. */
   const [slow, setSlow] = useState(false)
+  /** A shadier or drier way, when there is one worth offering. */
+  const [comfort, setComfort] = useState<ComfortRoute | null>(null)
+  /** Whether the route shown is that way rather than the shortest. */
+  const [comfortOn, setComfortOn] = useState(false)
+  /** Asking, once, whether to share walks — after a first guided arrival. */
+  const [shareAsk, setShareAsk] = useState(false)
+  const [shareThanks, setShareThanks] = useState(false)
 
   const { graph } = useCampusGraph()
   const graphRef = useRef(graph)
   graphRef.current = graph
 
+  const guidance = useGuidanceMode()
+  const pace = usePace()
+  const paceRef = useRef(pace)
+  paceRef.current = pace
+  const weather = useWeather()
+  const weatherRef = useRef(weather)
+  weatherRef.current = weather
+  const outlines = useBuildingOutlines()
+  const outlinesRef = useRef(outlines)
+  outlinesRef.current = outlines
+
   const offRouteStrikes = useRef(0)
   const routeRef = useRef<WalkingRoute | null>(null)
   routeRef.current = route
+  const reroutingRef = useRef(rerouting)
+  reroutingRef.current = rerouting
+  /** The visitor chose the shadier way; kept across re-plans. */
+  const preferShadeRef = useRef(false)
 
   const destination = params.name ?? tr('yourDestination')
+  const destinationId = params.id ?? null
+  const place = useMemo<PlaceRef | null>(
+    () =>
+      params.id && params.kind && PLACE_KINDS.has(params.kind)
+        ? { id: params.id, kind: params.kind as PlaceKind }
+        : null,
+    [params.id, params.kind],
+  )
 
   const target = useMemo(
     () => ({ latitude: Number(params.lat), longitude: Number(params.lng) }),
@@ -122,6 +212,37 @@ export default function NavigateScreen() {
 
   const accessibleRef = useRef(accessible)
   accessibleRef.current = accessible
+
+  /**
+   * A shadier way in hot sun, or a drier one in rain, for this walk. Never
+   * allowed to break routing: anything that goes wrong means no alternative.
+   */
+  const comfortFor = useCallback(
+    (from: LatLng): ComfortRoute | null => {
+      const campus = graphRef.current
+      if (!campus) return null
+      try {
+        const now = new Date()
+        const centre =
+          env.campus.lat !== 0 && env.campus.lng !== 0
+            ? { latitude: env.campus.lat, longitude: env.campus.lng }
+            : target
+        const sun = sunPosition(now, centre.latitude, centre.longitude)
+        const current = weatherRef.current
+        const projection = makeProjection(centre.latitude, centre.longitude)
+        const buildings = shapesFromOutlines(outlinesRef.current, projection)
+        const shade = shadeMatters(sun, current?.temperature ?? null, now)
+        return comfortAlternative(campus, from, target, {
+          requireAccessible: accessibleRef.current,
+          sunShare: shade ? sunShareFunction(campus, projection, buildings, sun) : null,
+          raining: current?.raining === true,
+        })
+      } catch {
+        return null
+      }
+    },
+    [target],
+  )
 
   const plan = useCallback(
     async (origin: Location.LocationObject) => {
@@ -143,14 +264,23 @@ export default function NavigateScreen() {
             requireAccessible: accessibleRef.current,
           })
           if (walk && walk.coordinates.length > 1) {
+            // In rain the drier way is taken without asking — nobody chooses
+            // the unpaved short cut in a downpour. In sun the shadier way is
+            // offered, and taken only when the visitor chooses it.
+            const alternative = comfortFor(origin.coords)
+            const useAlternative =
+              alternative !== null && (alternative.kind === 'dry' || preferShadeRef.current)
+            const chosen = useAlternative ? alternative.route : walk
+            setComfort(alternative)
+            setComfortOn(useAlternative)
             setRoute({
-              coordinates: walk.coordinates,
-              distanceMetres: walk.metres,
-              // 1.35 m/s, the usual average walking pace.
-              durationSeconds: walk.metres / 1.35,
-              steps: buildCampusSteps(walk.coordinates, destination),
+              coordinates: chosen.coordinates,
+              distanceMetres: chosen.metres,
+              durationSeconds: chosen.metres / paceRef.current,
+              steps: buildCampusSteps(chosen.coordinates, destination),
               detoursOffCampus: false,
             })
+            setRouteNodes(chosen.nodes)
             setSource('campus')
             setStepIndex(0)
             offRouteStrikes.current = 0
@@ -166,6 +296,8 @@ export default function NavigateScreen() {
             // a wheelchair user in front of a staircase.
             setError(tr('noStepFreeRoute'))
             setRoute(null)
+            setRouteNodes(null)
+            setComfort(null)
             setLoading(false)
             setRerouting(false)
             return
@@ -176,6 +308,9 @@ export default function NavigateScreen() {
       try {
         const result = await fetchWalkingRoute(origin.coords, target)
         setRoute(result)
+        setRouteNodes(null)
+        setComfort(null)
+        setComfortOn(false)
         setSource('roads')
         setStepIndex(0)
         offRouteStrikes.current = 0
@@ -187,7 +322,7 @@ export default function NavigateScreen() {
         setRerouting(false)
       }
     },
-    [target, destination, tr],
+    [target, destination, tr, comfortFor],
   )
 
   // Location. Navigation mode asks for tighter fixes because the instruction
@@ -253,6 +388,51 @@ export default function NavigateScreen() {
     // interval differ between browsing a route and walking it.
   }, [mode, plan, tr])
 
+  // ---------------------------------------------------------- path filter
+
+  const navigating = mode === 'navigating'
+
+  const onLeftRoute = useCallback(
+    (deviation: LatLng, from: FusedPosition) => {
+      logReroute(deviation, destinationId)
+      if (reroutingRef.current) return
+      setRerouting(true)
+      void plan(locationAt(from))
+    },
+    [destinationId, plan],
+  )
+
+  const onJunctions = useCallback(
+    (outcomes: Parameters<typeof logJunctions>[0]) => logJunctions(outcomes, destinationId),
+    [destinationId],
+  )
+
+  /**
+   * Steps, compass and GPS fused on the campus paths while a campus route is
+   * walked — see hooks/useFusedNavigation. Null everywhere else, and then
+   * the screen works exactly as it did, on raw GPS.
+   */
+  const fused = useFusedNavigation({
+    active: navigating && source === 'campus',
+    graph,
+    fix: position,
+    routeNodes,
+    onLeftRoute,
+    onJunctions,
+  })
+  const fusedPosition = fused.position
+
+  /** Where the walker is: the filter's estimate when it has one, else GPS. */
+  const trackPoint = useMemo<LatLng | null>(
+    () =>
+      fusedPosition
+        ? { latitude: fusedPosition.latitude, longitude: fusedPosition.longitude }
+        : position
+          ? position.coords
+          : null,
+    [fusedPosition, position],
+  )
+
   // ---------------------------------------------------------------- tracking
 
   /** Cumulative lengths, rebuilt only when the route itself changes. */
@@ -263,15 +443,15 @@ export default function NavigateScreen() {
 
   /** Where the walker is along the line, rather than how far as the crow flies. */
   const fix = useMemo(
-    () => (geometry && position ? locateOnRoute(geometry, position.coords) : null),
-    [geometry, position],
+    () => (geometry && trackPoint ? locateOnRoute(geometry, trackPoint) : null),
+    [geometry, trackPoint],
   )
-
-  const navigating = mode === 'navigating'
 
   const remainingMetres = fix ? fix.remainingMetres : (route?.distanceMetres ?? null)
   const straightLine = position ? distanceMetres(position.coords, target) : null
-  const arrived = straightLine !== null && straightLine <= ARRIVED_METRES
+  const arrived =
+    (straightLine !== null && straightLine <= ARRIVED_METRES) ||
+    (navigating && fusedPosition !== null && fix !== null && fix.remainingMetres <= END_OF_ROUTE_METRES)
 
   const step = route?.steps[stepIndex] ?? null
 
@@ -303,7 +483,8 @@ export default function NavigateScreen() {
   // owned by the split above and this passes through untouched.
   const sweptRoute = useLineReveal(!navigating && route ? route.coordinates : null, 900)
 
-  // Advance the instruction, and re-plan if the walker has genuinely left it.
+  // Advance the instruction, and — without the path filter — re-plan if the
+  // walker has genuinely left the route.
   useEffect(() => {
     const current = routeRef.current
     if (!position || !current || !navigating || !geometry || !fix) return
@@ -321,18 +502,104 @@ export default function NavigateScreen() {
       return next
     })
 
+    // With the path filter running, leaving the route is its decision.
+    if (fusedPosition) {
+      offRouteStrikes.current = 0
+      return
+    }
+
     if (isOffRoute(position.coords, current.coordinates)) {
       offRouteStrikes.current += 1
       if (offRouteStrikes.current >= OFF_ROUTE_STRIKES && !rerouting) {
         setRerouting(true)
+        logReroute(
+          {
+            latitude: roundForPrivacy(position.coords.latitude),
+            longitude: roundForPrivacy(position.coords.longitude),
+          },
+          destinationId,
+        )
         void plan(position)
       }
     } else {
       offRouteStrikes.current = 0
     }
-  }, [position, navigating, plan, rerouting, geometry, fix])
+  }, [position, navigating, plan, rerouting, geometry, fix, fusedPosition, destinationId])
+
+  // ------------------------------------------------------- the walk itself
+
+  /** The walk's shape, for "Share my walks". */
+  const traceRef = useRef<LngLat[]>([])
+  /** Set once a walk's statistics have been recorded, so they are recorded once. */
+  const finishedRef = useRef(true)
+
+  // Raw GPS, never the fused estimate: the filter keeps its estimate on the
+  // mapped paths, so a shortcut across an unmapped lawn would be recorded as
+  // the nearest mapped path — and a way nobody has mapped is exactly what a
+  // shared walk is for. The dashboard's map matching copes with GPS error.
+  useEffect(() => {
+    if (!navigating || !position) return
+    const { accuracy, latitude, longitude } = position.coords
+    if (accuracy != null && accuracy <= TRACE_ACCURACY_METRES) {
+      appendPoint(traceRef.current, [longitude, latitude])
+    }
+  }, [navigating, position])
+
+  /**
+   * What a finished walk leaves behind, all anonymous: which mapped paths it
+   * used, the visitor's own pace (kept on the phone), the arrival for the
+   * planner, and — only if they share walks — its trimmed shape.
+   */
+  const finishWalk = useCallback(
+    (didArrive: boolean) => {
+      if (finishedRef.current) return
+      finishedRef.current = true
+
+      const campus = graphRef.current
+      if (campus && source === 'campus') {
+        const ids = fused
+          .walkedSegments()
+          .map((index) => campus.segments[index]?.id)
+          .filter((id): id is string => typeof id === 'string')
+        logPathWalks(ids)
+        const moved = fused.movement()
+        void recordWalkPace(moved.metres, moved.seconds)
+      }
+      if (didArrive) void recordArrival(place, target)
+
+      const trace = traceRef.current.slice()
+      void walkSharingChoice().then((choice) => {
+        if (choice === 'on') {
+          void shareWalkIfAllowed(trace)
+        } else if (choice === 'unasked' && didArrive && trace.length >= 2) {
+          setShareAsk(true)
+        }
+      })
+    },
+    [fused, place, source, target],
+  )
+
+  const finishRef = useRef(finishWalk)
+  finishRef.current = finishWalk
+
+  useEffect(() => {
+    if (navigating && arrived) finishWalk(true)
+  }, [navigating, arrived, finishWalk])
+
+  // Backing out mid-walk still ends the walk.
+  useEffect(() => {
+    return () => finishRef.current(false)
+  }, [])
 
   // ------------------------------------------------------------------- voice
+
+  /** Guidance without looking: the turn as a clock hour, the distance in steps. */
+  const clock = useMemo(() => {
+    if (!guidance || !route || !step || step.type === 'arrive' || metresToTurn === null) return null
+    const turn = turnAt(route.coordinates, step.location as Position)
+    if (turn === null) return null
+    return { hour: clockHour(turn), steps: stepsFor(metresToTurn, 0.7) }
+  }, [guidance, route, step, metresToTurn])
 
   const voice = useNavigationVoice({
     active: navigating,
@@ -342,6 +609,7 @@ export default function NavigateScreen() {
     arrived,
     rerouting,
     destination,
+    clock,
   })
 
   // ------------------------------------------------------------------ camera
@@ -398,9 +666,9 @@ export default function NavigateScreen() {
     setSlow(false)
     setLoading(true)
     try {
-      const fix = await Location.getCurrentPositionAsync({})
-      setPosition(fix)
-      await plan(fix)
+      const located = await Location.getCurrentPositionAsync({})
+      setPosition(located)
+      await plan(located)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : tr('couldNotPlan'))
       setLoading(false)
@@ -421,18 +689,7 @@ export default function NavigateScreen() {
     setLoading(true)
     setFromGate(true)
     try {
-      await plan({
-        coords: {
-          latitude: env.campus.lat,
-          longitude: env.campus.lng,
-          altitude: null,
-          accuracy: null,
-          altitudeAccuracy: null,
-          heading: null,
-          speed: null,
-        },
-        timestamp: Date.now(),
-      } as Location.LocationObject)
+      await plan(locationAt({ latitude: env.campus.lat, longitude: env.campus.lng }))
     } catch (caught) {
       // plan() guards its own network call, but the campus-routing branch
       // ahead of it is not inside that guard — and an unhandled rejection
@@ -461,14 +718,35 @@ export default function NavigateScreen() {
   }, [loading])
 
   const startNavigating = useCallback(() => {
+    // Leaving a place the visitor was guided to is how the planner learns how
+    // long people stay there.
+    void recordDeparture(position ? position.coords : null)
+    traceRef.current = []
+    finishedRef.current = false
+    setShareAsk(false)
+    setShareThanks(false)
     setFollowing(true)
     setStepsOpen(false)
     setMode('navigating')
-  }, [])
+  }, [position])
 
   const stopNavigating = useCallback(() => {
+    finishWalk(false)
     setMode('preview')
     setFollowing(true)
+  }, [finishWalk])
+
+  const toggleShade = useCallback(() => {
+    preferShadeRef.current = !comfortOn
+    setLoading(true)
+    if (position) void plan(position)
+    else void planFromGate()
+  }, [comfortOn, position, plan, planFromGate])
+
+  const answerShare = useCallback(async (yes: boolean) => {
+    setShareAsk(false)
+    await setWalkSharing(yes)
+    if (yes && (await shareWalkIfAllowed(traceRef.current.slice()))) setShareThanks(true)
   }, [])
 
   // ---------------------------------------------------------------- derived
@@ -482,12 +760,18 @@ export default function NavigateScreen() {
     ? remainingMetres
     : (route?.distanceMetres ?? 0)
 
-  const eta = arrivalClock(shownMetres)
+  const walkMinutes = Math.round(shownMetres / pace / 60)
+  const eta = arrivalClock(shownMetres, pace)
   const nextStep = route?.steps[stepIndex + 1] ?? null
   const poorSignal =
     navigating &&
+    fusedPosition === null &&
     position?.coords.accuracy != null &&
     position.coords.accuracy > POOR_ACCURACY_METRES
+
+  const continuesInside = Boolean(params.building && params.room)
+  const comfortExtraMinutes = comfort ? Math.round(comfort.extraMetres / pace / 60) : 0
+  const comfortShadePercent = comfort ? Math.round((1 - comfort.exposed) * 100) : 0
 
   return (
     <>
@@ -530,12 +814,14 @@ export default function NavigateScreen() {
             }}
           />
 
-          {/* Raw GPS while browsing; a snapped, gliding arrow while walking. */}
+          {/* Raw GPS while browsing; a gliding arrow while walking — on the
+              path filter's position when it has one, snapped GPS otherwise. */}
           {navigating ? (
             <SmoothPuck
-              position={position?.coords ?? null}
+              position={trackPoint}
               routeLine={route?.coordinates ?? []}
-              course={course}
+              course={fusedPosition?.bearing ?? course}
+              snap={fusedPosition === null}
             />
           ) : (
             <Mapbox.UserLocation visible androidRenderMode="compass" showsUserHeadingIndicator />
@@ -618,13 +904,19 @@ export default function NavigateScreen() {
             <View style={styles.banner}>
               <View style={styles.bannerMain}>
                 <ManeuverBadge type={step.type} modifier={step.modifier} />
-                <View style={styles.bannerText}>
+                {/* A live region, so a screen reader announces each new turn. */}
+                <View style={styles.bannerText} accessibilityLiveRegion="polite">
                   {metresToTurn !== null && (
                     <Text style={styles.bannerDistance}>{formatDistance(metresToTurn)}</Text>
                   )}
                   <Text style={styles.bannerInstruction} numberOfLines={2}>
                     {step.instruction}
                   </Text>
+                  {clock && (
+                    <Text style={styles.bannerClock}>
+                      {tr('guidanceClockLine', { hour: clock.hour, steps: clock.steps })}
+                    </Text>
+                  )}
                 </View>
                 <View style={styles.bannerActions}>
                   <Pressable
@@ -784,14 +1076,63 @@ export default function NavigateScreen() {
                     <Text style={styles.muted}>{tr('isRightHere', { name: destination })}</Text>
                   </View>
                 </View>
-                <Button
-                  label={tr('done')}
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  onPress={() => router.back()}
-                  style={styles.spaced}
-                />
+
+                {shareAsk && (
+                  <View style={styles.shareCard}>
+                    <View style={styles.shareHead}>
+                      <MapPinned size={18} color={t.colors.accent} />
+                      <Text style={styles.shareTitle}>{tr('shareWalkTitle')}</Text>
+                    </View>
+                    <Text style={styles.shareBody}>{tr('shareWalkBody')}</Text>
+                    <View style={styles.actions}>
+                      <Button
+                        label={tr('shareWalkNo')}
+                        variant="secondary"
+                        onPress={() => void answerShare(false)}
+                        style={styles.grow}
+                      />
+                      <Button
+                        label={tr('shareWalkYes')}
+                        variant="primary"
+                        onPress={() => void answerShare(true)}
+                        style={styles.grow}
+                      />
+                    </View>
+                  </View>
+                )}
+                {shareThanks && <Text style={styles.thanks}>{tr('shareWalkThanks')}</Text>}
+
+                {continuesInside ? (
+                  <Button
+                    label={tr('continueInside', { room: params.roomName ?? destination })}
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    icon={<DoorOpen size={18} color={t.colors.onBrand} />}
+                    onPress={() =>
+                      router.replace({
+                        pathname: '/indoor/[slug]',
+                        params: {
+                          slug: params.building!,
+                          room: params.room!,
+                          entrance: params.entrance ?? '',
+                          accessible: accessible ? '1' : '0',
+                          start: '1',
+                        },
+                      })
+                    }
+                    style={styles.spaced}
+                  />
+                ) : (
+                  <Button
+                    label={tr('done')}
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    onPress={() => router.back()}
+                    style={styles.spaced}
+                  />
+                )}
               </>
             ) : error ? (
               <>
@@ -841,9 +1182,9 @@ export default function NavigateScreen() {
                     <Text style={styles.muted}>
                       {tr('arriveAt', {
                         time:
-                          Math.round(shownMetres / 1.35 / 60) < 1
+                          walkMinutes < 1
                             ? tr('lessThanMinute')
-                            : tr('minWalk', { n: Math.round(shownMetres / 1.35 / 60) }),
+                            : tr('minWalk', { n: walkMinutes }),
                         clock: eta,
                       })}
                     </Text>
@@ -878,6 +1219,16 @@ export default function NavigateScreen() {
                   </View>
                 )}
 
+                {/* In rain the drier way was taken without asking; say so. */}
+                {comfort?.kind === 'dry' && comfortOn && !navigating && (
+                  <View style={styles.notice}>
+                    <CloudRain size={14} color={t.colors.info} />
+                    <Text style={styles.noticeText}>
+                      {tr(comfort.avoidsUnpaved ? 'dryRouteUnpaved' : 'dryRouteCovered')}
+                    </Text>
+                  </View>
+                )}
+
                 {route.detoursOffCampus && source === 'roads' && !navigating && (
                   <View style={styles.notice}>
                     <TriangleAlert size={14} color={t.colors.accent} />
@@ -885,28 +1236,76 @@ export default function NavigateScreen() {
                   </View>
                 )}
 
+                {navigating && guidance && (
+                  <GuidanceControls
+                    here={trackPoint}
+                    line={split?.remaining ?? route.coordinates}
+                  />
+                )}
+
                 {!navigating && (
                   <>
-                    <Pressable
-                      style={[styles.option, accessible && styles.optionOn]}
-                      onPress={() => {
-                        const next = !accessible
-                        setAccessible(next)
-                        accessibleRef.current = next
-                        setLoading(true)
-                        if (position) void plan(position)
-                      }}
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: accessible }}
-                    >
-                      <Accessibility
-                        size={17}
-                        color={accessible ? t.colors.onBrand : t.colors.textMuted}
-                      />
-                      <Text style={[styles.optionText, accessible && styles.optionTextOn]}>
-                        {tr('stepFreeRoute')}
+                    <View style={styles.options}>
+                      <Pressable
+                        style={[styles.option, accessible && styles.optionOn]}
+                        onPress={() => {
+                          const next = !accessible
+                          setAccessible(next)
+                          accessibleRef.current = next
+                          setLoading(true)
+                          if (position) void plan(position)
+                        }}
+                        accessibilityRole="switch"
+                        accessibilityState={{ checked: accessible }}
+                      >
+                        <Accessibility
+                          size={17}
+                          color={accessible ? t.colors.onBrand : t.colors.textMuted}
+                        />
+                        <Text style={[styles.optionText, accessible && styles.optionTextOn]}>
+                          {tr('stepFreeRoute')}
+                        </Text>
+                      </Pressable>
+
+                      {comfort?.kind === 'shade' && (
+                        <Pressable
+                          style={[styles.option, comfortOn && styles.optionOn]}
+                          onPress={toggleShade}
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: comfortOn }}
+                          accessibilityHint={
+                            comfortExtraMinutes < 1
+                              ? tr('shadeRouteSame', { shade: comfortShadePercent })
+                              : tr('shadeRouteDetail', {
+                                  extra: comfortExtraMinutes,
+                                  shade: comfortShadePercent,
+                                })
+                          }
+                        >
+                          <Trees
+                            size={17}
+                            color={comfortOn ? t.colors.onBrand : t.colors.success}
+                          />
+                          <Text style={[styles.optionText, comfortOn && styles.optionTextOn]}>
+                            {tr('shadeRouteOption')}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+
+                    {comfort?.kind === 'shade' && (
+                      <Text style={styles.optionDetail}>
+                        {comfortExtraMinutes < 1
+                          ? tr('shadeRouteSame', { shade: comfortShadePercent })
+                          : tr('shadeRouteDetail', {
+                              extra: comfortExtraMinutes,
+                              shade: comfortShadePercent,
+                            })}
+                        {weather?.temperature !== null && weather?.temperature !== undefined
+                          ? ` · ${tr('temperatureNow', { degrees: Math.round(weather.temperature) })}`
+                          : ''}
                       </Text>
-                    </Pressable>
+                    )}
 
                     <ScrollView style={styles.steps} nestedScrollEnabled>
                       {route.steps.map((entry, index) => (
@@ -1002,6 +1401,13 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     lineHeight: 18,
     color: 'rgba(255,255,255,0.82)',
     marginTop: 1,
+  },
+  bannerClock: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 13,
+    lineHeight: 18,
+    color: t.colors.onBrand,
+    marginTop: 3,
   },
   bannerActions: { gap: spacing.sm },
   bannerButton: {
@@ -1146,6 +1552,19 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     justifyContent: 'center',
   },
 
+  shareCard: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: t.colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.colors.border,
+  },
+  shareHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shareTitle: { ...text.h3, color: t.colors.text },
+  shareBody: { ...text.small, color: t.colors.textMuted, marginTop: 6 },
+  thanks: { ...text.small, color: t.colors.success, marginTop: spacing.sm },
+
   campusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1173,6 +1592,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     color: t.colors.text,
   },
 
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1187,6 +1607,7 @@ const makeStyles = (t: Theme) => StyleSheet.create({
   optionOn: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
   optionText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: t.colors.textMuted },
   optionTextOn: { fontFamily: fonts.bodySemi, color: t.colors.onBrand },
+  optionDetail: { ...text.caption, color: t.colors.textMuted },
 
   steps: { maxHeight: 132 },
   step: {

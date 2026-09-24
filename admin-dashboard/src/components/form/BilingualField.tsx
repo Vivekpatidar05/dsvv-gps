@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { INPUT_CLASSES } from './Field'
+import { HindiDraft } from './HindiDraft'
 
 /**
  * One value in both languages, side by side.
@@ -145,6 +146,7 @@ export function BilingualField({
               className={INPUT_CLASSES}
             />
           )}
+          <HindiDraft label={label} english={english} hindi={hindi} onHindiChange={onHindiChange} />
         </div>
       </div>
 

@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
 import { StatCard, StatCardSkeleton } from '@/components/StatCard'
 import { TopBuildingsChart } from '@/components/TopBuildingsChart'
+import { LearningSection } from '@/components/analytics/LearningSection'
 
 export default function AnalyticsPage() {
   const [range, setRange] = useState<AnalyticsRange>('30d')
@@ -194,6 +195,8 @@ export default function AnalyticsPage() {
           </div>
         </section>
       </div>
+
+      <LearningSection />
 
       {!loading && data && (
         <p className="mt-6 flex items-start gap-2 text-xs text-muted">

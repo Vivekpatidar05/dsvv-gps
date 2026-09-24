@@ -3,11 +3,13 @@ import {
   Building2,
   Camera,
   ChartColumn,
+  ClipboardCheck,
   Landmark,
   LayoutDashboard,
   LifeBuoy,
   QrCode,
   Route,
+  Signpost,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -31,6 +33,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/help-points', label: 'Help points', icon: LifeBuoy, ready: true },
   { to: '/qr-codes', label: 'QR Centre', icon: QrCode, ready: true },
   { to: '/analytics', label: 'Analytics', icon: ChartColumn, ready: true },
+  { to: '/wayfinding', label: 'Wrong turns', icon: Signpost, ready: true },
+  { to: '/content', label: 'Content studio', icon: ClipboardCheck, ready: true },
 ]
 
 const BASE_ITEM =

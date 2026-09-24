@@ -22,6 +22,7 @@ The dev server runs at http://localhost:5173.
 | `npm run build`   | Type-check (`tsc -b`) then production build       |
 | `npm run preview` | Serve the production build locally               |
 | `npm run lint`    | Lint with oxlint                                 |
+| `npm test`        | Run the logic checks in `scripts/test-*.mjs` (Node 23.6+) |
 
 ## Layout
 
@@ -38,6 +39,39 @@ src/
 │   └── env.d.ts      types for import.meta.env
 └── index.css         Tailwind v4 import + the DSVV design tokens
 ```
+
+## Campus intelligence (migration 0007)
+
+These pages and fields need `../supabase/migrations/0007_campus_intelligence.sql`
+run once in the Supabase SQL Editor. Until it is, each shows a notice naming the
+file, and everything else works as before.
+
+| Where | What it does |
+| ----- | ------------ |
+| **Campus paths** | Marks paths **covered** or **tree-lined** (the app's shade and rain routes use them) and sets the surface. A **network check** runs the mobile app's own joining rules and lists loose ends — lines that stop a few metres short of another — with a one-click **Join**, and any part of the network no route can reach. **Paths people walk** map-matches visitors' shared walks against the paths (a hidden Markov model after Newson & Krumm, with an extra "off the paths" state) and suggests ways at least two walks took that nobody has mapped; publish or dismiss each. Paths no guided walk has used for 60 days are flagged. |
+| **Buildings → Shape and height** | The building's outline — copied from the map's building data in one click, or traced on the satellite view — and its height, for the app's 3D campus and building shadows. |
+| **Buildings → Indoor map** | Floor plans pinned onto the satellite view (drag to move, turn and resize), corridors, and rooms, doors, stairs and lifts per floor. A map check routes every room the way the app will and says what stops a route. |
+| **Photo spots → Which way to point the camera** | A compass direction; the form shows today's golden hours with where the sun will be, exactly as the app will. |
+| **Wrong turns** | Where guided visitors take the wrong branch, reroute or open Help. A junction is flagged only when a 95% Wilson interval puts its wrong-turn rate above the campus average; a sign put up there is judged before and after with a two-proportion test. |
+| **Analytics → What the visit planner has learned** | Measured visit times against the planned ones, where people go next, and a backtest of the "where next" suggestions against simply suggesting popular places. |
+| **Content studio** | Scores every place page for completeness and lists which to fix first — views × what is missing. |
+
+On every form, **Draft Hindi from the English** writes a first translation to
+correct — the browser's own translator when it has Hindi installed, otherwise
+the free MyMemory service. An unedited draft is flagged, and saving one asks
+first.
+
+Every photo uploaded is checked for blur, poor light and faces. Faces are found
+in the browser by Google's BlazeFace model (MediaPipe, Apache-2.0; the model is
+in `src/assets/models`, the engine comes from the `@mediapipe/tasks-vision`
+package), searched in overlapping tiles with a second look at each candidate,
+and blurred before upload. The person uploading sees every face found and can
+add or remove them.
+
+Checked by `npm test`: map matching and path suggestions, the network rules,
+outlines and footprints, indoor routing (against the mobile app's own code),
+the sun (likewise), statistics, content scores, photo checks and the face
+search.
 
 ## Deploying to Vercel
 
@@ -67,6 +101,10 @@ requires a redeploy** before it takes effect.
   `index.html`.
 - **`X-Frame-Options: DENY`** — this dashboard has full write access to the
   campus database and must never be embeddable in someone else's page.
+- **The Content Security Policy allows no outside scripts.** Two additions,
+  both narrow: `'wasm-unsafe-eval'` lets the face finder's WebAssembly compile
+  (JavaScript `eval` stays forbidden), and `api.mymemory.translated.net` is the
+  Hindi draft fallback.
 
 ### After the first deploy
 

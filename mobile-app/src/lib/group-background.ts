@@ -1,0 +1,134 @@
+import * as Location from 'expo-location'
+import { channelName } from './group'
+import { readStoredGroup, writeStoredGroup } from './group-store'
+import { supabase } from './supabase'
+
+/**
+ * Group sharing with the screen off.
+ *
+ * While the app is open, positions travel over the group's Realtime channel
+ * (lib/group-session.tsx). Once the screen is off Android pauses the app, so a
+ * visitor who pockets their phone would vanish from their family's map.
+ * With "Keep sharing when the screen is off" on, Android's location service
+ * keeps delivering positions to a background task, shown by a notification
+ * for as long as it runs, and the task posts each one to the channel over
+ * plain HTTP — which needs no open connection. It stops by itself when the
+ * group expires or is left.
+ *
+ * expo-task-manager is a native module that builds before this one do not
+ * have. It is loaded only when needed; on an older build the option is
+ * simply not offered.
+ */
+
+export const GROUP_TASK = 'dsvv-gps-group-location'
+
+type TaskManager = typeof import('expo-task-manager')
+
+let loaded: TaskManager | null | undefined
+
+function taskManager(): TaskManager | null {
+  if (loaded === undefined) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      loaded = require('expo-task-manager') as TaskManager
+    } catch {
+      loaded = null
+    }
+  }
+  return loaded
+}
+
+/** Whether this build can share with the screen off. */
+export function backgroundSharingAvailable(): boolean {
+  return taskManager() !== null
+}
+
+/**
+ * Registers the task. Must run when the app starts, before anything else:
+ * Android can start the app in the background purely to hand this task a
+ * location, and the task has to exist by then. See index.ts.
+ */
+export function defineGroupTask(): void {
+  const manager = taskManager()
+  if (!manager || manager.isTaskDefined(GROUP_TASK)) return
+  manager.defineTask<{ locations?: Location.LocationObject[] }>(GROUP_TASK, async ({ data, error }) => {
+    if (error || !data?.locations?.length) return
+    const latest = data.locations[data.locations.length - 1]
+    const group = await readStoredGroup()
+    if (!group || !group.background) {
+      await stopBackgroundSharing()
+      return
+    }
+    const channel = supabase.channel(channelName(group.code))
+    try {
+      await channel.httpSend('position', {
+        id: group.memberId,
+        name: group.name,
+        latitude: latest.coords.latitude,
+        longitude: latest.coords.longitude,
+        accuracy: latest.coords.accuracy ?? null,
+        stepFree: group.stepFree,
+        at: latest.timestamp,
+      })
+    } catch {
+      // No signal: the next position will try again.
+    } finally {
+      await supabase.removeChannel(channel).catch(() => undefined)
+    }
+  })
+}
+
+export type BackgroundResult = 'started' | 'denied' | 'unavailable'
+
+/**
+ * Asks for "Allow all the time" location and starts the background service,
+ * with `notification` as its always-visible notification.
+ */
+export async function startBackgroundSharing(notification: {
+  title: string
+  body: string
+}): Promise<BackgroundResult> {
+  if (!taskManager()) return 'unavailable'
+  try {
+    const foreground = await Location.getForegroundPermissionsAsync()
+    if (!foreground.granted) {
+      const asked = await Location.requestForegroundPermissionsAsync()
+      if (!asked.granted) return 'denied'
+    }
+    const background = await Location.requestBackgroundPermissionsAsync()
+    if (!background.granted) return 'denied'
+
+    if (await Location.hasStartedLocationUpdatesAsync(GROUP_TASK)) {
+      await Location.stopLocationUpdatesAsync(GROUP_TASK)
+    }
+    await Location.startLocationUpdatesAsync(GROUP_TASK, {
+      accuracy: Location.Accuracy.Balanced,
+      timeInterval: 15_000,
+      distanceInterval: 10,
+      deferredUpdatesInterval: 15_000,
+      pausesUpdatesAutomatically: false,
+      showsBackgroundLocationIndicator: true,
+      foregroundService: {
+        notificationTitle: notification.title,
+        notificationBody: notification.body,
+        killServiceOnDestroy: true,
+      },
+    })
+    return 'started'
+  } catch {
+    return 'unavailable'
+  }
+}
+
+export async function stopBackgroundSharing(): Promise<void> {
+  if (!taskManager()) return
+  try {
+    if (await Location.hasStartedLocationUpdatesAsync(GROUP_TASK)) {
+      await Location.stopLocationUpdatesAsync(GROUP_TASK)
+    }
+  } catch {
+    // Not running.
+  }
+  const group = await readStoredGroup()
+  if (group?.background) await writeStoredGroup({ ...group, background: false })
+}

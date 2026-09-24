@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Loader2, Save, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, DoorOpen, Loader2, Save, TriangleAlert } from 'lucide-react'
 import {
   createBuilding,
   fetchBuilding,
   updateBuilding,
+  updateBuildingShape,
 } from '@/lib/buildings'
 import { BUILDING_CATEGORY_META } from '@/lib/categories'
 import {
@@ -16,8 +17,13 @@ import {
   type FloorGuideEntry,
 } from '@/lib/building-details'
 import { isValidSlug, slugify } from '@/lib/slug'
+import { estimatedHeight, outlineProblem, parseOutline } from '@/lib/outline'
+import type { LngLat } from '@/lib/geo'
+import { useCampusIntelligence } from '@/hooks/useCampusIntelligence'
 import { deleteByUrl, MEDIA_FOLDERS, uploadPanorama } from '@/lib/storage'
 import { useToast } from '@/lib/toast-context'
+import { createDraftTracker, DraftTrackerContext } from '@/lib/translation-drafts'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { BUILDING_CATEGORIES } from '@/types/database'
 import type { BuildingCategory, BuildingInsert } from '@/types/database'
 import { Field, FieldSet, FormSection, INPUT_CLASSES } from '@/components/form/Field'
@@ -30,6 +36,7 @@ import { BilingualField } from '@/components/form/BilingualField'
 import { PairedListEditor, type PairedRow } from '@/components/form/PairedListEditor'
 import { FloorGuideEditor } from '@/components/form/FloorGuideEditor'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
+import { MigrationNotice } from '@/components/MigrationNotice'
 
 /**
  * Mapbox GL is around 1.5 MB — bigger than the rest of the dashboard put
@@ -38,6 +45,9 @@ import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
  */
 const MapPicker = lazy(() =>
   import('@/components/form/MapPicker').then((module) => ({ default: module.MapPicker })),
+)
+const OutlineEditor = lazy(() =>
+  import('@/components/form/OutlineEditor').then((module) => ({ default: module.OutlineEditor })),
 )
 
 interface FormState {
@@ -79,6 +89,9 @@ interface FormState {
   panorama_url: string | null
   is_accessible: boolean
   is_active: boolean
+  /** Migration 0007: the footprint, and a measured height as typed. */
+  outline: LngLat[] | null
+  height_metres: string
 }
 
 const EMPTY_FORM: FormState = {
@@ -119,6 +132,8 @@ const EMPTY_FORM: FormState = {
   panorama_url: null,
   is_accessible: false,
   is_active: true,
+  outline: null,
+  height_metres: '',
 }
 
 type Errors = Partial<Record<keyof FormState, string>>
@@ -154,8 +169,14 @@ export default function BuildingFormPage() {
   const isEdit = Boolean(id)
   const navigate = useNavigate()
   const { show } = useToast()
+  const campus = useCampusIntelligence()
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  /** Hindi boxes still holding a machine draft nobody has read — asked about before saving. */
+  const [draftTracker] = useState(createDraftTracker)
+  const [unreadDrafts, setUnreadDrafts] = useState<string[] | null>(null)
+  const draftsAcceptedRef = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<Errors>({})
   const [loading, setLoading] = useState(isEdit)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -173,6 +194,8 @@ export default function BuildingFormPage() {
 
   /** Photos already saved, so we know which removals must be cleaned up. */
   const originalPhotosRef = useRef<string[]>([])
+  /** The outline and height as loaded, so they are only written when changed. */
+  const originalShapeRef = useRef({ outline: 'null', height: '' })
   /** True once the admin edits the slug, after which we stop deriving it. */
   const slugTouchedRef = useRef(isEdit)
 
@@ -186,6 +209,9 @@ export default function BuildingFormPage() {
       .then((building) => {
         if (cancelled) return
         originalPhotosRef.current = building.photos
+        const outline = parseOutline(building.outline)
+        const height = typeof building.height_metres === 'number' ? String(building.height_metres) : ''
+        originalShapeRef.current = { outline: JSON.stringify(outline), height }
         setForm({
           name: building.name,
           name_hi: building.name_hi ?? '',
@@ -224,6 +250,8 @@ export default function BuildingFormPage() {
           panorama_url: building.panorama_url,
           is_accessible: building.is_accessible,
           is_active: building.is_active,
+          outline,
+          height_metres: height,
         })
       })
       .catch((caught: unknown) => {
@@ -285,6 +313,17 @@ export default function BuildingFormPage() {
     if (form.website_url.trim() && !/^https?:\/\//i.test(form.website_url.trim())) {
       next.website_url = 'Start the address with http:// or https://.'
     }
+    if (form.height_metres.trim() !== '') {
+      // The column's own check: 1 to 150 m.
+      const height = Number(form.height_metres)
+      if (!Number.isFinite(height) || height < 1 || height > 150) {
+        next.height_metres = 'Use a height between 1 and 150 metres, or leave it empty.'
+      }
+    }
+    if (form.outline) {
+      const problem = outlineProblem(form.outline)
+      if (problem) next.outline = problem
+    }
     if (form.established_year !== '') {
       // Matches the check constraint on the column, so a bad year is caught
       // here with a sentence rather than in Postgres with a stack trace.
@@ -320,6 +359,13 @@ export default function BuildingFormPage() {
       show('Please fix the highlighted fields.', 'error')
       return
     }
+
+    const unread = draftTracker.unread()
+    if (unread.length > 0 && !draftsAcceptedRef.current) {
+      setUnreadDrafts(unread)
+      return
+    }
+    draftsAcceptedRef.current = false
 
     setSaving(true)
 
@@ -394,6 +440,27 @@ export default function BuildingFormPage() {
         }
       }
 
+      // The outline and height go separately, and only once the database has
+      // their columns (see updateBuildingShape).
+      const height = form.height_metres.trim() === '' ? null : Number(form.height_metres)
+      const shapeChanged =
+        JSON.stringify(form.outline) !== originalShapeRef.current.outline ||
+        form.height_metres.trim() !== originalShapeRef.current.height
+      if (campus === 'ready' && shapeChanged) {
+        try {
+          await updateBuildingShape(recordId, { outline: form.outline, height_metres: height })
+        } catch (caught) {
+          show(
+            `"${payload.name}" was saved, but not its outline and height: ${
+              caught instanceof Error ? caught.message : 'please try again.'
+            }`,
+            'error',
+          )
+          navigate('/buildings')
+          return
+        }
+      }
+
       show(`"${payload.name}" was saved.`)
       navigate('/buildings')
     } catch (caught) {
@@ -435,7 +502,8 @@ export default function BuildingFormPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <DraftTrackerContext.Provider value={draftTracker}>
+    <form ref={formRef} onSubmit={handleSubmit} noValidate>
       <BackLink />
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
@@ -448,18 +516,29 @@ export default function BuildingFormPage() {
           </p>
         </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
-        >
-          {saving ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <Save className="size-4" aria-hidden />
+        <div className="flex flex-wrap items-center gap-2">
+          {isEdit && campus === 'ready' && (
+            <Link
+              to={`/buildings/${recordId}/indoor`}
+              className="flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-medium transition hover:border-brand/30 hover:text-brand"
+            >
+              <DoorOpen className="size-4" aria-hidden />
+              Indoor map
+            </Link>
           )}
-          {saving ? 'Saving…' : 'Save building'}
-        </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-medium text-white shadow-soft transition hover:bg-brand-2 disabled:opacity-55"
+          >
+            {saving ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <Save className="size-4" aria-hidden />
+            )}
+            {saving ? 'Saving…' : 'Save building'}
+          </button>
+        </div>
       </div>
 
       <div className="mt-6 space-y-6">
@@ -554,6 +633,70 @@ export default function BuildingFormPage() {
             <p role="alert" className="text-xs text-clay">
               {errors.latitude}
             </p>
+          )}
+        </FormSection>
+
+        <FormSection
+          title="Shape and height"
+          description="The building's outline raises it in the app's 3D campus and casts its shadow on the paths, for the shade route. Optional."
+        >
+          {campus === 'missing' && <MigrationNotice feature="building outlines and heights" compact />}
+          {campus === 'error' && (
+            <p className="text-sm text-muted">
+              Could not check whether the database has outlines yet. Reload the page to try again.
+            </p>
+          )}
+          {campus === 'checking' && (
+            <SkeletonGroup label="Loading map">
+              <Skeleton className="h-80 rounded-card sm:h-96" />
+            </SkeletonGroup>
+          )}
+          {campus === 'ready' && (
+            <>
+              <Suspense
+                fallback={
+                  <SkeletonGroup label="Loading map">
+                    <Skeleton className="h-80 rounded-card sm:h-96" />
+                  </SkeletonGroup>
+                }
+              >
+                <OutlineEditor
+                  latitude={form.latitude}
+                  longitude={form.longitude}
+                  outline={form.outline}
+                  onChange={(outline) => update('outline', outline)}
+                />
+              </Suspense>
+              {errors.outline && (
+                <p role="alert" className="text-xs text-clay">
+                  {errors.outline}
+                </p>
+              )}
+
+              <Field
+                label="Height (metres)"
+                hint={
+                  form.floor_count !== '' && Number(form.floor_count) >= 1
+                    ? `Leave empty to use about ${estimatedHeight(Number(form.floor_count))} m, estimated from ${form.floor_count} ${Number(form.floor_count) === 1 ? 'floor' : 'floors'}.`
+                    : 'Leave empty and the app assumes one storey, about 4 m. Filling in the number of floors below gives a better estimate.'
+                }
+                error={errors.height_metres}
+              >
+                {(props) => (
+                  <input
+                    {...props}
+                    type="number"
+                    min={1}
+                    max={150}
+                    step={0.5}
+                    value={form.height_metres}
+                    onChange={(event) => update('height_metres', event.target.value)}
+                    placeholder="Measured height"
+                    className={`${INPUT_CLASSES} sm:max-w-xs`}
+                  />
+                )}
+              </Field>
+            </>
           )}
         </FormSection>
 
@@ -929,7 +1072,23 @@ export default function BuildingFormPage() {
           {saving ? 'Saving…' : 'Save building'}
         </button>
       </div>
+      <ConfirmDialog
+        open={unreadDrafts !== null}
+        tone="primary"
+        title="Save Hindi nobody has read?"
+        description={`${[...new Set(unreadDrafts ?? [])].join(', ')} still ${
+          (unreadDrafts?.length ?? 0) === 1 ? 'holds' : 'hold'
+        } a machine translation, word for word. Machine translation gets names and meanings wrong — read it through first, or save it as it is.`}
+        confirmLabel="Save as it is"
+        onConfirm={() => {
+          draftsAcceptedRef.current = true
+          setUnreadDrafts(null)
+          formRef.current?.requestSubmit()
+        }}
+        onCancel={() => setUnreadDrafts(null)}
+      />
     </form>
+    </DraftTrackerContext.Provider>
   )
 }
 

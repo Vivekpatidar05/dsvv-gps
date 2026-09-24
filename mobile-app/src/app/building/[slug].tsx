@@ -44,6 +44,9 @@ import {
   SectionTitle,
 } from '@/components/DetailScaffold'
 import { FacilityGrid, FloorGuide } from '@/components/detail/BuildingExtras'
+import { InsideBuilding } from '@/components/detail/InsideBuilding'
+import { NextPlaces } from '@/components/detail/NextPlaces'
+import { recordPlaceView } from '@/lib/visit-learning'
 import {
   closedDaysOf,
   entryRuleOf,
@@ -80,9 +83,13 @@ export default function BuildingDetailScreen() {
   )
   const building: Building | null = query.data ?? null
 
-  // Counted once the record is known, from cache or network alike.
+  // Counted once the record is known, from cache or network alike: the
+  // building view for the dashboard's charts, and the place event the visit
+  // planner learns "where people go next" from.
   useEffect(() => {
-    if (building) logBuildingView(building.id)
+    if (!building) return
+    logBuildingView(building.id)
+    recordPlaceView({ id: building.id, kind: 'building' })
   }, [building])
 
   useEffect(() => {
@@ -177,6 +184,8 @@ export default function BuildingDetailScreen() {
         name: displayName,
         lat: String(building.latitude),
         lng: String(building.longitude),
+        id: building.id,
+        kind: 'building',
       },
     })
 
@@ -365,6 +374,10 @@ export default function BuildingDetailScreen() {
                 <FloorGuide floors={extras.floors} />
               </FadeInUp>
             )}
+
+            <InsideBuilding buildingId={building.id} slug={building.slug} />
+
+            <NextPlaces placeId={building.id} from={building} />
 
             {(extras.departments ||
               building.in_charge ||

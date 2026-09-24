@@ -3,10 +3,12 @@ import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import * as Location from 'expo-location'
-import { ArrowDownAZ, Bookmark, Search } from 'lucide-react-native'
+import { ArrowDownAZ, Bookmark, DoorOpen, Search } from 'lucide-react-native'
 import { usePlaces } from '@/hooks/usePlaces'
+import { useIndoor } from '@/hooks/useCampusExtras'
 import { placeKey, useSavedPlaces } from '@/lib/saved-places'
 import { categoryKey, useI18n, useLocalised } from '@/lib/i18n'
+import { DESTINATION_KINDS, INDOOR_KIND_KEYS, floorLabel } from '@/lib/indoor-labels'
 import { distanceMetres } from '@/lib/geo'
 import { text, type Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -98,6 +100,34 @@ export function PlacesScreen({ savedOnly = false }: { savedOnly?: boolean }) {
   }, [places, search, category, here, sortByName, localised])
   const loading = savedOnly ? !saved.ready && !saved.loadFailed : query.loading
 
+  // Rooms and offices mapped inside buildings, so a search for "Registrar"
+  // finds the office, not just the building it is in.
+  const { byBuilding } = useIndoor()
+  const rooms = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    if (savedOnly || !term) return []
+    const buildings = new Map(query.places.filter((place) => place.kind === 'building').map((place) => [place.id, place]))
+    const found: { id: string; name: string; meta: string; slug: string }[] = []
+    for (const indoor of byBuilding.values()) {
+      const building = buildings.get(indoor.buildingId)
+      if (!building?.slug) continue
+      for (const place of indoor.places) {
+        if (!DESTINATION_KINDS.has(place.kind)) continue
+        const matches = [place.name, place.nameHi, tr(INDOOR_KIND_KEYS[place.kind])].some((value) =>
+          value?.toLowerCase().includes(term),
+        )
+        if (!matches) continue
+        found.push({
+          id: place.id,
+          name: localised(place.name, place.nameHi) ?? tr(INDOOR_KIND_KEYS[place.kind]),
+          meta: `${localised(building.name, building.nameHi) ?? building.name} · ${floorLabel(place.floor, tr)}`,
+          slug: building.slug,
+        })
+      }
+    }
+    return found.slice(0, 6)
+  }, [search, savedOnly, query.places, byBuilding, localised, tr])
+
   // One scrolling page, title and search included. They used to sit above
   // the list and stay put, which left a list of saved places about half the
   // screen to scroll in; now they leave with the page and the header returns
@@ -166,7 +196,31 @@ export function PlacesScreen({ savedOnly = false }: { savedOnly?: boolean }) {
               </Text>
             </Pressable>
           )}
-          {!loading && !(savedOnly && saved.loadFailed) && visible.length === 0 && (
+          {rooms.length > 0 && (
+            <View style={styles.rooms}>
+              <Text style={styles.roomsTitle}>{tr('roomsTitle')}</Text>
+              {rooms.map((room) => (
+                <Pressable
+                  key={room.id}
+                  style={styles.roomRow}
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/indoor/[slug]',
+                      params: { slug: room.slug, room: room.id },
+                    })
+                  }
+                >
+                  <DoorOpen size={18} color={t.colors.accent} />
+                  <View style={styles.roomCopy}>
+                    <Text style={styles.roomName}>{room.name}</Text>
+                    <Text style={styles.roomMeta}>{room.meta}</Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          {!loading && !(savedOnly && saved.loadFailed) && visible.length === 0 && rooms.length === 0 && (
             <View style={styles.empty}>
               {savedOnly ? (
                 <Bookmark size={38} color={t.colors.accent} />
@@ -235,4 +289,17 @@ const makeStyles = (t: Theme) =>
     },
     emptyBody: { ...text.small, color: t.colors.textMuted, textAlign: 'center' },
     emptyAction: { alignSelf: 'stretch', marginTop: 22 },
+    rooms: { marginBottom: 12 },
+    roomsTitle: { ...text.overline, color: t.colors.accent, marginBottom: 6 },
+    roomRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingVertical: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.colors.border,
+    },
+    roomCopy: { flex: 1 },
+    roomName: { ...text.bodyMd, color: t.colors.text },
+    roomMeta: { ...text.caption, color: t.colors.textMuted, marginTop: 2 },
   })

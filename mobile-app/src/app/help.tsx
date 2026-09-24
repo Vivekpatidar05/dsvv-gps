@@ -23,6 +23,7 @@ import {
 } from 'lucide-react-native'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useCampusGraph } from '@/hooks/useCampusGraph'
+import { logHelpOpened } from '@/lib/wayfinding-log'
 import { useBuildingFacts, useHelpPoints } from '@/hooks/useVisitData'
 import { env } from '@/lib/env'
 import { bearingDegrees, distanceMetres, formatDistance, type LatLng } from '@/lib/geo'
@@ -219,6 +220,16 @@ export default function HelpScreen() {
     }
     return { offCampus: null, nearest }
   }, [here, centre, places, localised])
+
+  // Once per visit to this screen, and only on campus: where people feel
+  // lost enough to open Help, rounded to about 20 m — the dashboard's
+  // wayfinding page shows the corners of the campus where this happens most.
+  const helpLoggedRef = useRef(false)
+  useEffect(() => {
+    if (helpLoggedRef.current || !here || !whereabouts || whereabouts.offCampus !== null) return
+    helpLoggedRef.current = true
+    logHelpOpened(here)
+  }, [here, whereabouts])
 
   // Everything that can be walked to, in one list, so one walking-distance
   // pass from the visitor covers the lot.

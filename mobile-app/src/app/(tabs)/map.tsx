@@ -4,15 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
 import * as Haptics from 'expo-haptics'
 import type BottomSheet from '@gorhom/bottom-sheet'
-import { Compass, Expand, Layers, Locate, TriangleAlert } from 'lucide-react-native'
+import { Box, Compass, Expand, Layers, Locate, TriangleAlert } from 'lucide-react-native'
 import { useRouter } from 'expo-router'
 import Mapbox from '@/lib/mapbox'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useCampusGraph } from '@/hooks/useCampusGraph'
 import { useLineReveal } from '@/hooks/useLineReveal'
+import { useBuildingOutlines } from '@/hooks/useCampusExtras'
 import { findCampusRoute } from '@/lib/campus-graph'
 import { env } from '@/lib/env'
 import { distanceMetres, formatDistance } from '@/lib/geo'
+import { fromLocal, makeProjection } from '@/lib/particle-filter'
+import { shadowShapes, shapesFromOutlines } from '@/lib/shade'
+import { sunPosition } from '@/lib/sun'
+import { formatClock } from '@/lib/visit-planner'
 import { fonts, radius, spacing } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { useTheme, useThemedStyles } from '@/lib/ThemeContext'
@@ -31,6 +36,9 @@ import { GradientView } from '@/components/ui/Gradient'
 const FALLBACK_CENTER: [number, number] = [78.1642, 29.9457]
 
 type MapFilter = 'all' | PlaceKind | 'academic' | 'hostel' | 'temple'
+
+/** Hours the 3D view can show shadows for, besides "now". */
+const SHADOW_HOURS = [9, 12, 15, 18]
 
 const FILTER_KEYS: { value: MapFilter; labelKey: StrKey }[] = [
   { value: 'all', labelKey: 'catAll' },
@@ -103,11 +111,67 @@ export default function CampusMapScreen() {
   const [satellite, setSatellite] = useState(false)
   // True once the map has been rotated away from north — shows the reset.
   const [rotated, setRotated] = useState(false)
+  /** The 3D campus: buildings raised to their heights, with their shadows. */
+  const [threeD, setThreeD] = useState(false)
+  /** The hour whose shadows are drawn; null for now. */
+  const [shadowHour, setShadowHour] = useState<number | null>(null)
+  const outlines = useBuildingOutlines()
 
   const hasCampusCentre = env.campus.lat !== 0 && env.campus.lng !== 0
   const center: [number, number] = hasCampusCentre
     ? [env.campus.lng, env.campus.lat]
     : FALLBACK_CENTER
+
+  /**
+   * The buildings as solids and the shadows they cast, for the 3D view.
+   * Outlines are drawn or copied by staff on the dashboard and heights are
+   * theirs or estimated from floor counts; nothing is drawn for a building
+   * without one. The sun's position is computed on the phone.
+   */
+  const solids = useMemo(() => {
+    if (!threeD || outlines.length === 0) return null
+    const when = new Date()
+    if (shadowHour !== null) when.setHours(shadowHour, 0, 0, 0)
+    const sun = sunPosition(when, center[1], center[0])
+    const projection = makeProjection(center[1], center[0])
+    const shapes = shapesFromOutlines(outlines, projection)
+    const shadows = shadowShapes(shapes, sun).map((polygon) =>
+      polygon.map((ring) =>
+        ring.map(([x, y]) => {
+          const point = fromLocal(projection, x, y)
+          return [point.longitude, point.latitude]
+        }),
+      ),
+    )
+    return {
+      sunUp: sun.elevation > 0.5,
+      estimated: outlines.some((outline) => outline.estimated),
+      buildings: {
+        type: 'FeatureCollection' as const,
+        features: outlines.map((outline) => ({
+          type: 'Feature' as const,
+          properties: { height: outline.height },
+          geometry: {
+            type: 'Polygon' as const,
+            coordinates: [[...outline.ring, outline.ring[0]]],
+          },
+        })),
+      },
+      shadows: {
+        type: 'Feature' as const,
+        properties: {},
+        geometry: { type: 'MultiPolygon' as const, coordinates: shadows },
+      },
+    }
+    // The centre never changes while the app runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threeD, outlines, shadowHour])
+
+  const toggleThreeD = useCallback(() => {
+    const next = !threeD
+    setThreeD(next)
+    cameraRef.current?.setCamera({ pitch: next ? 55 : 0, animationDuration: 700 })
+  }, [threeD])
 
   useEffect(() => {
     let subscription: Location.LocationSubscription | null = null
@@ -368,6 +432,31 @@ export default function CampusMapScreen() {
           <Mapbox.UserLocation visible androidRenderMode="compass" showsUserHeadingIndicator />
         )}
 
+        {solids && solids.sunUp && solids.shadows.geometry.coordinates.length > 0 && (
+          <Mapbox.ShapeSource id="shadows" shape={solids.shadows}>
+            <Mapbox.FillLayer
+              id="shadows-fill"
+              style={{ fillColor: '#10120E', fillOpacity: t.mode === 'dark' ? 0.4 : 0.24 }}
+            />
+          </Mapbox.ShapeSource>
+        )}
+
+        {solids && (
+          <Mapbox.ShapeSource id="solids" shape={solids.buildings}>
+            <Mapbox.FillExtrusionLayer
+              id="solids-extrusion"
+              minZoomLevel={0}
+              maxZoomLevel={24}
+              style={{
+                fillExtrusionColor: t.mode === 'dark' ? '#8C7A5A' : '#C9B48A',
+                fillExtrusionHeight: ['get', 'height'],
+                fillExtrusionBase: 0,
+                fillExtrusionOpacity: 0.88,
+              }}
+            />
+          </Mapbox.ShapeSource>
+        )}
+
         {revealed && revealed.length > 1 && (
           <Mapbox.ShapeSource
             id="route-preview"
@@ -536,8 +625,51 @@ export default function CampusMapScreen() {
       </SafeAreaView>
 
       <View style={styles.bottom} pointerEvents="box-none">
+        {!selected && threeD && (
+          <View style={styles.shadowPanel}>
+            <Text style={styles.shadowTitle}>
+              {outlines.length === 0
+                ? tr('noOutlines')
+                : solids && !solids.sunUp
+                  ? tr('sunDown')
+                  : tr('shadowsAt', {
+                      time:
+                        shadowHour === null ? tr('shadowNow') : formatClock(shadowHour * 60),
+                    })}
+            </Text>
+            {outlines.length > 0 && (
+              <View style={styles.shadowChips}>
+                {[null, ...SHADOW_HOURS].map((hour) => (
+                  <Pressable
+                    key={hour ?? 'now'}
+                    onPress={() => setShadowHour(hour)}
+                    style={[styles.shadowChip, shadowHour === hour && styles.shadowChipOn]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: shadowHour === hour }}
+                  >
+                    <Text
+                      style={[styles.shadowChipText, shadowHour === hour && styles.shadowChipTextOn]}
+                    >
+                      {hour === null ? tr('shadowNow') : formatClock(hour * 60)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {solids?.estimated && <Text style={styles.shadowNote}>{tr('heightsEstimated')}</Text>}
+          </View>
+        )}
         {!selected && (
           <View style={styles.controls}>
+            <Pressable
+              style={[styles.fab, threeD && styles.fabOn]}
+              onPress={toggleThreeD}
+              accessibilityLabel={threeD ? tr('map3dOff') : tr('map3dOn')}
+              accessibilityState={{ selected: threeD }}
+            >
+              <Box size={19} color={threeD ? t.colors.accent : t.colors.brandDeep} />
+            </Pressable>
+
             {rotated && (
               <Pressable
                 style={styles.fab}
@@ -603,6 +735,8 @@ export default function CampusMapScreen() {
                 name: selected.name,
                 lat: String(selected.latitude),
                 lng: String(selected.longitude),
+                id: selected.id,
+                kind: selected.kind,
               },
             })
           }
@@ -663,6 +797,29 @@ const makeStyles = (t: Theme) => StyleSheet.create({
     ...t.shadow.lift,
   },
   wide: { alignSelf: 'stretch' },
+  shadowPanel: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: t.colors.surface,
+    gap: spacing.sm,
+    ...t.shadow.soft,
+  },
+  shadowTitle: { fontFamily: fonts.bodySemi, fontSize: 13, color: t.colors.text },
+  shadowChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  shadowChip: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    paddingHorizontal: spacing.md,
+    height: 32,
+    justifyContent: 'center',
+  },
+  shadowChipOn: { backgroundColor: t.colors.brand, borderColor: t.colors.brand },
+  shadowChipText: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: t.colors.text },
+  shadowChipTextOn: { color: t.colors.onBrand },
+  shadowNote: { fontFamily: fonts.body, fontSize: 11.5, color: t.colors.textMuted },
   pillBody: { flex: 1 },
   pillText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: t.colors.textMuted },
   pillSub: {

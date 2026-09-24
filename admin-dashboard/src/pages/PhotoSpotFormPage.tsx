@@ -5,14 +5,20 @@ import {
   createPhotoSpot,
   fetchPhotoSpot,
   updatePhotoSpot,
+  updatePhotoSpotFacing,
 } from '@/lib/photo-spots'
+import { useCampusIntelligence } from '@/hooks/useCampusIntelligence'
 import { deleteByUrl, MEDIA_FOLDERS } from '@/lib/storage'
 import { useToast } from '@/lib/toast-context'
+import { createDraftTracker, DraftTrackerContext } from '@/lib/translation-drafts'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import type { PhotoSpotInsert } from '@/types/database'
 import { FormSection } from '@/components/form/Field'
 import { PhotoUploader } from '@/components/form/PhotoUploader'
 import { BilingualField } from '@/components/form/BilingualField'
 import { Skeleton, SkeletonGroup } from '@/components/Skeleton'
+import { FacingPicker } from '@/components/form/FacingPicker'
+import { MigrationNotice } from '@/components/MigrationNotice'
 
 const MapPicker = lazy(() =>
   import('@/components/form/MapPicker').then((module) => ({ default: module.MapPicker })),
@@ -52,6 +58,8 @@ interface FormState {
   longitude: number | null
   sample_photos: string[]
   is_active: boolean
+  /** Migration 0007: compass degrees as typed, '' when not set. */
+  facing: string
 }
 
 const EMPTY_FORM: FormState = {
@@ -65,6 +73,7 @@ const EMPTY_FORM: FormState = {
   longitude: null,
   sample_photos: [],
   is_active: true,
+  facing: '',
 }
 
 type Errors = Partial<Record<keyof FormState, string>>
@@ -79,8 +88,14 @@ export default function PhotoSpotFormPage() {
   const isEdit = Boolean(id)
   const navigate = useNavigate()
   const { show } = useToast()
+  const campus = useCampusIntelligence()
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  /** Hindi boxes still holding a machine draft nobody has read — asked about before saving. */
+  const [draftTracker] = useState(createDraftTracker)
+  const [unreadDrafts, setUnreadDrafts] = useState<string[] | null>(null)
+  const draftsAcceptedRef = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<Errors>({})
   const [loading, setLoading] = useState(isEdit)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -90,6 +105,8 @@ export default function PhotoSpotFormPage() {
   const recordIdRef = useRef(id ?? crypto.randomUUID())
   const recordId = recordIdRef.current
   const originalPhotosRef = useRef<string[]>([])
+  /** The direction as loaded, so it is only written when changed. */
+  const originalFacingRef = useRef('')
 
   useEffect(() => {
     if (!id) return
@@ -101,6 +118,8 @@ export default function PhotoSpotFormPage() {
       .then((spot) => {
         if (cancelled) return
         originalPhotosRef.current = spot.sample_photos
+        const facing = typeof spot.facing_degrees === 'number' ? String(spot.facing_degrees) : ''
+        originalFacingRef.current = facing
         setForm({
           name: spot.name,
           name_hi: spot.name_hi ?? '',
@@ -112,6 +131,7 @@ export default function PhotoSpotFormPage() {
           longitude: spot.longitude,
           sample_photos: spot.sample_photos,
           is_active: spot.is_active,
+          facing,
         })
       })
       .catch((caught: unknown) => {
@@ -140,6 +160,12 @@ export default function PhotoSpotFormPage() {
     if (form.latitude === null || form.longitude === null) {
       next.latitude = 'Click the map to place this spot’s pin.'
     }
+    if (form.facing.trim() !== '') {
+      const facing = Number(form.facing)
+      if (!Number.isFinite(facing) || facing < 0 || facing >= 360) {
+        next.facing = 'Use a bearing from 0 (north) to 359, or leave it empty.'
+      }
+    }
 
     setErrors(next)
     return Object.keys(next).length === 0
@@ -152,6 +178,13 @@ export default function PhotoSpotFormPage() {
       show('Please fix the highlighted fields.', 'error')
       return
     }
+
+    const unread = draftTracker.unread()
+    if (unread.length > 0 && !draftsAcceptedRef.current) {
+      setUnreadDrafts(unread)
+      return
+    }
+    draftsAcceptedRef.current = false
 
     setSaving(true)
 
@@ -184,6 +217,25 @@ export default function PhotoSpotFormPage() {
           await deleteByUrl(...removed)
         } catch {
           // Unreferenced files waste a little quota; the save itself succeeded.
+        }
+      }
+
+      const facingChanged = form.facing.trim() !== originalFacingRef.current
+      if (campus === 'ready' && facingChanged) {
+        try {
+          await updatePhotoSpotFacing(
+            recordId,
+            form.facing.trim() === '' ? null : Math.round(Number(form.facing)) % 360,
+          )
+        } catch (caught) {
+          show(
+            `"${payload.name}" was saved, but not its direction: ${
+              caught instanceof Error ? caught.message : 'please try again.'
+            }`,
+            'error',
+          )
+          navigate('/photo-spots')
+          return
         }
       }
 
@@ -227,7 +279,8 @@ export default function PhotoSpotFormPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <DraftTrackerContext.Provider value={draftTracker}>
+    <form ref={formRef} onSubmit={handleSubmit} noValidate>
       <BackLink />
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
@@ -323,6 +376,27 @@ export default function PhotoSpotFormPage() {
         </FormSection>
 
         <FormSection
+          title="Which way to point the camera"
+          description="With a direction, the app tells visitors when the sun is behind them and the view is lit — and when it is in their eyes. Optional."
+        >
+          {campus === 'missing' && <MigrationNotice feature="photo directions and best light" compact />}
+          {campus === 'ready' && (
+            <FacingPicker
+              value={form.facing}
+              onChange={(value) => update('facing', value)}
+              latitude={form.latitude}
+              longitude={form.longitude}
+              error={errors.facing}
+            />
+          )}
+          {campus === 'checking' && (
+            <SkeletonGroup label="Loading">
+              <Skeleton className="h-36 rounded-card" />
+            </SkeletonGroup>
+          )}
+        </FormSection>
+
+        <FormSection
           title="Sample photos"
           description="Examples of what a visitor can expect. The first one is used as the card image."
         >
@@ -372,7 +446,23 @@ export default function PhotoSpotFormPage() {
           {saving ? 'Saving…' : 'Save spot'}
         </button>
       </div>
+      <ConfirmDialog
+        open={unreadDrafts !== null}
+        tone="primary"
+        title="Save Hindi nobody has read?"
+        description={`${[...new Set(unreadDrafts ?? [])].join(', ')} still ${
+          (unreadDrafts?.length ?? 0) === 1 ? 'holds' : 'hold'
+        } a machine translation, word for word. Machine translation gets names and meanings wrong — read it through first, or save it as it is.`}
+        confirmLabel="Save as it is"
+        onConfirm={() => {
+          draftsAcceptedRef.current = true
+          setUnreadDrafts(null)
+          formRef.current?.requestSubmit()
+        }}
+        onCancel={() => setUnreadDrafts(null)}
+      />
     </form>
+    </DraftTrackerContext.Provider>
   )
 }
 

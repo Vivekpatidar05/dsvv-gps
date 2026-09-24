@@ -63,6 +63,12 @@ export default function ScanScreen() {
       return
     }
 
+    // A group's QR code, shown on another visitor's phone.
+    if (target.kind === 'group') {
+      router.replace({ pathname: '/group', params: { code: target.code } })
+      return
+    }
+
     router.replace({
       pathname: target.kind === 'building' ? '/building/[slug]' : '/spot/[slug]',
       params: { slug: target.slug },

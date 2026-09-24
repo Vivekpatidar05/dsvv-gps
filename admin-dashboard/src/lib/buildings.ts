@@ -64,6 +64,22 @@ export async function updateBuilding(id: string, input: BuildingUpdate): Promise
 }
 
 /**
+ * Saves a building's outline and height (migration 0007).
+ *
+ * Kept apart from the main save on purpose: until 0007 is run the columns do
+ * not exist, and one unknown column fails a whole update. Saving them on
+ * their own means a database behind the dashboard can never stop a building
+ * being saved.
+ */
+export async function updateBuildingShape(
+  id: string,
+  shape: { outline: [number, number][] | null; height_metres: number | null },
+): Promise<void> {
+  const { error } = await supabase.from('buildings').update(shape).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+/**
  * Deletes a building and then its photos.
  *
  * Order matters. The row is the source of truth, so it goes first: if media

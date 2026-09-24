@@ -7,9 +7,12 @@ import { Accessibility, Check, Clock, Footprints, Sparkles } from 'lucide-react-
 import { usePlaces } from '@/hooks/usePlaces'
 import { useCampusGraph } from '@/hooks/useCampusGraph'
 import { useBuildingFacts, useHelpPoints } from '@/hooks/useVisitData'
+import { useLearning } from '@/hooks/useLearning'
 import { env } from '@/lib/env'
 import { distanceMetres, formatDistance, type LatLng } from '@/lib/geo'
-import { walkingMetresMatrix, walkingMinutes } from '@/lib/walking'
+import { walkingMetresMatrix } from '@/lib/walking'
+import { learnedStayMinutes, paceOf, popularityBonus } from '@/lib/learning'
+import { usePaceRecord } from '@/lib/pace-store'
 import {
   DEFAULT_INTERESTS,
   INTERESTS,
@@ -70,6 +73,8 @@ interface PlanView {
   metres: number
   finishes: number
   optimal: boolean
+  /** Whether any stay in the plan came from real visits rather than the hand-set figures. */
+  learned: boolean
 }
 
 /** A walk that has been started: frozen, so the clock moving on cannot reshuffle it. */
@@ -105,6 +110,9 @@ export default function PlanScreen() {
   const { byId: factsById } = useBuildingFacts()
   const { points: helpPoints } = useHelpPoints()
   const { graph } = useCampusGraph()
+  const learning = useLearning()
+  const paceRecord = usePaceRecord()
+  const pace = paceOf(paceRecord)
 
   const [budget, setBudget] = useState(60)
   const [interests, setInterests] = useState<Set<Interest>>(() => new Set(DEFAULT_INTERESTS))
@@ -188,6 +196,7 @@ export default function PlanScreen() {
     const startMinutes = now.getHours() * 60 + now.getMinutes()
     const closedToday: Place[] = []
     const chosen: { place: Place; candidate: PlanCandidate }[] = []
+    let learned = false
 
     for (const place of places) {
       if (!interests.has(interestOf(place))) continue
@@ -196,9 +205,21 @@ export default function PlanScreen() {
         closedToday.push(place)
         continue
       }
+      // The hand-set stay and worth, moved towards what visitors actually do
+      // (lib/learning.ts): the typical real stay, shrunk towards the prior
+      // when few stays stand behind it, and a small bonus for places people
+      // really go to.
+      const stats = learning.stats.get(place.id)
+      const prior = visitMinutesOf(place)
+      const stay = learnedStayMinutes(prior, stats)
+      if (stay !== prior) learned = true
       chosen.push({
         place,
-        candidate: { score: valueOf(place), visitMinutes: visitMinutesOf(place), window },
+        candidate: {
+          score: valueOf(place) - prior + stay + popularityBonus(stats, learning.busiest),
+          visitMinutes: stay,
+          window,
+        },
       })
     }
 
@@ -209,7 +230,9 @@ export default function PlanScreen() {
     const metres = walkingMetresMatrix(graph, [start.point, ...targets], targets, {
       requireAccessible: stepFree,
     })
-    const minutes = metres.map((row) => row.map(walkingMinutes))
+    // At the visitor's own pace, once guided walks have taught it.
+    const metresPerMinute = pace * 60
+    const minutes = metres.map((row) => row.map((value) => value / metresPerMinute))
     const problem = {
       candidates: chosen.map(({ candidate }) => candidate),
       startMinutes,
@@ -258,8 +281,9 @@ export default function PlanScreen() {
       metres: walked,
       finishes: plan.finishes,
       optimal: plan.optimal,
+      learned,
     }
-  }, [now, interests, places, factsById, graph, start.point, stepFree, budget])
+  }, [now, interests, places, factsById, graph, start.point, stepFree, budget, learning, pace])
 
   const shown = walk?.plan ?? preview
 
@@ -271,6 +295,8 @@ export default function PlanScreen() {
         lng: String(stop.place.longitude),
         name: localised(stop.place.name, stop.place.nameHi) ?? stop.place.name,
         accessible: accessible ? '1' : '0',
+        id: stop.place.id,
+        kind: stop.place.kind,
       },
     })
   }
@@ -406,6 +432,12 @@ export default function PlanScreen() {
                   {tr('planFinishes', { time: formatClock(shown.finishes) })} ·{' '}
                   {tr(shown.optimal ? 'planOptimal' : 'planGood')}
                 </Text>
+                {shown.learned && <Text style={styles.summaryBody}>{tr('planLearned')}</Text>}
+                {paceRecord.seconds >= 60 && (
+                  <Text style={styles.summaryBody}>
+                    {tr('planPace', { speed: (pace * 3.6).toFixed(1) })}
+                  </Text>
+                )}
               </View>
             </View>
 

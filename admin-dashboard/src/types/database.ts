@@ -69,8 +69,43 @@ export const HELP_POINT_KINDS = [
 ] as const
 export type HelpPointKind = (typeof HELP_POINT_KINDS)[number]
 
+/**
+ * What can be marked on a floor plan. Stairs, lifts and ramps join floors;
+ * an entrance joins the building to the campus paths; everything else is
+ * somewhere a visitor may be heading.
+ */
+export const INDOOR_PLACE_KINDS = [
+  'room',
+  'office',
+  'lab',
+  'classroom',
+  'hall',
+  'library',
+  'toilet',
+  'water',
+  'entrance',
+  'stairs',
+  'lift',
+  'ramp',
+] as const
+export type IndoorPlaceKind = (typeof INDOOR_PLACE_KINDS)[number]
+
+/** Which table a place event's place_id points into. */
+export const PLACE_KINDS = ['building', 'spot', 'photo'] as const
+export type PlaceKind = (typeof PLACE_KINDS)[number]
+
+export const PLACE_EVENT_KINDS = ['view', 'arrive', 'dwell'] as const
+export type PlaceEventKind = (typeof PLACE_EVENT_KINDS)[number]
+
+export const WAYFINDING_EVENT_KINDS = ['junction', 'reroute', 'help'] as const
+export type WayfindingEventKind = (typeof WAYFINDING_EVENT_KINDS)[number]
+
 // -----------------------------------------------------------------------------
 // Row shapes — one per table, columns in schema order
+//
+// Columns marked "0007" are optional because they are absent from every row
+// until migration 0007 has been run by hand; a reader must treat undefined as
+// empty rather than assume the migration has happened.
 // -----------------------------------------------------------------------------
 
 export type BuildingRow = {
@@ -134,6 +169,13 @@ export type BuildingRow = {
   panorama_url: string | null
   /** A wheelchair accessible route exists. */
   is_accessible: boolean
+  /**
+   * 0007. Footprint ring of [lng, lat] pairs, first point not repeated.
+   * Validate before use — see parseOutline.
+   */
+  outline?: unknown
+  /** 0007. Measured height; when empty, 3.5 m a floor is assumed. */
+  height_metres?: number | null
   is_active: boolean
   created_at: Timestamp
   updated_at: Timestamp
@@ -181,6 +223,8 @@ export type PhotoSpotRow = {
   latitude: number
   longitude: number
   sample_photos: string[]
+  /** 0007. Compass direction the camera points, 0 = north, clockwise. */
+  facing_degrees?: number | null
   is_active: boolean
   created_at: Timestamp
 }
@@ -220,6 +264,10 @@ export type CampusPathRow = {
   is_lit: boolean
   /** paved | unpaved | steps */
   surface: string | null
+  /** 0007. Roofed: keeps off sun and rain. */
+  is_covered?: boolean
+  /** 0007. Shaded by trees for most of the day. */
+  is_tree_lined?: boolean
   is_active: boolean
   created_at: Timestamp
   updated_at: Timestamp
@@ -254,6 +302,109 @@ export type HelpPointRow = {
   is_active: boolean
   created_at: Timestamp
   updated_at: Timestamp
+}
+
+/** A floor plan image pinned to the map — see schema.sql section 9. */
+export type FloorPlanRow = {
+  id: string
+  building_id: string
+  /** 0 is the ground floor, -1 a basement. */
+  floor: number
+  image_url: string
+  /**
+   * [[lng, lat] top-left, top-right, bottom-right, bottom-left], or null
+   * until the plan has been lined up on the map.
+   */
+  corners: PathPoints | null
+  is_active: boolean
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+/** A corridor on one floor, drawn like a campus path. */
+export type IndoorPathRow = {
+  id: string
+  building_id: string
+  floor: number
+  points: PathPoints
+  is_accessible: boolean
+  created_at: Timestamp
+}
+
+/** A room, entrance, staircase or lift on a floor plan. */
+export type IndoorPlaceRow = {
+  id: string
+  building_id: string
+  kind: IndoorPlaceKind
+  name: string | null
+  name_hi: string | null
+  floor: number
+  /** Stairs, lifts and ramps serve every floor from `floor` to this. */
+  top_floor: number | null
+  latitude: number
+  longitude: number
+  is_accessible: boolean
+  is_active: boolean
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+/** Anonymous: someone opened, reached or stayed at a place — section 10. */
+export type PlaceEventRow = {
+  id: string
+  /** Random per visit, replaced after three idle hours. Not a person. */
+  visit_id: string
+  place_id: string
+  place_kind: PlaceKind
+  kind: PlaceEventKind
+  /** Minutes stayed, for 'dwell' only. */
+  minutes: number | null
+  happened_at: Timestamp
+}
+
+/** Anonymous: a junction passed, a reroute, a Help screen opened — section 11. */
+export type WayfindingEventRow = {
+  id: string
+  kind: WayfindingEventKind
+  latitude: number
+  longitude: number
+  /** For 'junction' only: whether the walker took the right branch. */
+  correct: boolean | null
+  destination_id: string | null
+  happened_at: Timestamp
+}
+
+/** A sign put up at a junction, so its effect can be measured. */
+export type JunctionSignRow = {
+  id: string
+  latitude: number
+  longitude: number
+  /** 'YYYY-MM-DD' */
+  installed_on: string
+  note: string | null
+  created_at: Timestamp
+}
+
+/** The shape of an opt-in shared walk, ends trimmed — section 12. */
+export type WalkTraceRow = {
+  id: string
+  points: PathPoints
+  distance_metres: number | null
+  recorded_at: Timestamp
+}
+
+/** A mapped path used by a guided walk. */
+export type PathWalkRow = {
+  id: string
+  path_id: string
+  walked_at: Timestamp
+}
+
+/** A suggested path an admin turned down. */
+export type PathSuggestionDismissalRow = {
+  id: string
+  points: PathPoints
+  dismissed_at: Timestamp
 }
 
 // -----------------------------------------------------------------------------
@@ -311,6 +462,63 @@ export type Database = {
         Update: Updatable<HelpPointRow>
         Relationships: []
       }
+      floor_plans: {
+        Row: FloorPlanRow
+        Insert: Insertable<FloorPlanRow, 'building_id' | 'floor' | 'image_url'>
+        Update: Updatable<FloorPlanRow>
+        Relationships: []
+      }
+      indoor_paths: {
+        Row: IndoorPathRow
+        Insert: Insertable<IndoorPathRow, 'building_id' | 'floor' | 'points'>
+        Update: Updatable<IndoorPathRow>
+        Relationships: []
+      }
+      indoor_places: {
+        Row: IndoorPlaceRow
+        Insert: Insertable<
+          IndoorPlaceRow,
+          'building_id' | 'kind' | 'floor' | 'latitude' | 'longitude'
+        >
+        Update: Updatable<IndoorPlaceRow>
+        Relationships: []
+      }
+      place_events: {
+        Row: PlaceEventRow
+        Insert: Insertable<PlaceEventRow, 'visit_id' | 'place_id' | 'place_kind' | 'kind'>
+        Update: Updatable<PlaceEventRow>
+        Relationships: []
+      }
+      wayfinding_events: {
+        Row: WayfindingEventRow
+        Insert: Insertable<WayfindingEventRow, 'kind' | 'latitude' | 'longitude'>
+        Update: Updatable<WayfindingEventRow>
+        Relationships: []
+      }
+      junction_signs: {
+        Row: JunctionSignRow
+        Insert: Insertable<JunctionSignRow, 'latitude' | 'longitude' | 'installed_on'>
+        Update: Updatable<JunctionSignRow>
+        Relationships: []
+      }
+      walk_traces: {
+        Row: WalkTraceRow
+        Insert: Insertable<WalkTraceRow, 'points'>
+        Update: Updatable<WalkTraceRow>
+        Relationships: []
+      }
+      path_walks: {
+        Row: PathWalkRow
+        Insert: Insertable<PathWalkRow, 'path_id'>
+        Update: Updatable<PathWalkRow>
+        Relationships: []
+      }
+      path_suggestion_dismissals: {
+        Row: PathSuggestionDismissalRow
+        Insert: Insertable<PathSuggestionDismissalRow, 'points'>
+        Update: Updatable<PathSuggestionDismissalRow>
+        Relationships: []
+      }
       building_views: {
         Row: BuildingViewRow
         Insert: Insertable<BuildingViewRow, never>
@@ -362,6 +570,44 @@ export type Database = {
           view_count: number
         }[]
       }
+      /** Totals per place over 180 days; median only from 3 stays. 0007. */
+      place_learning: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          place_id: string
+          place_kind: PlaceKind
+          views: number
+          arrivals: number
+          dwell_count: number
+          dwell_median: number | null
+        }[]
+      }
+      /** Consecutive places within a visit, pairs seen at least twice. 0007. */
+      next_place_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: { from_id: string; to_id: string; transitions: number }[]
+      }
+      /** Junction passes and wrong turns, grouped to about a metre. 0007. */
+      junction_outcomes: {
+        Args: { from_ts: string; to_ts: string }
+        Returns: {
+          latitude: number
+          longitude: number
+          passes: number
+          wrong: number
+          top_destination: string | null
+        }[]
+      }
+      /** Walks per mapped path since a date, with the all-path total. 0007. */
+      path_walk_stats: {
+        Args: { since: string }
+        Returns: {
+          path_id: string
+          walks: number
+          last_walked: string | null
+          all_walks: number
+        }[]
+      }
     }
     Enums: Record<never, never>
     CompositeTypes: Record<never, never>
@@ -404,3 +650,31 @@ export type PathRecordingInsert = Tables['path_recordings']['Insert']
 export type HelpPoint = Tables['help_points']['Row']
 export type HelpPointInsert = Tables['help_points']['Insert']
 export type HelpPointUpdate = Tables['help_points']['Update']
+
+export type FloorPlan = Tables['floor_plans']['Row']
+export type FloorPlanInsert = Tables['floor_plans']['Insert']
+export type FloorPlanUpdate = Tables['floor_plans']['Update']
+
+export type IndoorPath = Tables['indoor_paths']['Row']
+export type IndoorPathInsert = Tables['indoor_paths']['Insert']
+
+export type IndoorPlace = Tables['indoor_places']['Row']
+export type IndoorPlaceInsert = Tables['indoor_places']['Insert']
+export type IndoorPlaceUpdate = Tables['indoor_places']['Update']
+
+export type PlaceEvent = Tables['place_events']['Row']
+export type PlaceEventInsert = Tables['place_events']['Insert']
+
+export type WayfindingEvent = Tables['wayfinding_events']['Row']
+export type WayfindingEventInsert = Tables['wayfinding_events']['Insert']
+
+export type JunctionSign = Tables['junction_signs']['Row']
+export type JunctionSignInsert = Tables['junction_signs']['Insert']
+
+export type WalkTrace = Tables['walk_traces']['Row']
+export type WalkTraceInsert = Tables['walk_traces']['Insert']
+
+export type PathWalk = Tables['path_walks']['Row']
+export type PathWalkInsert = Tables['path_walks']['Insert']
+
+export type PathSuggestionDismissal = Tables['path_suggestion_dismissals']['Row']

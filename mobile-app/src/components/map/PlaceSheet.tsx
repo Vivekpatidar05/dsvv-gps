@@ -12,6 +12,19 @@ import { CoverImage } from '@/components/ui/CoverImage'
 import { CategoryIcon } from '@/components/ui/CategoryIcon'
 import { formatDistance } from '@/lib/geo'
 import type { Place } from '@/lib/places'
+import { usePhotoFacings } from '@/hooks/useCampusExtras'
+import { photoLight, type PhotoLight } from '@/lib/sun'
+import { formatClock } from '@/lib/visit-planner'
+
+const LIGHT_KEYS: Record<NonNullable<PhotoLight['sun']>, StrKey> = {
+  behind: 'lightBehind',
+  facing: 'lightFacing',
+  side: 'lightSide',
+}
+
+function clockOf(date: Date): string {
+  return formatClock(date.getHours() * 60 + date.getMinutes())
+}
 
 /** Brisk visitor pace, in metres per minute — matches the navigation screen. */
 const WALK_METRES_PER_MIN = 80
@@ -54,6 +67,17 @@ export const PlaceSheet = forwardRef<
 
   const snapPoints = useMemo(() => [332, '62%'] as const, [])
   const catKey = categoryKey(place.category)
+
+  // A photo spot's golden hours today, and — once staff have recorded which
+  // way its camera faces — whether the sun will be behind the photographer.
+  const facings = usePhotoFacings()
+  const light = useMemo(
+    () =>
+      place.kind === 'photo'
+        ? photoLight(new Date(), place.latitude, place.longitude, facings.get(place.id) ?? null)
+        : [],
+    [place, facings],
+  )
 
   const walkMetres = routeMetres ?? metres
   const walkMins =
@@ -144,6 +168,18 @@ export const PlaceSheet = forwardRef<
             style={styles.flexWide}
           />
         </ButtonRow>
+
+        {light.length > 0 && (
+          <>
+            <Text style={styles.aboutTitle}>{tr('bestLightTitle')}</Text>
+            {light.map(({ window, sun }) => (
+              <Text key={window.start.getTime()} style={styles.about}>
+                {clockOf(window.start)} – {clockOf(window.end)} ·{' '}
+                {sun ? tr(LIGHT_KEYS[sun]) : tr('goldenHour')}
+              </Text>
+            ))}
+          </>
+        )}
 
         {place.shortDesc ? (
           <>

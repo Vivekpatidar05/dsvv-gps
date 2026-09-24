@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Info, Square, Volume2 } from 'lucide-react'
 import { useSpeechPreview } from '@/hooks/useSpeechPreview'
+import { HindiDraft } from './HindiDraft'
 
 export type DescriptionLang = 'en' | 'hi'
 
@@ -58,6 +59,13 @@ export function DescriptionTabs({ values, onChange }: DescriptionTabsProps) {
         rows={7}
         placeholder={`${tab.hint} This is read aloud, so write it the way you would say it.`}
         className="mt-3 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none transition placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/10"
+      />
+      <HindiDraft
+        label="Hindi narration"
+        english={values.en}
+        hindi={values.hi}
+        onHindiChange={(value) => onChange('hi', value)}
+        hidden={active !== 'hi'}
       />
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">

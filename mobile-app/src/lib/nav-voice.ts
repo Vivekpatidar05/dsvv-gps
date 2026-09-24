@@ -30,6 +30,13 @@ interface Phrases {
   /** "In 60 metres, …" wrapped around a manoeuvre. */
   inDistance: (metres: number, manoeuvre: string) => string
   manoeuvre: (type: string, modifier: string) => string
+  /**
+   * Guidance without looking: the turn as a clock direction, and the
+   * distance in steps — "In about 20 steps, the path turns to your two
+   * o'clock." Relative to the walker's body, so it needs no idea of north.
+   */
+  clockTurn: (hour: number) => string
+  inSteps: (steps: number, turn: string) => string
 }
 
 const ENGLISH: Phrases = {
@@ -60,6 +67,13 @@ const ENGLISH: Phrases = {
         return 'continue straight ahead'
     }
   },
+  clockTurn: (hour) =>
+    hour === 12
+      ? 'the path goes straight on, at your twelve o’clock'
+      : hour === 6
+        ? 'the path turns back, at your six o’clock'
+        : `the path turns to your ${hour} o’clock`,
+  inSteps: (steps, turn) => `In about ${steps} ${steps === 1 ? 'step' : 'steps'}, ${turn}.`,
 }
 
 /**
@@ -95,6 +109,13 @@ const HINDI: Phrases = {
         return 'सीधे चलते रहें'
     }
   },
+  clockTurn: (hour) =>
+    hour === 12
+      ? 'रास्ता सीधा आगे है, आपकी बारह बजे की दिशा में'
+      : hour === 6
+        ? 'रास्ता पीछे की ओर मुड़ता है, आपकी छह बजे की दिशा में'
+        : `रास्ता आपकी ${hour} बजे की दिशा में मुड़ता है`,
+  inSteps: (steps, turn) => `लगभग ${steps} कदम बाद, ${turn}।`,
 }
 
 const BY_LANG: Record<NarrationLang, Phrases> = {
@@ -120,12 +141,28 @@ function friendlyMetres(metres: number): number {
  * utter is a function of the step, the trigger and the language, and nothing
  * else.
  */
+/**
+ * Clock-face guidance for one turn: the clock hour of the turn relative to
+ * the way the walker is going, and the steps to it. Null to speak normally.
+ */
+export interface ClockGuidance {
+  hour: number
+  steps: number
+}
+
 export function buildUtterance(
   trigger: Trigger,
   lang: NarrationLang,
-  options: { step?: RouteStep | null; metres?: number; destination?: string },
+  options: {
+    step?: RouteStep | null
+    metres?: number
+    destination?: string
+    clock?: ClockGuidance | null
+  },
 ): string | null {
   const phrases = phrasesFor(lang)
+  // An arrival is said the same way either way: there is no turn to place.
+  const clock = options.step && options.step.type !== 'arrive' ? (options.clock ?? null) : null
 
   switch (trigger) {
     case 'depart':
@@ -136,14 +173,17 @@ export function buildUtterance(
       return phrases.arrive(options.destination ?? '')
     case 'far': {
       if (!options.step || options.metres === undefined) return null
+      if (clock) return phrases.inSteps(clock.steps, phrases.clockTurn(clock.hour))
       const manoeuvre = phrases.manoeuvre(options.step.type, options.step.modifier)
       return phrases.inDistance(friendlyMetres(options.metres), manoeuvre)
     }
     case 'near': {
       if (!options.step) return null
-      const manoeuvre = phrases.manoeuvre(options.step.type, options.step.modifier)
+      const manoeuvre = clock
+        ? phrases.clockTurn(clock.hour)
+        : phrases.manoeuvre(options.step.type, options.step.modifier)
       // Capitalised for English; harmless for Devanagari, which has no case.
-      return `${manoeuvre.charAt(0).toUpperCase()}${manoeuvre.slice(1)}.`
+      return `${manoeuvre.charAt(0).toUpperCase()}${manoeuvre.slice(1)}${lang === 'hi' ? '।' : '.'}`
     }
     default:
       return null
