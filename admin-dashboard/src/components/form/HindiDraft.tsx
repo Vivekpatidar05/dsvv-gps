@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ExternalLink, Languages, Loader2, Sparkles } from 'lucide-react'
 import { draftHindi, googleTranslateLink, type TranslateEngine } from '@/lib/translate'
 import { useDraftTracker } from '@/lib/translation-drafts'
@@ -39,6 +39,10 @@ export function HindiDraft({
   const [drafting, setDrafting] = useState(false)
   const [draft, setDraft] = useState<{ text: string; engine: TranslateEngine } | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
+  // What the box holds now, read when a draft arrives: a translator can take
+  // seconds, and someone who started typing meanwhile keeps what they typed.
+  const hindiRef = useRef(hindi)
+  hindiRef.current = hindi
 
   // Edited away from the draft: it has been read.
   useEffect(() => {
@@ -56,6 +60,7 @@ export function HindiDraft({
     setFailed(null)
     try {
       const result = await draftHindi(english)
+      if (hindiRef.current.trim() !== '') return
       onHindiChange(result.text)
       setDraft(result)
       tracker?.drafted(fieldId, label, result.text)

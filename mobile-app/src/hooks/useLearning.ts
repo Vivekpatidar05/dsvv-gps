@@ -27,17 +27,38 @@ function isMissingFunction(error: { code?: string; message: string }): boolean {
   )
 }
 
-async function fetchLearning(): Promise<LearningData> {
-  const [stats, next] = await Promise.all([
-    supabase.rpc('place_learning'),
-    supabase.rpc('next_place_counts'),
-  ])
-  for (const result of [stats, next]) {
-    if (result.error) {
-      if (isMissingFunction(result.error)) return EMPTY
-      throw new Error(result.error.message)
+/** PostgREST answers at most this many rows per request on Supabase. */
+const PAGE_ROWS = 1000
+
+/**
+ * Every pair of places one after the other, a page at a time: a pair per
+ * route people take between two places can run past one page as visits
+ * accumulate. Null when the function does not exist yet.
+ */
+async function fetchTransitions(): Promise<{ from_id: string; to_id: string; transitions: number }[] | null> {
+  const rows: { from_id: string; to_id: string; transitions: number }[] = []
+  for (let from = 0; ; from += PAGE_ROWS) {
+    const { data, error } = await supabase
+      .rpc('next_place_counts')
+      .order('from_id')
+      .order('to_id')
+      .range(from, from + PAGE_ROWS - 1)
+    if (error) {
+      if (isMissingFunction(error)) return null
+      throw new Error(error.message)
     }
+    rows.push(...(data ?? []))
+    if (!data || data.length < PAGE_ROWS) return rows
   }
+}
+
+async function fetchLearning(): Promise<LearningData> {
+  const [stats, next] = await Promise.all([supabase.rpc('place_learning'), fetchTransitions()])
+  if (stats.error) {
+    if (isMissingFunction(stats.error)) return EMPTY
+    throw new Error(stats.error.message)
+  }
+  if (next === null) return EMPTY
   return {
     stats: (stats.data ?? []).map((row) => ({
       id: row.place_id,
@@ -49,7 +70,7 @@ async function fetchLearning(): Promise<LearningData> {
           ? null
           : Number(row.dwell_median),
     })),
-    transitions: (next.data ?? []).map((row) => ({
+    transitions: next.map((row) => ({
       from: row.from_id,
       to: row.to_id,
       count: Number(row.transitions) || 0,

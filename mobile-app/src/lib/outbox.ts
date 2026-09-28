@@ -29,6 +29,16 @@ import type {
  * Only a failure to reach the server at all keeps an item for later. The
  * queue is capped, oldest first, so a phone that never reconnects cannot
  * fill its own storage.
+ *
+ * IDS FROM THE PHONE. Each row is given its id here, in the order the events
+ * were recorded. The flood guards stamp every row with the server's clock,
+ * and all the rows of one insert share that instant — so the visit planner's
+ * "where next", which orders a visit's places by time and then by id, would
+ * otherwise order a batch by random ids: a visit recorded offline, or two
+ * pages opened within FLUSH_DELAY_MS, read backwards half the time. Ids that
+ * grow with time keep the batch in order. They also make a resend safe: a
+ * row whose insert went through but whose reply was lost comes back as a
+ * duplicate and is dropped, instead of counting twice.
  */
 
 export type OutboxItem =
@@ -93,6 +103,53 @@ async function save(items: OutboxItem[]): Promise<void> {
   }
 }
 
+let lastMs = 0
+let sequence = 0
+
+/**
+ * A version 7 UUID (RFC 9562): milliseconds since 1970, a counter for ids
+ * made in the same millisecond, then random bits. Each one sorts after the
+ * one before, in Postgres as in a string comparison, even if the phone's
+ * clock steps back while the app is running.
+ */
+export function timeOrderedUuid(now = Date.now()): string {
+  if (now > lastMs) {
+    lastMs = now
+    sequence = 0
+  } else {
+    sequence += 1
+    if (sequence > 0xfff) {
+      lastMs += 1
+      sequence = 0
+    }
+  }
+  const time = lastMs.toString(16).padStart(12, '0')
+  const counter = (0x7000 | sequence).toString(16)
+  const random: string[] = []
+  for (let index = 0; index < 16; index += 1) {
+    random.push(Math.floor(Math.random() * 16).toString(16))
+  }
+  // The variant bits, 10.
+  random[0] = ((parseInt(random[0], 16) & 0x3) | 0x8).toString(16)
+  const tail = random.join('')
+  return `${time.slice(0, 8)}-${time.slice(8)}-${counter}-${tail.slice(0, 4)}-${tail.slice(4)}`
+}
+
+/**
+ * Gives every row that has none an id, in queue order. Rows keep their id
+ * across failed sends, so a resend is recognised. True if any was given.
+ */
+function assignIds(items: OutboxItem[]): boolean {
+  let given = false
+  for (const item of items) {
+    const row = item.row as { id?: unknown }
+    if (typeof row.id === 'string') continue
+    row.id = timeOrderedUuid()
+    given = true
+  }
+  return given
+}
+
 /** Keeps the newest items within the caps. */
 function capped(items: OutboxItem[]): OutboxItem[] {
   const traces = items.filter((item) => item.table === 'walk_traces').slice(-MAX_TRACES)
@@ -135,7 +192,9 @@ function classify(error: { code?: string; message?: string }): Failure {
   // No Postgres or PostgREST code at all: the request never got an answer.
   if (code === '') return 'offline'
   // A foreign key: one row names a path deleted since the walk. Send the rest.
-  if (code === '23503') return 'one-by-one'
+  // A duplicate id: a batch sent before, whose reply was lost, perhaps with
+  // newer rows added since. Each row alone either goes in or is the duplicate.
+  if (code === '23503' || code === '23505') return 'one-by-one'
   // Server-side trouble that may pass: keep for later.
   if (code.startsWith('5') && code !== '53400') return 'offline'
   return 'drop'
@@ -155,6 +214,9 @@ export async function flushOutbox(): Promise<void> {
   try {
     const items = await load()
     if (items.length === 0) return
+    // Saved before sending, so a send cut short resends the same ids. The
+    // queue itself is saved, not `items`: it may have grown since load().
+    if (assignIds(items)) await save(queue ?? items)
 
     const sent = new Set<OutboxItem>()
     let offline = false

@@ -154,4 +154,20 @@ const member = (id, x, y, stepFree = false) => ({ id, name: id, ...point(x, y), 
   ok(!apart.has('far'), 'and is together again inside 250 m')
 }
 
+// Links from outside the app: a group's QR code scanned with the phone's
+// camera must reach the group screen, not a route that does not exist.
+{
+  const { redirectSystemPath } = await import('../src/app/+native-intent.ts')
+  const { parseScannedCode } = await import('../src/lib/deeplink.ts')
+  const open = (path) => redirectSystemPath({ path, initial: true })
+  ok(open(groupLink('ABCD2345')) === '/group?code=ABCD2345', 'a group link opens the group screen with its code')
+  ok(open('dsvvgps://group/abcd-2345') === '/group?code=ABCD2345', 'in any case, with the hyphen')
+  ok(open('dsvvgps://group/ABCD0000') === 'dsvvgps://group/ABCD0000', 'an impossible code is left alone')
+  ok(open('dsvvgps://record') === '/record-path', 'the path recorder’s code opens the recorder')
+  for (const untouched of ['dsvvgps://building/main-library', 'dsvvgps://spot/ganga-ghat', 'dsvvgps://checkin', 'https://www.dsvv.ac.in', '']) {
+    ok(open(untouched) === untouched, `${untouched || 'an empty link'} passes through`)
+  }
+  ok(parseScannedCode(groupLink('ABCD2345'))?.kind === 'group', 'the in-app scanner reads the same link')
+}
+
 console.log(`all ${checks} group checks passed`)

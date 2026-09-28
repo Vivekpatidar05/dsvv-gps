@@ -90,6 +90,25 @@ for (let n = 0; n < 60; n += 1) {
   check(pairs.join(' ') === 'library>temple gate>temple temple>library', `moves: ${pairs.join(' ')}`)
   check(dashboard.backtest(moves) === null, 'three moves are too few to test')
 
+  // A visit sent in one batch: one server time for every row, and the app's
+  // time-ordered ids to say which came first — listed here out of order.
+  const batch = '2026-09-01T10:00:00.123456+00:00'
+  const batched = [
+    { id: '0191f3a0-0000-7002-8000-000000000000', visit_id: 'v3', place_id: 'garden', kind: 'view', happened_at: batch },
+    { id: '0191f3a0-0000-7000-8000-000000000000', visit_id: 'v3', place_id: 'gate', kind: 'view', happened_at: batch },
+    { id: '0191f3a0-0000-7001-b000-000000000000', visit_id: 'v3', place_id: 'temple', kind: 'view', happened_at: batch },
+  ]
+  const batchPairs = dashboard.movesFrom(batched).map((move) => `${move.from}>${move.to}`)
+  check(batchPairs.join(' ') === 'gate>temple temple>garden', `one batch reads in id order: ${batchPairs.join(' ')}`)
+
+  // PostgREST trims trailing zeros from the fraction; a whole second has none.
+  const seconds = [
+    { id: 'b', visit_id: 'v4', place_id: 'later', kind: 'view', happened_at: '2026-09-01T10:00:00.5+00:00' },
+    { id: 'a', visit_id: 'v4', place_id: 'first', kind: 'view', happened_at: '2026-09-01T10:00:00+00:00' },
+  ]
+  const secondPairs = dashboard.movesFrom(seconds).map((move) => `${move.from}>${move.to}`)
+  check(secondPairs.join(' ') === 'first>later', `a whole second sorts before half past it: ${secondPairs.join(' ')}`)
+
   // A structured campus: from each place most visitors go on to one other.
   const places = ['gate', 'temple', 'library', 'garden', 'hall', 'hostel']
   const favourite = { gate: 'temple', temple: 'library', library: 'garden', garden: 'hall', hall: 'hostel', hostel: 'gate' }

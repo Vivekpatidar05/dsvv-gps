@@ -156,11 +156,16 @@ export function GroupProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const merge = useCallback((incoming: Member[]) => {
+    // This phone's own screen-off task broadcasts over HTTP, which reaches
+    // this socket too, and can do so before the first position here has set
+    // meRef: known by the group's member id, it is never listed as someone
+    // else — who would then look left behind the moment this phone moved on.
+    const own = groupRef.current?.memberId
     setMembers((current) => {
       let changed = false
       const next = new Map(current)
       for (const member of incoming) {
-        if (member.id === meRef.current?.id) continue
+        if (member.id === own || member.id === meRef.current?.id) continue
         const known = next.get(member.id)
         if (!known || known.at <= member.at) {
           next.set(member.id, member)

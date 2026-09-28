@@ -117,10 +117,10 @@ check(near(normalCdf(3), 0.9986501, 1e-6), 'Φ(3) = 0.99865')
     { id: 'new', created_at: recent, is_active: true },
     { id: 'hidden', created_at: old, is_active: false },
   ]
-  const stat = (pathId, walks, allWalks) => ({ pathId, walks, lastWalked: walks ? recent : null, allWalks })
-  const judged = pathUsage(paths, [stat('busy', 80, 80), stat('quiet', 0, 80), stat('new', 0, 80), stat('hidden', 0, 80)], now)
+  const stat = (pathId, walks) => ({ pathId, walks, lastWalked: walks ? recent : null })
+  const judged = pathUsage(paths, [stat('busy', 80), stat('quiet', 0), stat('new', 0), stat('hidden', 0)], 80, now)
   check(judged.judged && [...judged.stale].join() === 'quiet', 'an old, active, unwalked path is stale; new and hidden ones are not')
-  const early = pathUsage(paths, [stat('busy', 10, 10), stat('quiet', 0, 10)], now)
+  const early = pathUsage(paths, [stat('busy', 10), stat('quiet', 0)], 10, now)
   check(!early.judged && early.stale.size === 0 && MIN_WALKS_TO_JUDGE > 10, 'too few walks to judge anything')
   check(STALE_DAYS === 60, 'sixty days')
 }

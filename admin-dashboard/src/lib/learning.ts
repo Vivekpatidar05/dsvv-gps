@@ -162,6 +162,10 @@ export interface Move {
 /** Consecutive places within one visit, at most three hours apart. */
 const MOVE_GAP_MS = 3 * 3_600_000
 
+function byCodePoint(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
 export function movesFrom(events: PlaceEventInput[]): Move[] {
   const byVisit = new Map<string, PlaceEventInput[]>()
   for (const event of events) {
@@ -172,7 +176,12 @@ export function movesFrom(events: PlaceEventInput[]): Move[] {
   }
   const moves: Move[] = []
   for (const list of byVisit.values()) {
-    list.sort((a, b) => a.happened_at.localeCompare(b.happened_at) || a.id.localeCompare(b.id))
+    // Postgres's order, which next_place_counts() uses: by time, then by id
+    // byte for byte. A batch the app sent together shares one server time;
+    // its ids (time-ordered, see the app's outbox.ts) keep it in order. Plain
+    // code-point comparison, not localeCompare: collation ranks "." before
+    // "+", which would put 10:00:00.5+00:00 before 10:00:00+00:00.
+    list.sort((a, b) => byCodePoint(a.happened_at, b.happened_at) || byCodePoint(a.id, b.id))
     for (let index = 1; index < list.length; index += 1) {
       const from = list[index - 1]
       const to = list[index]

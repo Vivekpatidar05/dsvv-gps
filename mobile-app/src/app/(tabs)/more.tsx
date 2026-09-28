@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useRouter } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { Image } from 'expo-image'
 import {
   ChevronRight,
@@ -41,17 +41,21 @@ export default function MoreScreen() {
   const [sharing, setSharing] = useState(false)
   const paceRecord = usePaceRecord()
 
-  useEffect(() => {
-    let cancelled = false
-    walkSharingChoice()
-      .then((choice) => {
-        if (!cancelled) setSharing(choice === 'on')
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  // Read each time the tab is opened, not once: the tab stays mounted, and
+  // the question at the end of a guided walk can change the answer meanwhile.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false
+      walkSharingChoice()
+        .then((choice) => {
+          if (!cancelled) setSharing(choice === 'on')
+        })
+        .catch(() => undefined)
+      return () => {
+        cancelled = true
+      }
+    }, []),
+  )
 
   const paceMinutes = Math.round(paceRecord.seconds / 60)
   const paceKmh = (paceOf(paceRecord) * 3.6).toFixed(1)

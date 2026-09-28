@@ -7,7 +7,7 @@ import * as Speech from 'expo-speech'
 import { Compass, Volume2 } from 'lucide-react-native'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useHelpPoints } from '@/hooks/useVisitData'
-import { placesAround, pointedAt, type AroundItem, type AroundPlace } from '@/lib/guidance'
+import { placesAround, pointedAt, stepsFor, type AroundItem, type AroundPlace } from '@/lib/guidance'
 import { distanceMetres, formatDistance, type LatLng } from '@/lib/geo'
 import { env } from '@/lib/env'
 import { bcp47For } from '@/lib/nav-voice'
@@ -174,7 +174,7 @@ export default function AroundScreen() {
             <Text style={styles.overline}>{tr('aroundPointing')}</Text>
             <Text style={styles.beamName}>{pointed.name}</Text>
             <Text style={styles.beamText}>
-              {formatDistance(pointed.metres)} · {tr('guidanceClockLine', { hour: pointed.clock, steps: Math.max(1, Math.round(pointed.metres / 0.7)) })}
+              {formatDistance(pointed.metres)} · {tr('guidanceClockLine', { hour: pointed.clock, steps: stepsFor(pointed.metres, 0.7) })}
             </Text>
           </>
         ) : (

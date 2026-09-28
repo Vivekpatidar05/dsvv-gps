@@ -8,7 +8,10 @@
  *
  * Silence only means something against enough noise, so nothing is flagged
  * until there have been MIN_WALKS_TO_JUDGE guided walks in the window, and
- * a path drawn within the window is too new to judge.
+ * a path drawn within the window is too new to judge. Walks, not the rows
+ * recorded for them: a walk records a row for every path it used, and
+ * counting those would flag paths after a handful of walks (see
+ * countGuidedWalks in campus-paths.ts).
  *
  * Pure, and checked by scripts/test-stats.mjs.
  */
@@ -26,7 +29,6 @@ export interface UsageStat {
   pathId: string
   walks: number
   lastWalked: string | null
-  allWalks: number
 }
 
 export interface UsageReport {
@@ -38,8 +40,14 @@ export interface UsageReport {
   lastWalked: Map<string, string | null>
 }
 
-export function pathUsage(paths: UsageInput[], stats: UsageStat[], now: Date): UsageReport {
-  const allWalks = stats.reduce((most, stat) => Math.max(most, stat.allWalks), 0)
+/** `guidedWalks` is the number of walks in the window, not of rows recorded. */
+export function pathUsage(
+  paths: UsageInput[],
+  stats: UsageStat[],
+  guidedWalks: number,
+  now: Date,
+): UsageReport {
+  const allWalks = guidedWalks
   const byPath = new Map(stats.map((stat) => [stat.pathId, stat]))
   const judged = allWalks >= MIN_WALKS_TO_JUDGE
   const windowStart = now.getTime() - STALE_DAYS * 86_400_000

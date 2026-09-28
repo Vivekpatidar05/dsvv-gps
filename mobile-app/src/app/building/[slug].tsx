@@ -85,12 +85,15 @@ export default function BuildingDetailScreen() {
 
   // Counted once the record is known, from cache or network alike: the
   // building view for the dashboard's charts, and the place event the visit
-  // planner learns "where people go next" from.
+  // planner learns "where people go next" from. Keyed on the id, not the
+  // record: a cached copy is followed by the fresh one, a different object,
+  // and each would otherwise count as a visit of its own.
+  const buildingId = building?.id ?? null
   useEffect(() => {
-    if (!building) return
-    logBuildingView(building.id)
-    recordPlaceView({ id: building.id, kind: 'building' })
-  }, [building])
+    if (!buildingId) return
+    logBuildingView(buildingId)
+    recordPlaceView({ id: buildingId, kind: 'building' })
+  }, [buildingId])
 
   useEffect(() => {
     let cancelled = false

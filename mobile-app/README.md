@@ -85,8 +85,9 @@ src/
   Node runs it directly.
 - **All the logic checks run with `npm test`** (Node 23.6+), which runs every
   `scripts/test-*.mjs` in turn: positioning, the path network, guidance, indoor
-  routing, shade and the cool route, group mode, learning, walk traces and the
-  visit planner. `scripts/ts-hooks.mjs` lets Node load `src/lib` exactly as
+  routing, shade and the cool route, group mode and its links, learning, the
+  outbox that sends anonymous events, walk traces and the visit planner.
+  `scripts/ts-hooks.mjs` lets Node load `src/lib` exactly as
   Metro does. `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
   scripts/test-positioning.mjs --live` also replays walks on the real campus
   paths.

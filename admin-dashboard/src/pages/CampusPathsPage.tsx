@@ -9,6 +9,7 @@ import {
   fetchCampusPaths,
   fetchDismissedSuggestions,
   fetchPathRecordings,
+  countGuidedWalks,
   fetchPathWalkStats,
   fetchSharedWalks,
   formatMetres,
@@ -21,7 +22,7 @@ import { fetchBuildings } from '@/lib/buildings'
 import { parseOutline } from '@/lib/outline'
 import { anchorEdits, findIslands, findLooseEnds, joinEdits, type LooseEnd } from '@/lib/path-network'
 import { suggestPaths, type Suggestion } from '@/lib/path-suggestions'
-import { pathUsage, STALE_DAYS } from '@/lib/path-usage'
+import { MIN_WALKS_TO_JUDGE, pathUsage, STALE_DAYS } from '@/lib/path-usage'
 import { formatRelativeTime } from '@/lib/format'
 import { useToast } from '@/lib/toast-context'
 import { useCampusIntelligence } from '@/hooks/useCampusIntelligence'
@@ -66,6 +67,8 @@ export default function CampusPathsPage() {
   const [walks, setWalks] = useState<SharedWalk[] | null>(null)
   const [dismissed, setDismissed] = useState<PathPoints[]>([])
   const [walkStats, setWalkStats] = useState<PathWalkStat[] | null>(null)
+  /** Guided walks in the stale-path window, counted up to MIN_WALKS_TO_JUDGE. */
+  const [guidedWalks, setGuidedWalks] = useState(0)
   const [extrasError, setExtrasError] = useState<string | null>(null)
 
   const [drawing, setDrawing] = useState(false)
@@ -110,12 +113,14 @@ export default function CampusPathsPage() {
       fetchSharedWalks(new Date(now - WALK_DAYS * 86_400_000)),
       fetchDismissedSuggestions(),
       fetchPathWalkStats(new Date(now - STALE_DAYS * 86_400_000)),
+      countGuidedWalks(new Date(now - STALE_DAYS * 86_400_000), MIN_WALKS_TO_JUDGE),
     ])
-      .then(([walkRows, dismissedRows, stats]) => {
+      .then(([walkRows, dismissedRows, stats, walkCount]) => {
         if (cancelled) return
         setWalks(walkRows)
         setDismissed(dismissedRows ?? [])
         setWalkStats(stats)
+        setGuidedWalks(walkCount ?? 0)
         setExtrasError(null)
       })
       .catch((caught: unknown) => {
@@ -171,8 +176,8 @@ export default function CampusPathsPage() {
   const suggestions = useMemo(() => suggestionReport?.suggestions ?? [], [suggestionReport])
 
   const usage = useMemo(
-    () => (walkStats ? pathUsage(paths, walkStats, new Date()) : null),
-    [paths, walkStats],
+    () => (walkStats ? pathUsage(paths, walkStats, guidedWalks, new Date()) : null),
+    [paths, walkStats, guidedWalks],
   )
 
   const mapBuildings = useMemo(

@@ -1,7 +1,7 @@
 import * as Location from 'expo-location'
 import { channelName } from './group'
 import { readStoredGroup, writeStoredGroup } from './group-store'
-import { supabase } from './supabase'
+import { env } from './env'
 
 /**
  * Group sharing with the screen off.
@@ -59,9 +59,8 @@ export function defineGroupTask(): void {
       await stopBackgroundSharing()
       return
     }
-    const channel = supabase.channel(channelName(group.code))
     try {
-      await channel.httpSend('position', {
+      await broadcastPosition(group.code, {
         id: group.memberId,
         name: group.name,
         latitude: latest.coords.latitude,
@@ -72,10 +71,43 @@ export function defineGroupTask(): void {
       })
     } catch {
       // No signal: the next position will try again.
-    } finally {
-      await supabase.removeChannel(channel).catch(() => undefined)
     }
   })
+}
+
+const SEND_TIMEOUT_MS = 10_000
+
+/**
+ * Posts a position to the group's channel through Realtime's broadcast
+ * endpoint — the plain-HTTP route supabase-js itself uses when no socket is
+ * open.
+ *
+ * Deliberately not through supabase.channel(): asked for a channel name that
+ * is already open, the client hands back that channel, and while the app is
+ * running that is group-session.tsx's live one. Removing it after the send,
+ * as a borrowed channel must be, would close the app's own connection and
+ * take the group offline until it was left and rejoined.
+ */
+async function broadcastPosition(code: string, payload: Record<string, unknown>): Promise<void> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS)
+  try {
+    const response = await fetch(`${env.supabase.url.replace(/\/+$/, '')}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: {
+        apikey: env.supabase.anonKey,
+        Authorization: `Bearer ${env.supabase.anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messages: [{ topic: channelName(code), event: 'position', payload, private: false }],
+      }),
+      signal: controller.signal,
+    })
+    if (!response.ok) throw new Error(`Broadcast refused: ${response.status}`)
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export type BackgroundResult = 'started' | 'denied' | 'unavailable'

@@ -103,12 +103,34 @@ export function PhotoUploader({
    */
   const coverSource = useRef<string | null>(null)
 
-  async function handleFiles(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return
+  /**
+   * The photos and cover as they are now, read when a batch finishes. Each
+   * photo is checked for faces and light first, and may wait on a review, so
+   * a batch takes a while — long enough for more photos to be added. Both
+   * batches adding to the list they started with would leave only the last
+   * one's photos on the form.
+   */
+  const photosRef = useRef(photos)
+  photosRef.current = photos
+  const coverRef = useRef(coverPhoto)
+  coverRef.current = coverPhoto
 
-    const files = Array.from(fileList)
+  /**
+   * Batches run one after another. Two at once would each open their own
+   * review of a photo in the one review dialog, and the batch whose review
+   * was replaced would wait for an answer that never comes.
+   */
+  const batches = useRef<Promise<void>>(Promise.resolve())
+
+  function addFiles(fileList: FileList | null) {
+    // Copied now: the input is emptied as soon as this returns.
+    const files = fileList ? Array.from(fileList) : []
+    if (files.length === 0) return
     setUploading((count) => count + files.length)
+    batches.current = batches.current.then(() => handleFiles(files)).catch(() => undefined)
+  }
 
+  async function handleFiles(files: File[]) {
     // Sequential, not parallel: a staff member dropping twenty photos on
     // campus wifi would otherwise open twenty simultaneous uploads and stall
     // them all.
@@ -161,7 +183,8 @@ export function PhotoUploader({
 
     if (uploaded.length === 0) return
 
-    const next = [...photos, ...uploaded]
+    const next = [...photosRef.current, ...uploaded]
+    photosRef.current = next
     onPhotosChange(next)
 
     show(
@@ -172,7 +195,8 @@ export function PhotoUploader({
     // First photo in becomes the cover unless one is already chosen — and the
     // framing step follows straight on, because a cover left unframed is
     // cropped by the phone instead, which is the whole problem.
-    if (supportsCover && !coverPhoto) {
+    if (supportsCover && !coverRef.current) {
+      coverRef.current = next[0]
       onCoverChange?.(next[0])
       setCropSource(next[0])
     }
@@ -252,7 +276,7 @@ export function PhotoUploader({
         onDrop={(event) => {
           event.preventDefault()
           setDragging(false)
-          void handleFiles(event.dataTransfer.files)
+          addFiles(event.dataTransfer.files)
         }}
         className={`rounded-card border-2 border-dashed p-6 text-center transition ${
           dragging ? 'border-accent bg-accent-lt' : 'border-line bg-paper/50'
@@ -283,7 +307,7 @@ export function PhotoUploader({
           accept={ACCEPTED_IMAGE_TYPES.join(',')}
           className="sr-only"
           onChange={(event) => {
-            void handleFiles(event.target.files)
+            addFiles(event.target.files)
             // Reset so re-picking the same file fires change again.
             event.target.value = ''
           }}

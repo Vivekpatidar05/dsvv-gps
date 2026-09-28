@@ -70,8 +70,8 @@ add or remove them.
 
 Checked by `npm test`: map matching and path suggestions, the network rules,
 outlines and footprints, indoor routing (against the mobile app's own code),
-the sun (likewise), statistics, content scores, photo checks and the face
-search.
+the sun (likewise), statistics, content scores, the walk and view counts,
+photo checks and the face search.
 
 ## Deploying to Vercel
 

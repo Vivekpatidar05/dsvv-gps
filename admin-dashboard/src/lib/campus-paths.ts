@@ -116,8 +116,44 @@ export interface PathWalkStat {
   /** Guided walks that used the path since the date asked about. */
   walks: number
   lastWalked: string | null
-  /** Guided walks on any path since that date. */
+  /**
+   * Rows recorded on any path since that date — one per path a walk used,
+   * so several per walk. See countGuidedWalks() for walks.
+   */
   allWalks: number
+}
+
+/** More rows than this are never read to count walks. */
+const MAX_WALK_ROWS = 20_000
+
+/**
+ * Guided walks since `since`, counted up to `enough` and no further.
+ *
+ * path_walks holds a row for each path a walk used, not one per walk, so its
+ * row count overstates the walks several times over. A walk's rows are sent
+ * in one insert, and the server stamps every row of an insert with the same
+ * time, so distinct times count walks. Walks a phone sends together after
+ * being offline count as one — the error falls on the side of judging late,
+ * not early. Null when migration 0007 has not been run.
+ */
+export async function countGuidedWalks(since: Date, enough: number): Promise<number | null> {
+  const times = new Set<string>()
+  for (let from = 0; from < MAX_WALK_ROWS; from += PAGE_ROWS) {
+    const { data, error } = await supabase
+      .from('path_walks')
+      .select('walked_at')
+      .gte('walked_at', since.toISOString())
+      .order('walked_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_ROWS - 1)
+    if (error) {
+      if (isMissingSchema(error)) return null
+      throw new Error(error.message)
+    }
+    for (const row of data ?? []) if (row.walked_at) times.add(row.walked_at)
+    if (times.size >= enough || !data || data.length < PAGE_ROWS) break
+  }
+  return times.size
 }
 
 export async function fetchPathWalkStats(since: Date): Promise<PathWalkStat[] | null> {

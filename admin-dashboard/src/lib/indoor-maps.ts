@@ -39,16 +39,28 @@ export async function fetchIndoorData(buildingId: string): Promise<IndoorData | 
   return { plans: plans.data ?? [], corridors: corridors.data ?? [], places: places.data ?? [] }
 }
 
-/** How many buildings have any indoor map, for the buildings list. */
+/** PostgREST answers at most this many rows per request on Supabase. */
+const PAGE_ROWS = 1000
+
+/**
+ * Indoor places per building, for the buildings list. Read a page at a time:
+ * past a thousand rooms campus-wide, one request would leave buildings out.
+ */
 export async function fetchIndoorCounts(): Promise<Map<string, number> | null> {
-  const { data, error } = await supabase.from('indoor_places').select('building_id')
-  if (error) {
-    if (isMissingSchema(error)) return null
-    throw new Error(error.message)
-  }
   const counts = new Map<string, number>()
-  for (const row of data ?? []) counts.set(row.building_id, (counts.get(row.building_id) ?? 0) + 1)
-  return counts
+  for (let from = 0; ; from += PAGE_ROWS) {
+    const { data, error } = await supabase
+      .from('indoor_places')
+      .select('building_id')
+      .order('id')
+      .range(from, from + PAGE_ROWS - 1)
+    if (error) {
+      if (isMissingSchema(error)) return null
+      throw new Error(error.message)
+    }
+    for (const row of data ?? []) counts.set(row.building_id, (counts.get(row.building_id) ?? 0) + 1)
+    if (!data || data.length < PAGE_ROWS) return counts
+  }
 }
 
 /**

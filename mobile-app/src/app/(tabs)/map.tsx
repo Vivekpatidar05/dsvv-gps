@@ -39,6 +39,8 @@ type MapFilter = 'all' | PlaceKind | 'academic' | 'hostel' | 'temple'
 
 /** Hours the 3D view can show shadows for, besides "now". */
 const SHADOW_HOURS = [9, 12, 15, 18]
+/** How often "now" shadows are redrawn. */
+const SHADOW_TICK_MS = 4 * 60_000
 
 const FILTER_KEYS: { value: MapFilter; labelKey: StrKey }[] = [
   { value: 'all', labelKey: 'catAll' },
@@ -116,6 +118,19 @@ export default function CampusMapScreen() {
   /** The hour whose shadows are drawn; null for now. */
   const [shadowHour, setShadowHour] = useState<number | null>(null)
   const outlines = useBuildingOutlines()
+  /**
+   * The time "now" means, moved on every few minutes while the 3D view shows
+   * it: this tab stays mounted all visit, and shadows worked out once would
+   * still show the morning's in the afternoon. The sun moves about a degree
+   * in SHADOW_TICK_MS.
+   */
+  const [shadowClock, setShadowClock] = useState(() => Date.now())
+  useEffect(() => {
+    if (!threeD || shadowHour !== null) return
+    setShadowClock(Date.now())
+    const timer = setInterval(() => setShadowClock(Date.now()), SHADOW_TICK_MS)
+    return () => clearInterval(timer)
+  }, [threeD, shadowHour])
 
   const hasCampusCentre = env.campus.lat !== 0 && env.campus.lng !== 0
   const center: [number, number] = hasCampusCentre
@@ -130,7 +145,7 @@ export default function CampusMapScreen() {
    */
   const solids = useMemo(() => {
     if (!threeD || outlines.length === 0) return null
-    const when = new Date()
+    const when = new Date(shadowClock)
     if (shadowHour !== null) when.setHours(shadowHour, 0, 0, 0)
     const sun = sunPosition(when, center[1], center[0])
     const projection = makeProjection(center[1], center[0])
@@ -165,7 +180,7 @@ export default function CampusMapScreen() {
     }
     // The centre never changes while the app runs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threeD, outlines, shadowHour])
+  }, [threeD, outlines, shadowHour, shadowClock])
 
   const toggleThreeD = useCallback(() => {
     const next = !threeD

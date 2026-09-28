@@ -54,9 +54,11 @@ export default function TouristSpotDetailScreen() {
   const spot: TouristSpot | null = query.data ?? null
 
   // An anonymous place event, for "where people go next" (lib/learning.ts).
+  // Keyed on the id: the cached copy and the fresh one are one visit.
+  const spotId = spot?.id ?? null
   useEffect(() => {
-    if (spot) recordPlaceView({ id: spot.id, kind: 'spot' })
-  }, [spot])
+    if (spotId) recordPlaceView({ id: spotId, kind: 'spot' })
+  }, [spotId])
 
   useEffect(() => {
     let cancelled = false
